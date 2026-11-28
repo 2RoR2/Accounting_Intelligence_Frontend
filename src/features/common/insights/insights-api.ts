@@ -66,7 +66,11 @@ export type InsightsOverview = {
   anomalyMethod: string | null;
 };
 
-export type CommentaryFact = { id: string; label: string; value: string; unit: string | null; display: string | null; href: string | null };
+export type CommentaryFact = {
+  id: string; label: string; value: string; unit: string | null; display: string | null; href: string | null;
+  /** Only on a change between two periods: which way it went. Its `display` is then the size of the change, unsigned. */
+  direction?: "up" | "down" | "flat";
+};
 export type CommentaryParagraph = { text: string; factIds: string[] };
 export type Commentary = {
   paragraphs: CommentaryParagraph[];
@@ -200,7 +204,10 @@ export function normalizeCommentary(value: unknown): Commentary | null {
     const label = text(item.label);
     const raw = typeof item.value === "number" ? String(item.value) : text(item.value);
     return id && label && raw !== null
-      ? [{ id, label, value: raw, unit: text(item.unit), display: text(item.display), href: text(item.href) }] : [];
+      ? [{
+        id, label, value: raw, unit: text(item.unit), display: text(item.display), href: text(item.href),
+        ...(item.direction === "up" || item.direction === "down" || item.direction === "flat" ? { direction: item.direction } : {}),
+      }] : [];
   });
   return {
     paragraphs,
