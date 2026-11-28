@@ -17,7 +17,8 @@ import type { AssistantAnswer, AssistantFact } from "../src/features/common/assi
 const figure = (id: string, display: string, label = `Figure ${id}`): FigureRef => ({ id, label, display, href: null });
 const fact = (id: string, label: string, value: string, unit = "MYR", href: string | null = "/workspace/reports"): AssistantFact => ({ id, label, value, unit, href });
 const answer = (patch: Partial<AssistantAnswer>): AssistantAnswer => ({
-  answer: "", facts: [], citations: [], refused: false, fallback: false, suggestions: [], auditId: null, toolsUsed: [], model: null, ...patch,
+  answer: "", facts: [], citations: [], refused: false, fallback: false, suggestions: [], auditId: null, toolsUsed: [], model: null,
+  kind: "answer", capabilities: [], help: null, closest: [], visual: null, memory: null, ...patch,
 });
 
 /* ---------- Figure pills ---------- */

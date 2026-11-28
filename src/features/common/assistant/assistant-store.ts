@@ -6,11 +6,12 @@
 import { useSyncExternalStore } from "react";
 import { ApiError } from "@/lib/api/client";
 import { askAssistant, getAssistantSuggestions, isAssistantOff } from "@/lib/api/assistant.service";
-import { FALLBACK_SUGGESTIONS, wireContext } from "./assistant-logic";
-import { MAX_QUESTION_LENGTH, type AssistantAnswer, type AssistantContext, type AssistantContextInput, type Availability, type OpenAssistantOptions, type Turn } from "./types";
+import { FALLBACK_SUGGESTIONS, assistantStatus, historyFor, wireContext } from "./assistant-logic";
+import { MAX_QUESTION_LENGTH, type AssistantAnswer, type AssistantContext, type AssistantContextInput, type AssistantStatus, type Availability, type HistoryTurn, type OpenAssistantOptions, type Turn } from "./types";
 
 export type AssistantClient = {
-  ask(question: string, context: AssistantContext): Promise<AssistantAnswer>;
+  /** `history`: the last answered turns before this one, oldest first, so follow-ups ("and last month?") resolve. */
+  ask(question: string, context: AssistantContext, history?: HistoryTurn[]): Promise<AssistantAnswer>;
   suggestions(page: string): Promise<string[]>;
   /** True when the error means the assistant is not offered (403 flag off, 404 no endpoint). */
   isOff(error: unknown): boolean;
@@ -127,7 +128,7 @@ export function createAssistantStore(client: AssistantClient = defaultClient, ge
     const mine = epoch;
     patchTurn(turnId, { state: "pending", error: undefined, answer: undefined });
     try {
-      const answer = await client.ask(turn.question, turn.context);
+      const answer = await client.ask(turn.question, turn.context, historyFor(state.turns, turnId));
       if (mine !== epoch) return;
       patchTurn(turnId, { state: "done", answer });
     } catch (error) {
@@ -270,6 +271,17 @@ export function useAssistantState(store: AssistantStore = assistantStore): Assis
 export function openAssistant(options: OpenAssistantOptions = {}): boolean {
   return assistantStore.open(options);
 }
+
+/**
+ * Where the assistant stands, read-only: "busy" while a question is out, then "answered", "refused" (also "not yet"),
+ * "offline" (answered from the books without the AI model) or "error"; "idle" and "unavailable" otherwise.
+ * For the Ask button and the mascot, which should not read the conversation itself.
+ */
+export function useAssistantStatus(store: AssistantStore = assistantStore): AssistantStatus {
+  return assistantStatus(useAssistantState(store));
+}
+
+export { assistantStatus };
 
 /** True when the assistant is on for this user. Use it to hide an "Explain this" button when it is off. */
 export function useAssistantAvailable(): boolean {

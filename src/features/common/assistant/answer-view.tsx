@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, FileText, Info, ShieldAlert } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Compass, CornerDownRight, FileText, Info, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { FigurePill, FigureTable } from "@/features/common/figures/figure-pill";
 import { shortDayLabel, shortFigure, shortMonthLabel, unsigned } from "@/features/common/figures/figures";
 import {
-  FALLBACK_NOTE, REFUSAL_LINE, answerPieces, answerVisual, assistantFigure, dropListedFacts, formatFactValue, safeHref, totalLabel,
-  type ChangeChart, type RecordTable,
+  FALLBACK_NOTE, REFUSAL_LINE, answerPieces, answerVisual, assistantFigure, dropListedFacts, formatFactValue, resolveVisual, safeHref, totalLabel,
+  type ChangeChart, type RecordTable, type ResolvedVisual,
 } from "./assistant-logic";
-import type { AssistantAnswer, AssistantFact } from "./types";
+import type { AssistantAnswer, AssistantFact, AssistantHelp, AssistantTopic } from "./types";
 
 /**
  * How one answer is drawn. Everything the model wrote is a plain string rendered as React text, so React escapes it:
@@ -95,6 +95,145 @@ function BarsView({ chart, onNavigate }: { chart: ChangeChart; onNavigate?: () =
   );
 }
 
+/* ---------- The server's visual hint: ranking bars, a monthly trend, a table ---------- */
+
+type Drawn = Exclude<ResolvedVisual, { kind: "figure" }>;
+
+function RankingView({ visual, onNavigate }: { visual: Extract<Drawn, { kind: "ranking" }>; onNavigate?: () => void }) {
+  return (
+    <figure className="ask-visual ask-rank">
+      {visual.title && <figcaption>{visual.title}</figcaption>}
+      <ul>
+        {visual.rows.map((row) => (
+          <li key={row.fact.id}>
+            <div className="ask-rank-head">
+              <span className="ask-rank-label" title={row.fact.label}>{row.label}{row.sub && <small>{row.sub}</small>}</span>
+              <Amount fact={row.fact} onNavigate={onNavigate} linkIcon={false} />
+            </div>
+            <div className="ask-rank-track" aria-hidden="true"><i style={{ width: `${(row.width * 100).toFixed(1)}%` }} /></div>
+          </li>
+        ))}
+      </ul>
+      {visual.total && (
+        <p className="ask-rank-total"><span>{visual.total.label}</span><Amount fact={visual.total} onNavigate={onNavigate} /></p>
+      )}
+    </figure>
+  );
+}
+
+function TrendView({ visual, onNavigate }: { visual: Extract<Drawn, { kind: "trend" }>; onNavigate?: () => void }) {
+  const many = visual.names.length > 1;
+  return (
+    <figure className="ask-visual ask-trend">
+      {visual.title && <figcaption>{visual.title}</figcaption>}
+      {many && (
+        <p className="ask-legend">{visual.names.map((name, index) => <span key={name} className={`is-s${index}`}><i aria-hidden="true" />{name}</span>)}</p>
+      )}
+      <ul>
+        {visual.months.map((month) => (
+          <li key={month.month}>
+            <span className="ask-trend-month">{shortMonthLabel(month.month)}</span>
+            <div className="ask-trend-bars">
+              {month.values.map((value, index) => (
+                <div key={value.fact.id} className={`ask-trend-row is-s${index}`}>
+                  <div className="ask-trend-track" aria-hidden="true"><i style={{ width: `${(value.width * 100).toFixed(1)}%` }} /></div>
+                  <Amount fact={value.fact} onNavigate={onNavigate} linkIcon={false}>
+                    {many && <span className="ask-sr">{value.name}: </span>}{shortFigure(formatFactValue(value.fact))}
+                  </Amount>
+                </div>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+function ListTable({ visual, onNavigate }: { visual: Extract<Drawn, { kind: "table" }>; onNavigate?: () => void }) {
+  const [first = "Item", second = "Amount"] = visual.columns;
+  return (
+    <div className="ask-visual">
+      <table className="ask-table">
+        {visual.title && <caption>{visual.title}</caption>}
+        <thead><tr><th scope="col">{first}</th><th scope="col" className="num">{second}</th></tr></thead>
+        <tbody>
+          {visual.rows.map((row) => (
+            <tr key={row.fact.id}>
+              <th scope="row"><span className="ask-party">{row.label}</span>{row.sub && <small>{row.sub}</small>}</th>
+              <td className="num"><Amount fact={row.fact} onNavigate={onNavigate} /></td>
+            </tr>
+          ))}
+        </tbody>
+        {visual.total && (
+          <tfoot><tr><th scope="row">{visual.total.label}</th><td className="num"><Amount fact={visual.total} onNavigate={onNavigate} /></td></tr></tfoot>
+        )}
+      </table>
+    </div>
+  );
+}
+
+/* ---------- Small talk, the guide and "not yet" ---------- */
+
+/** What the assistant can answer, as topics with example questions to try. */
+export function CapabilitiesCard({ topics, onAsk, disabled }: { topics: AssistantTopic[]; onAsk?: (question: string) => void; disabled?: boolean }) {
+  if (!topics.length) return null;
+  return (
+    <section className="ask-topics" aria-label="What you can ask">
+      {topics.map((topic) => (
+        <div key={topic.id} className="ask-topic">
+          <h4>{topic.title}</h4>
+          {topic.description && <p>{topic.description}</p>}
+          <ul>
+            {topic.examples.map((example) => (
+              <li key={example}>
+                <button type="button" className="ask-topic-q" disabled={disabled || !onAsk} onClick={() => onAsk?.(example)}>{example}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** "From the AccordAI guide": where a help answer comes from. */
+export function GuideSource({ help, onNavigate }: { help: AssistantHelp; onNavigate?: () => void }) {
+  const href = safeHref(help.href);
+  return (
+    <p className="ask-guide">
+      <BookOpen size={14} aria-hidden="true" />
+      <span>From the {help.source || "AccordAI guide"}: </span>
+      {href
+        ? <Link href={href} onClick={onNavigate}>{help.title}<ArrowUpRight size={12} aria-hidden="true" /></Link>
+        : <strong>{help.title}</strong>}
+    </p>
+  );
+}
+
+/** "I can't answer that yet", with the nearest questions it can answer. */
+function NotYet({ answer, onAsk, disabled }: { answer: AssistantAnswer; onAsk?: (question: string) => void; disabled?: boolean }) {
+  return (
+    <div className="ask-notyet">
+      <Compass size={18} aria-hidden="true" />
+      <div>
+        <p className="ask-notyet-line">{answer.answer || "I can't answer that yet."}</p>
+        {answer.closest.length > 0 && (
+          <ul aria-label="Questions I can answer">
+            {answer.closest.map((question) => (
+              <li key={question}>
+                <button type="button" className="ask-closest" disabled={disabled || !onAsk} onClick={() => onAsk?.(question)}>
+                  <CornerDownRight size={13} aria-hidden="true" /> <span>{question}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function BigFigure({ fact, onNavigate }: { fact: AssistantFact; onNavigate?: () => void }) {
   return (
     <div className="ask-visual ask-big">
@@ -167,11 +306,17 @@ export function AnswerView({ answer, onNavigate, onAsk, disabled }: {
   disabled?: boolean;
 }) {
   const refused = answer.refused;
+  const kind = refused ? "refused" : answer.kind;
+  const unknown = kind === "unknown";
   const pieces = answerPieces(dropListedFacts(answer.answer, answer.facts), answer.facts);
-  const visual = answerVisual(answer);
+  // The server's hint first (ranking, trend, table); otherwise the shapes read from the fact labels.
+  const drawn = resolveVisual(answer);
+  const visual = drawn ? null : answerVisual(answer);
   const reason = answer.answer.trim();
+  const followUps = unknown ? answer.suggestions.filter((item) => !answer.closest.includes(item)) : answer.suggestions;
+  const label = refused ? "AccordAI cannot help with this" : unknown ? "AccordAI cannot answer this yet" : "AccordAI answer";
   return (
-    <article className={`ask-answer${refused ? " is-refused" : ""}${answer.fallback ? " is-fallback" : ""}`} aria-label={refused ? "AccordAI cannot help with this" : "AccordAI answer"}>
+    <article className={`ask-answer is-${kind}${answer.fallback ? " is-fallback" : ""}`} aria-label={label}>
       {refused ? (
         <div className="ask-refusal">
           <ShieldAlert size={18} aria-hidden="true" />
@@ -180,8 +325,15 @@ export function AnswerView({ answer, onNavigate, onAsk, disabled }: {
             {reason && reason !== REFUSAL_LINE && <p className="ask-refusal-detail">{reason}</p>}
           </div>
         </div>
+      ) : unknown ? (
+        <NotYet answer={answer} onAsk={onAsk} disabled={disabled} />
       ) : (
         <>
+          {answer.kind === "help" && answer.help && <GuideSource help={answer.help} onNavigate={onNavigate} />}
+          {drawn?.kind === "ranking" && <RankingView visual={drawn} onNavigate={onNavigate} />}
+          {drawn?.kind === "trend" && <TrendView visual={drawn} onNavigate={onNavigate} />}
+          {drawn?.kind === "table" && <ListTable visual={drawn} onNavigate={onNavigate} />}
+          {drawn?.kind === "figure" && <BigFigure fact={drawn.fact} onNavigate={onNavigate} />}
           {visual?.kind === "table" && <RecordsView table={visual.table} onNavigate={onNavigate} />}
           {visual?.kind === "bars" && <BarsView chart={visual.chart} onNavigate={onNavigate} />}
           {visual?.kind === "figure" && <BigFigure fact={visual.fact} onNavigate={onNavigate} />}
@@ -198,12 +350,13 @@ export function AnswerView({ answer, onNavigate, onAsk, disabled }: {
               <FigureTable figures={answer.facts.map(assistantFigure)} onNavigate={onNavigate} />
             </details>
           )}
+          {answer.kind === "smalltalk" && <CapabilitiesCard topics={answer.capabilities} onAsk={onAsk} disabled={disabled} />}
         </>
       )}
       <AnswerFooter answer={answer} onNavigate={onNavigate} />
-      {answer.suggestions.length > 0 && onAsk && (
+      {followUps.length > 0 && onAsk && (
         <div className="ask-followups" role="group" aria-label={refused ? "Things you can ask" : "Follow-up questions"}>
-          {answer.suggestions.map((suggestion) => (
+          {followUps.map((suggestion) => (
             <button key={suggestion} type="button" className="ask-followup" disabled={disabled} onClick={() => onAsk(suggestion)}>{suggestion}</button>
           ))}
         </div>

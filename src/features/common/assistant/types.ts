@@ -27,7 +27,47 @@ export type AssistantAnswer = {
   toolsUsed: string[];
   /** The model that wrote the answer; null for a rule-based answer or a refusal made without the model. */
   model: string | null;
+  /** answer (from the books), help (the AccordAI guide), smalltalk, unknown ("not yet" + closest), refused. */
+  kind: AnswerKind;
+  /** Topics with example questions, for a greeting or "what can you do?". Empty otherwise. */
+  capabilities: AssistantTopic[];
+  /** The guide entry a help answer comes from. */
+  help: AssistantHelp | null;
+  /** For an unknown question: the nearest questions the assistant can answer. */
+  closest: string[];
+  /** How the server suggests drawing the facts (it names facts by id only). */
+  visual: AssistantVisual | null;
+  /** What the answer was built from; sent back with the next question so follow-ups resolve. */
+  memory: AssistantMemory | null;
 };
+
+export type AnswerKind = "answer" | "help" | "smalltalk" | "unknown" | "refused";
+
+export type AssistantTopic = { id: string; title: string; description: string; examples: string[] };
+
+export type AssistantHelp = { id: string; title: string; source: string; href: string | null };
+
+export type VisualItem = { factId: string; label: string; sub?: string };
+
+export type AssistantVisual = {
+  kind: "ranking" | "trend" | "table" | "figure";
+  title: string;
+  items: VisualItem[];
+  totalFactId?: string;
+  columns?: string[];
+  /** YYYY-MM, oldest first (trend only). */
+  months?: string[];
+  /** One fact id per month in `months` (trend only). */
+  series?: { name: string; factIds: string[] }[];
+};
+
+export type AssistantMemory = { tool: string; args: Record<string, string | number | boolean | null> };
+
+/** One earlier turn, as sent back to the backend for follow-ups (it uses the last three). */
+export type HistoryTurn = { question: string; answer: string; memory: AssistantMemory | null };
+
+/** What the Ask button, the mascot or a status line can show without reading the whole conversation. */
+export type AssistantStatus = "unavailable" | "idle" | "busy" | "answered" | "refused" | "offline" | "error";
 
 /** What the backend accepts as page context (it rejects any other key with 422). */
 export type AssistantContext = {
