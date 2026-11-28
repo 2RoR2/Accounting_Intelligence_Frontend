@@ -18,6 +18,7 @@ import {
 import type { BatchEntry, InboxState, PendingAccept, PendingBatch } from "./inbox-flow";
 import { inboxFlow, useInbox } from "./use-inbox";
 import { MascotCaughtUp } from "@/components/mascot/placements";
+import { AnomalyCard, SeniorReviewIcon } from "./anomaly-cards";
 // Styles: src/styles/ai-inbox.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
 export function copyToClipboard(text: string): Promise<boolean> {
@@ -72,6 +73,7 @@ export function DraftBlock({ draft, copy = copyToClipboard }: { draft: InboxDraf
 const SEVERITY_TEXT: Record<Severity, string> = { high: "High", medium: "Medium", low: "Low" };
 const KIND_ICON: Record<InboxKind, typeof Sparkles> = {
   fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, other: Sparkles,
+  "senior-review": SeniorReviewIcon,
 };
 
 function SeverityPill({ severity }: { severity: Severity }) {
@@ -213,6 +215,7 @@ function Visual({ card, prefix }: { card: CardModel; prefix: string }) {
         {missing.length > 0 && <div className="ib-missing"><FactList facts={missing} prefix={prefix} /></div>}
       </div>;
     }
+    case "senior-review": return null; // drawn by AnomalyCard
     case "plain":
       return <>
         <FactList facts={card.facts} prefix={prefix} />
@@ -229,6 +232,7 @@ export interface CardProps {
 }
 
 export function InboxCardView({ card, prefix, busy, onAccept, onDismiss }: CardProps) {
+  if (card.visual.type === "senior-review") return <AnomalyCard card={card} prefix={prefix} busy={busy} onAccept={onAccept} />;
   const Icon = KIND_ICON[card.kind];
   const links = card.links.map((action) => ({ action, href: resolveEvidenceHref(action.path, prefix) })).filter((entry) => entry.href);
   const showFactsInWhy = card.visual.type !== "plain" && card.facts.length > 0;
