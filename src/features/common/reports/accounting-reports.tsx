@@ -1,10 +1,14 @@
 "use client";
 import { useId, useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { BusinessSummaryPage } from "./business-summary";
 import { FinancialReportView, MonthPack } from "./financial-reports";
 import { StatementOfAccountReport } from "@/features/common/contacts/contact-statement";
 import { PageHeader } from "@/components/common/ui";
+import { ReportCatalog } from "./report-catalog";
+import { isPackReport } from "./report-pack-logic";
+import { PackReportPage } from "./report-pack-view";
 
 /**
  * Plan M8: Reports lists only what is built from posted books. Figures about reading accuracy and
@@ -20,10 +24,22 @@ const reportTabs = [
   ["statement-of-account", "Statement of account"],
 ] as const;
 
+/** The tab a catalog card opens (`?tab=<key>`), else the first. */
+export function initialTab(tab: string | null) {
+  return Math.max(0, reportTabs.findIndex(([key]) => key === tab));
+}
+
 export function AccountingReportsPage() {
-  const view = useSearchParams().get("view");
+  const params = useSearchParams();
+  const view = params.get("view");
+  if (view === "catalog") return <ReportCatalog />;
+  if (isPackReport(view)) return <PackReportPage key={view} report={view} />;
+  return <FinancialReportTabs key={params.get("tab") ?? ""} view={view} tab={params.get("tab")} />;
+}
+
+function FinancialReportTabs({ view, tab }: { view: string | null; tab: string | null }) {
   const monthPack = view === "month-pack";
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => initialTab(tab));
   const id = useId();
   const tabId = (index: number) => `${id}-tab-${index}`;
   const panelId = (index: number) => `${id}-panel-${index}`;
@@ -55,6 +71,7 @@ export function AccountingReportsPage() {
     <PageHeader
       title="Financial reports"
       description="Statements and summaries from posted books."
+      actions={<Link className="btn ghost" href="?view=catalog">All reports</Link>}
     />
     <div className="report-tabs" role="tablist" aria-label="Reports">
       {reportTabs.map(([key, label], index) => <button
