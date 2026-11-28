@@ -17,6 +17,7 @@ import {
 } from "./inbox-cards";
 import type { BatchEntry, InboxState, PendingAccept, PendingBatch } from "./inbox-flow";
 import { inboxFlow, useInbox } from "./use-inbox";
+import { MascotCaughtUp } from "@/components/mascot/placements";
 // Styles: src/styles/ai-inbox.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
 export function copyToClipboard(text: string): Promise<boolean> {
@@ -408,7 +409,7 @@ export function InboxView({ state, prefix, userName, onRetry, onAccept, onConfir
       {state.notice && <div className="ai-notice" role="status"><Check size={16} aria-hidden="true" /> {state.notice}</div>}
       {state.error && <ErrorState message={state.error} retry={onRetry} />}
       {cards.length === 0
-        ? <Panel><EmptyState message="Nothing to review. The assistant has no suggestions right now." /></Panel>
+        ? <Panel><MascotCaughtUp message="Nothing to review. The assistant has no suggestions right now." /></Panel>
         : <>
           <SummaryStrip cards={cards} onPick={pick} />
           <div className="ib-filters" role="toolbar" aria-label="Filter suggestions">

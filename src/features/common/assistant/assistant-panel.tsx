@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, CornerDownRight, RefreshCw, Sparkles, SquarePen, TriangleAlert, X } from "lucide-react";
+import { AssistantMascot } from "@/components/mascot/placements";
 import { AnswerView } from "./answer-view";
 import { composerKeyAction, pageFromPath } from "./assistant-logic";
 import { assistantStore, openAssistant, useAssistantAvailable, useAssistantState } from "./assistant-store";
@@ -31,7 +32,7 @@ export function AskButtonView({ availability, hosted, open, onClick }: { availab
   return (
     <button type="button" className="ask-trigger" aria-haspopup="dialog" aria-expanded={open} aria-controls={ASSISTANT_PANEL_ID}
       title="Ask AccordAI (Ctrl+/)" onClick={onClick}>
-      <Sparkles size={15} aria-hidden="true" />
+      <span className="ask-pup" aria-hidden="true"><AssistantMascot size={26} greet="once" /></span>
       <span>Ask AccordAI</span>
     </button>
   );
@@ -209,7 +210,7 @@ export function AssistantPanel() {
       <div className="ask-backdrop" onClick={() => assistantStore.close()} aria-hidden="true" />
       <aside ref={panelRef} id={ASSISTANT_PANEL_ID} className="ask-panel" role="dialog" aria-modal={sheet} aria-labelledby={titleId}>
         <header className="ask-head">
-          <span className="ask-mark" aria-hidden="true"><Sparkles size={18} /></span>
+          <span className="ask-mark ask-mark-pup" aria-hidden="true"><AssistantMascot size={38} greet="always" /></span>
           <div className="ask-head-text">
             <h2 id={titleId}>Ask AccordAI</h2>
             <p>Answers come from your books.</p>
