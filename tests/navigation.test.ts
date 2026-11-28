@@ -9,7 +9,7 @@ const topLevel = menu.flatMap((section) => section.items);
 const children = (group: string) => topLevel.find((item) => item.label === group)?.children?.map((item) => item.label);
 
 test("the menu follows Plan M3", () => {
-  assert.deepEqual(topLevel.map(({ label }) => label), ["Dashboard", "Inbox", "Sales", "Purchases", "Bank", "Contacts", "Accounting", "Reports", "Settings"]);
+  assert.deepEqual(topLevel.map(({ label }) => label), ["Dashboard", "Month-end close", "Inbox", "Sales", "Purchases", "Bank", "Contacts", "Accounting", "Reports", "Settings"]);
   assert.deepEqual(children("Inbox"), ["Upload & capture", "All documents", "To review", "Exceptions", "Approved records"]);
   assert.deepEqual(children("Sales"), ["Quotations", "Sales orders", "Delivery orders", "Invoices", "Credit notes", "Debit notes",
     "Payments received"]);
@@ -94,7 +94,7 @@ test("the highlighted entry follows the page", () => {
 test("the local admin's menu has an Admin group with the approval queue (24 Nov demo: approve could not be found)", () => {
   const admin = jobNavigation("LOCAL_ADMIN");
   const top = admin[0].items.map(({ label }) => label);
-  assert.deepEqual(top, ["Dashboard", "Inbox", "Sales", "Purchases", "Bank", "Contacts", "Accounting", "Reports", "Admin", "Settings"]);
+  assert.deepEqual(top, ["Dashboard", "Month-end close", "Inbox", "Sales", "Purchases", "Bank", "Contacts", "Accounting", "Reports", "Admin", "Settings"]);
   const group = admin[0].items.find(({ label }) => label === "Admin");
   assert.deepEqual(group?.children?.map(({ label }) => label), ["Approval queue", "Users & roles", "Check rules", "Audit trail", "System"]);
   for (const item of group?.children ?? []) assert.ok(isAllowedWorkspaceRoute(["company", item.page], "LOCAL_ADMIN"), item.page);

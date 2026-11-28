@@ -401,7 +401,7 @@ export function matchesFilter(card: CardModel, filter: Filter): boolean {
     case "fraud": return card.kind === "fraud" || card.kind === "supplier-email";
     case "exceptions": return card.kind === "exceptions";
     case "bank": return card.kind === "bank-match";
-    case "close": return card.kind === "close-blocker";
+    case "close": return card.kind === "close-blocker" || card.kind === "close";
   }
 }
 

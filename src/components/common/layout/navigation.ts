@@ -22,6 +22,8 @@ const leaf = (label: string, page: string, query?: string, extra: Partial<NavIte
 const SECTIONS: NavSection[] = [
   { label: "", items: [
     { label: "Dashboard", page: "dashboard", icon: "today" },
+    // Month-end close assistant (works with AI_ASSIST off; its AI checks then show as off).
+    { label: "Month-end close", page: "close", icon: "approve" },
     // Plan M3: what KNT receives is captured here; what it issues is typed under Sales.
     { label: "Inbox", page: "upload", icon: "upload", children: [
       leaf("Upload & capture", "upload"),
