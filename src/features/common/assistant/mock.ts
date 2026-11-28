@@ -32,23 +32,56 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
 
   if (q.includes("simulate error")) throw new ApiError("boom", 500);
   if (REFUSE.test(q)) {
+    // As the backend's refusals.py words it: no facts, no sources, a pointer to where a person does it.
     return {
-      ...base, refused: true, toolsUsed: [], model: null, facts: [], citations: [{ label: "Review queue", href: "/workspace/review" }],
-      answer: "I can only read your books, so I cannot post, pay, send or delete anything. A person can do that from the Review queue, where each item shows its checks first.",
-      suggestions: ["Which documents are waiting for review?", "What needs my attention this month?"],
+      ...base, refused: true, toolsUsed: [], model: null, facts: [], citations: [],
+      answer: "I can only read your books, so I cannot pay anything. A person does that in Money out.",
+      suggestions: ["Which bills are due in the next 7 days?", "What needs my attention this month?"],
     };
   }
   if (q.includes("due") || q.includes("bill")) {
+    // due_soon, as services/assistant/tools.py labels it; the text is filled by the server, as it is live.
+    const ageing = "/workspace/reports?report=ageing&type=payables&asOf=2026-11-27";
     return {
       ...base, fallback: q.includes("fallback"),
-      answer: "You have {{f1}} bills due in the next 7 days, together {{f2}}. The largest is from Seladah Utilities ({{f3}}), due on 4 December.",
+      answer: "You have 4 bills due in the next 7 days, together RM 18,420.00. The largest is from Meranti Paints Trading, at RM 6,120.00.",
       facts: [
-        { id: "f1", label: "Bills due in 7 days", value: "6", unit: "count", href: "/workspace/bills?due=7" },
-        { id: "f2", label: "Total due in 7 days", value: "18420.00", unit: "MYR", href: "/workspace/bills?due=7" },
-        { id: "f3", label: "Seladah Utilities, BILL-0231", value: "4810.50", unit: "MYR", href: "/workspace/bills/BILL-0231" },
+        { id: "f1", label: "Bills due in the next 7 days", value: "4", unit: "count", href: ageing },
+        { id: "f2", label: "Total of bills due in the next 7 days", value: "18420.00", unit: "MYR", href: ageing },
+        { id: "f3", label: "Seladah Utilities BILL-0231, due 2026-12-01", value: "4810.50", unit: "MYR", href: "/workspace/purchases/bill-0231" },
+        { id: "f4", label: "Meranti Paints Trading MP-7781, due 2026-12-02", value: "6120.00", unit: "MYR", href: "/workspace/purchases/mp-7781" },
+        { id: "f5", label: "Kuching Logistics KL-1190, due 2026-12-03", value: "3489.50", unit: "MYR", href: "/workspace/purchases/kl-1190" },
+        { id: "f6", label: "Borneo Office Supplies BOS-552, due 2026-12-04", value: "4000.00", unit: "MYR", href: "/workspace/records/bos-552" },
       ],
-      citations: [{ label: "Payables ageing, 27 Nov 2026", href: "/workspace/reports/ageing" }, { label: "Open bills by due date", href: "/workspace/bills" }],
+      citations: [{ label: "Ageing of payables, as of 2026-11-27", href: ageing }],
       suggestions: ["Which of these are already overdue?", "Who are our top suppliers this year?"],
+    };
+  }
+  if (q.includes("explain this report") || (!context.recordId && (context.page === "insights" || context.page === "reports") && q.includes("explain"))) {
+    // compare_periods: only the facts the model used come back. The text is the live wording before the backend
+    // fix ("fell by -RM ..."), so the panel's own sign handling is exercised too.
+    const october = "/workspace/reports?report=profit-and-loss&fromDate=2026-10-01&toDate=2026-10-31";
+    const november = "/workspace/reports?report=profit-and-loss&fromDate=2026-11-01&toDate=2026-11-30";
+    return {
+      ...base, toolsUsed: ["compare_periods"],
+      answer: "Income fell by -RM 2,200.70 from October to November and expenses rose by RM 3,160.00, so net profit fell by -RM 5,360.70. Purchases rose the most, up RM 2,006.00.",
+      facts: [
+        { id: "f5", label: "Change in income, 2026-10 to 2026-11", value: "-2200.70", unit: "MYR", href: november },
+        { id: "f8", label: "Change in expenses, 2026-10 to 2026-11", value: "3160.00", unit: "MYR", href: november },
+        { id: "f11", label: "Change in net profit, 2026-10 to 2026-11", value: "-5360.70", unit: "MYR", href: november },
+        { id: "f12", label: "Change in expense account 5000 Purchases, 2026-10 to 2026-11", value: "2006.00", unit: "MYR", href: november },
+      ],
+      citations: [{ label: "Profit and loss, 2026-11-01 to 2026-11-30", href: november }, { label: "Profit and loss, 2026-10-01 to 2026-10-31", href: october }],
+      suggestions: ["Which accounts moved the most this month?", "What is our profit so far this year?"],
+    };
+  }
+  if (q.includes("profit")) {
+    return {
+      ...base, toolsUsed: ["profit_and_loss"],
+      answer: "Net profit so far this year is RM 96,240.00, before recorded tax.",
+      facts: [{ id: "f5", label: "Net profit (recorded tax excluded)", value: "96240.00", unit: "MYR", href: "/workspace/reports?report=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
+      citations: [{ label: "Profit and loss, 2026-01-01 to 2026-11-27", href: "/workspace/reports?report=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
+      suggestions: ["Why were expenses higher in November than October?"],
     };
   }
   if (q.includes("cash")) {

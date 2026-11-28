@@ -1,0 +1,58 @@
+/* Bound figures inside AI text (Insights commentary and Ask AccordAI): inline pills and the "all figures" table.
+   Blue ramp tokens as in assistant.css; dark mode under .theme-dark. Links repeat the shell's
+   `.app-shell a:not(.nav-item):not(.btn)` selector so the pill keeps its own colour. */
+
+.fig-pill, .fig-table {
+  --fig-bg: #ecf5ff;
+  --fig-border: #cce3ff;
+  --fig-ink: #0b3f80;
+  --fig-muted: #526176;
+  --fig-line: #dfe5ed;
+  --fig-accent: #3c92f7;
+  --fig-tip-bg: #12345d;
+  --fig-tip-ink: #ffffff;
+}
+.theme-dark .fig-pill, .theme-dark .fig-table {
+  --fig-bg: rgba(103, 173, 255, 0.16);
+  --fig-border: rgba(157, 202, 255, 0.42);
+  --fig-ink: #d9ebff;
+  --fig-muted: #b9d5f2;
+  --fig-line: rgba(157, 202, 255, 0.24);
+  --fig-accent: #67adff;
+  --fig-tip-bg: #ecf5ff;
+  --fig-tip-ink: #0b2d55;
+}
+
+.fig-pill {
+  position: relative; display: inline-block; padding: 0 7px; margin: 0 1px; border-radius: 7px; line-height: 1.5;
+  font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; text-decoration: none;
+  color: var(--fig-ink); background: var(--fig-bg); border: 1px solid var(--fig-border);
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.app-shell a.fig-pill:not(.nav-item):not(.btn), a.fig-pill { color: var(--fig-ink) !important; text-decoration: none !important; }
+.app-shell a.fig-pill:not(.nav-item):not(.btn):hover, a.fig-pill:hover { border-color: var(--fig-accent); background: var(--fig-border); }
+.fig-pill:focus-visible { outline: 2px solid var(--fig-accent); outline-offset: 2px; }
+.fig-pill.is-static { cursor: help; }
+/* The full label and exact value, on hover and on keyboard focus. */
+.fig-pill::after {
+  content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30;
+  width: max-content; max-width: min(260px, 72vw); padding: 6px 9px; border-radius: 8px;
+  white-space: normal; font-size: 12px; font-weight: 600; line-height: 1.35; text-align: left;
+  color: var(--fig-tip-ink); background: var(--fig-tip-bg); box-shadow: 0 6px 18px rgba(11, 45, 85, 0.22);
+  opacity: 0; transform: translateY(2px); pointer-events: none; transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.fig-pill:hover::after, .fig-pill:focus-visible::after { opacity: 1; transform: translateY(0); }
+
+.fig-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.fig-table caption { padding-bottom: 6px; text-align: left; font-size: 12px; color: var(--fig-muted); }
+.fig-table th, .fig-table td { padding: 6px 8px; border-bottom: 1px solid var(--fig-line); vertical-align: top; }
+/* The app styles every th as an uppercase header cell; these are row labels. */
+.fig-table th { font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; text-align: left; color: var(--fig-muted); background: transparent; overflow-wrap: anywhere; }
+.fig-table td { width: 1%; text-align: right; white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--fig-ink); }
+.fig-table tr:last-child th, .fig-table tr:last-child td { border-bottom: 0; }
+.fig-table td a { display: inline-flex; align-items: center; gap: 3px; text-decoration: none; }
+.app-shell .fig-table td a:not(.nav-item):not(.btn) { color: var(--fig-ink) !important; }
+.app-shell .fig-table td a:not(.nav-item):not(.btn):hover { text-decoration: underline; }
+.fig-table td a:focus-visible { outline: 2px solid var(--fig-accent); outline-offset: 2px; border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) { .fig-pill, .fig-pill::after { transition: none; } }

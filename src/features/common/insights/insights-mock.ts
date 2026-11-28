@@ -91,6 +91,47 @@ export function mockOverview(period: string) {
   };
 }
 
+const PNL = "/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27";
+const PNL_LAST = "/reports/profit-and-loss?fromDate=2026-10-01&toDate=2026-10-27";
+const BALANCE = "/reports/balance-sheet?asOf=2026-11-27";
+const PAYABLES = "/reports/ageing?type=payables&asOf=2026-11-27";
+
+// [label, value, unit, display, href, direction?] in the order and wording of the backend's build_facts.
+const FACTS: Array<[string, string | number, string, string, string | null, ("up" | "down" | "flat")?]> = [
+  ["Reporting period", "November 2026 so far", "text", "November 2026 so far", PNL],
+  ["Comparison period", "October 2026 (same days)", "text", "October 2026 (same days)", PNL_LAST],
+  ["Sales this period", "46900.00", "MYR", "RM 46,900.00", PNL],
+  ["Sales in the comparison period", "43150.00", "MYR", "RM 43,150.00", PNL_LAST],
+  ["Change in sales on the comparison period", "3750.00", "MYR", "RM 3,750.00", PNL, "up"],
+  ["Change in sales on the comparison period, percent", "8.7", "percent", "8.7%", PNL, "up"],
+  ["Expenses this period", "38420.00", "MYR", "RM 38,420.00", PNL],
+  ["Expenses in the comparison period", "35260.00", "MYR", "RM 35,260.00", PNL_LAST],
+  ["Change in expenses on the comparison period", "3160.00", "MYR", "RM 3,160.00", PNL, "up"],
+  ["Change in expenses on the comparison period, percent", "9.0", "percent", "9.0%", PNL, "up"],
+  ["Net result this period", "8480.00", "MYR", "RM 8,480.00", PNL],
+  ["Net result in the comparison period", "7890.00", "MYR", "RM 7,890.00", PNL_LAST],
+  ["Change in net result on the comparison period", "590.00", "MYR", "RM 590.00", PNL, "up"],
+  ["Change in net result on the comparison period, percent", "7.5", "percent", "7.5%", PNL, "up"],
+  ["Expense account with the biggest change, number 1", "Purchases", "text", "Purchases", PNL],
+  ["Change in expense account 1 on last month", "2006.00", "MYR", "RM 2,006.00", PNL, "up"],
+  ["Expense account 1 this period", "21530.50", "MYR", "RM 21,530.50", PNL],
+  ["Supplier with the biggest change, number 1", "Seladah Hardware Sdn Bhd", "text", "Seladah Hardware Sdn Bhd", PNL],
+  ["Change in supplier 1 on last month", "1840.00", "MYR", "RM 1,840.00", PNL, "up"],
+  ["Supplier 1 this period", "12410.00", "MYR", "RM 12,410.00", PNL],
+  ["Bank and cash balance at the end of the period", "38250.00", "MYR", "RM 38,250.00", BALANCE],
+  ["Change in bank and cash balance on the comparison period end", "-2200.70", "MYR", "RM 2,200.70", BALANCE, "down"],
+  ["We owe suppliers in total", "39551.25", "MYR", "RM 39,551.25", PAYABLES],
+  ["We owe suppliers: overdue amount", "4620.50", "MYR", "RM 4,620.50", PAYABLES],
+  ["We owe suppliers: number of overdue items", 3, "count", "3", PAYABLES],
+];
+
+/** The paragraphs as the backend prints them: placeholders already filled, `factIds` in order of first use. */
+const PARAGRAPHS: Array<[string, number[]]> = [
+  ["Sales for November 2026 so far were RM 46,900.00, up RM 3,750.00 (8.7%) on October 2026 (same days), while expenses rose by RM 3,160.00 to RM 38,420.00.", [1, 3, 5, 6, 2, 9, 7]],
+  ["The net result was RM 8,480.00, up RM 590.00. Purchases moved the most, up RM 2,006.00 to RM 21,530.50, and Seladah Hardware Sdn Bhd was up RM 1,840.00.", [11, 13, 15, 16, 17, 18, 19]],
+  ["Bank and cash ended at RM 38,250.00, down RM 2,200.70. We owe suppliers RM 39,551.25, of which RM 4,620.50 across 3 bills is overdue.", [21, 22, 23, 24, 25]],
+];
+
 export function mockCommentary(period: string, options: { fallback?: boolean; reason?: string } = {}) {
   const fallback = options.fallback === true;
   return {
@@ -98,29 +139,10 @@ export function mockCommentary(period: string, options: { fallback?: boolean; re
     fromDate: `${period}-01`,
     toDate: "2026-11-27",
     asOf: "2026-11-27",
-    paragraphs: [
-      {
-        text: "Sales were RM 46,900.00 in November 2026, up RM 3,750.00 on October 2026, while expenses were RM 38,420.00, up RM 3,160.00.",
-        factIds: ["f1", "f2", "f3"],
-      },
-      {
-        text: "Most of the extra spend came from Seladah Hardware Sdn Bhd, at RM 12,410.00, and one October bill from this supplier was flagged as unusually large.",
-        factIds: ["f4", "f5"],
-      },
-      {
-        text: "Payables due in the next 30 days are RM 17,350.00 against RM 16,550.00 of receivables, so the projected cash position falls slightly.",
-        factIds: ["f6", "f7"],
-      },
-    ],
-    facts: [
-      { id: "f1", label: "Sales, November 2026", value: "46900.00", unit: "MYR", display: "RM 46,900.00", href: "/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27" },
-      { id: "f2", label: "Expenses, November 2026", value: "38420.00", unit: "MYR", display: "RM 38,420.00", href: "/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27" },
-      { id: "f3", label: "Net result, November 2026", value: "8480.00", unit: "MYR", display: "RM 8,480.00", href: "/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27" },
-      { id: "f4", label: "Seladah Hardware spend", value: "12410.00", unit: "MYR", display: "RM 12,410.00", href: "/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27" },
-      { id: "f5", label: "Flagged bills", value: "1", unit: "count", display: "1", href: null },
-      { id: "f6", label: "Payables, overdue and open", value: "17350.00", unit: "MYR", display: "RM 17,350.00", href: "/reports/ageing?type=payables&asOf=2026-11-27" },
-      { id: "f7", label: "Receivables, overdue and open", value: "16550.00", unit: "MYR", display: "RM 16,550.00", href: "/reports/ageing?type=receivables&asOf=2026-11-27" },
-    ],
+    paragraphs: PARAGRAPHS.map(([text, ids]) => ({ text, factIds: ids.map((id) => `f${id}`) })),
+    facts: FACTS.map(([label, value, unit, display, href, direction], index) => ({
+      id: `f${index + 1}`, label, value, unit, display, href, ...(direction ? { direction } : {}),
+    })),
     generatedAt: "2026-11-27T02:31:00+00:00",
     fallback,
     fallbackReason: fallback ? options.reason ?? "provider_unavailable" : null,

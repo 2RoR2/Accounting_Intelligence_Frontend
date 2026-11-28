@@ -236,7 +236,7 @@ export function AssistantPanel() {
             <div className="ask-empty">
               <span className="ask-orb" aria-hidden="true"><Sparkles size={26} /></span>
               <h3>What would you like to know?</h3>
-              <p>Ask about reports, bills, cash or month end. Every figure is read from your books, and each one links to where it comes from.</p>
+              <p>Ask about reports, bills, cash or month end. Every figure links to its source.</p>
               {suggestions.length > 0 && (
                 <ul className="ask-suggest" aria-label="Suggested questions">
                   {suggestions.map((suggestion) => (
@@ -277,7 +277,7 @@ export function AssistantPanel() {
           <p className="ask-note" id={`${titleId}-note`}>
             {draft.length > MAX_QUESTION_LENGTH - 100
               ? `${MAX_QUESTION_LENGTH - draft.length} characters left`
-              : "Read-only. It cannot post, pay or send anything. Enter to send, Shift+Enter for a new line."}
+              : "Read-only: it can't post, pay or send. Enter sends; Shift+Enter adds a line."}
           </p>
         </form>
       </aside>
