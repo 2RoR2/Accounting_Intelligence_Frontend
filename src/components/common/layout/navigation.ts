@@ -61,6 +61,7 @@ const SECTIONS: NavSection[] = [
       leaf("Periods & month-end", "ledger", "section=periods"),
     ] },
     { label: "Reports", page: "reports", icon: "reports", children: [
+      leaf("All reports", "reports", "view=catalog"),
       leaf("Business summary", "reports", "view=business-summary"),
       leaf("Financial reports", "reports"),
       leaf("Monthly Accounting Pack", "reports", "view=month-pack"),
@@ -121,6 +122,10 @@ export function activeNavItem(sections: NavSection[], page: string, search: URLS
     if (lane === "needs-fixing") return leaves.find((item) => item.page === "exceptions");
     if (lane) return leaves.find((item) => item.query === "lane=to-review");
     return items.find((item) => item.query && matches(item)) ?? items.find((item) => !item.query);
+  }
+  // A report opened from the catalog (`view=trial-balance`, ...) belongs to All reports, not Financial reports.
+  if (page === "reports" && params.get("view") && !items.some((item) => item.query && matches(item))) {
+    return items.find((item) => item.query === "view=catalog");
   }
   const exact = items.find((item) => item.query && matches(item)) ?? items.find((item) => !item.query);
   if (exact) return exact;
