@@ -14,6 +14,9 @@ export const WORKSPACE_PAGES: Record<string, ReadonlySet<string>> = {
   "sales", "purchases", "bank-entries", "catalog", "myinvois", "ai-inbox", "close"
 ]),
   workspace: new Set(["ai-inbox", "insights", "today", "dashboard","evaluation", "documents", "upload", "exceptions", "contacts", "records", "reports", "settings", "help", "profile", "money-in", "money-out", "reconciliation", "ledger", "bank-accounts", "sales", "purchases", "bank-entries", "catalog", "close"]),
+  "sales", "purchases", "bank-entries", "catalog", "myinvois", "ai-inbox", "collections"
+]),
+  workspace: new Set(["ai-inbox", "insights", "today", "dashboard","evaluation", "documents", "upload", "exceptions", "contacts", "records", "reports", "settings", "help", "profile", "money-in", "money-out", "reconciliation", "ledger", "bank-accounts", "sales", "purchases", "bank-entries", "catalog", "collections"]),
 };
 const DETAIL_PAGES = new Set(["documents", "records", "tenants", "contacts", "sales", "purchases", "bank-entries"]);
 export const isPublicRoute = (path: string[]) => path.length === 1 && PUBLIC_ROUTES.has(path[0]);

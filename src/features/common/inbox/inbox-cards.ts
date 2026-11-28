@@ -198,6 +198,7 @@ export type CardVisual =
   | { type: "exceptions"; count?: number; rows: ExceptionRow[]; more?: Fact; rule?: string }
   | { type: "close"; period: string; steps: CloseStep[]; progress: { done: number; total: number; percent: number }; missing: Fact[] }
   | { type: "senior-review"; review: SeniorReview }
+  | { type: "collections-promise" }
   | { type: "plain" };
 
 export interface CardModel {
@@ -386,6 +387,7 @@ export function buildCards(items: readonly InboxItem[], today: Date = new Date()
     if (item.kind === "exceptions") return exceptionsCard(item, today);
     if (item.kind === "close-blocker") return closeCard(item);
     if (item.kind === "senior-review") { const extra = seniorReviewCard(item); if (extra) return base(item, extra); }
+    if (item.kind === "collections-promise") return base(item, { headline: "Broken promise to pay", party: item.promise?.customerName, visual: { type: "collections-promise" } });
     return plainCard(item);
   });
 }

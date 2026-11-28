@@ -20,6 +20,7 @@ import { inboxFlow, useInbox } from "./use-inbox";
 import { MascotCaughtUp } from "@/components/mascot/placements";
 import { AnomalyCard, SeniorReviewIcon } from "./anomaly-cards";
 import { CloseInboxCard } from "./close-cards";
+import { PROMISE_ICON, PromiseVisual } from "./collections-cards";
 // Styles: src/styles/ai-inbox.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
 export function copyToClipboard(text: string): Promise<boolean> {
@@ -76,6 +77,7 @@ const KIND_ICON: Record<InboxKind, typeof Sparkles> = {
   fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, other: Sparkles,
   "senior-review": SeniorReviewIcon,
   fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, close: CalendarCheck, other: Sparkles,
+  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, "collections-promise": PROMISE_ICON, other: Sparkles,
 };
 
 function SeverityPill({ severity }: { severity: Severity }) {
@@ -218,6 +220,8 @@ function Visual({ card, prefix }: { card: CardModel; prefix: string }) {
       </div>;
     }
     case "senior-review": return null; // drawn by AnomalyCard
+    case "collections-promise":
+      return <PromiseVisual card={card} />;
     case "plain":
       return <>
         <FactList facts={card.facts} prefix={prefix} />
