@@ -20,6 +20,8 @@ import { UserManagement } from "@/features/common/users/user-management";
 import { HelpCenter } from "@/features/common/help/help-center";
 import { AiInboxPage } from "@/features/common/inbox/ai-inbox-page";
 import "@/styles/ai-inbox.css";
+import { ClosePage } from "@/features/common/close/close-page";
+import "@/styles/close.css";
 import type { User } from "@/types";
 export function UserRoutes({ path, user }: { path: string[]; user: User }) {
   const [, page, id] = path;
@@ -47,6 +49,8 @@ export function UserRoutes({ path, user }: { path: string[]; user: User }) {
     case "exceptions": return <ExceptionsPage user={user} />;
     // AI Inbox (F3). The Insights pages (FE-3) add their own case.
     case "ai-inbox": return <AiInboxPage user={user} />;
+    // Month-end close assistant: checks, missing documents, request list and sign-off.
+    case "close": return <ClosePage user={user} />;
     case "contacts": return <ContactsPage user={user} contactId={id} />;
     // Plan L: sales/purchases documents (typed + approved scanned), bank entries and the catalog.
     case "sales":

@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------- AI Inbox
 
 export type InboxKind = "fraud" | "supplier-email" | "exceptions" | "bank-match" | "close-blocker" | "senior-review" | "other";
+export type InboxKind = "fraud" | "supplier-email" | "exceptions" | "bank-match" | "close-blocker" | "close" | "other";
 export type Severity = "high" | "medium" | "low";
 
 /** One API call an accept runs, as the signed-in user. */
@@ -45,6 +46,7 @@ export interface InboxItem {
 }
 
 export const KIND_ORDER: readonly InboxKind[] = ["fraud", "supplier-email", "exceptions", "bank-match", "close-blocker", "senior-review", "other"];
+export const KIND_ORDER: readonly InboxKind[] = ["fraud", "supplier-email", "exceptions", "bank-match", "close-blocker", "close", "other"];
 export const KIND_LABEL: Record<InboxKind, { title: string; hint: string }> = {
   fraud: { title: "Fraud warnings", hint: "High-risk warnings on documents that are not approved yet. Open the document to look." },
   "supplier-email": { title: "Drafted supplier emails", hint: "Written for you to copy. Nothing is sent from here." },
@@ -52,6 +54,7 @@ export const KIND_LABEL: Record<InboxKind, { title: string; hint: string }> = {
   "bank-match": { title: "Bank-match proposals", hint: "A bank line and the document that probably settles it." },
   "close-blocker": { title: "Close blockers", hint: "What stops this month from being closed." },
   "senior-review": { title: "Senior review", hint: "Posted entries an experienced reviewer would question. You decide." },
+  close: { title: "Month-end close", hint: "Documents to ask the client for, and months ready to sign off." },
   other: { title: "Other proposals", hint: "Suggestions from the assistant." },
 };
 
@@ -63,6 +66,7 @@ export function normaliseKind(raw: unknown): InboxKind {
   if (kind === "BANK_MATCH") return "bank-match";
   if (kind === "CLOSE_BLOCKER") return "close-blocker";
   if (kind === "SENIOR_REVIEW") return "senior-review";
+  if (kind === "CLOSE_MISSING_DOCS" || kind === "CLOSE_READY") return "close";
   return "other";
 }
 
@@ -109,7 +113,7 @@ export function normaliseInbox(raw: unknown): InboxItem[] {
         confirm: text(a.confirm) || undefined };
     }).filter((action): action is InboxAction => action !== null);
     const rawKind = text(item.kind);
-    return { id, kind: draft ? "supplier-email" : normaliseKind(rawKind), rawKind, severity: normaliseSeverity(item.severity), title: text(item.title), why: text(item.why),
+    return { id, kind: draft && normaliseKind(rawKind) !== "close" ? "supplier-email" : normaliseKind(rawKind), rawKind, severity: normaliseSeverity(item.severity), title: text(item.title), why: text(item.why),
       evidence: normaliseEvidence(item.evidence), actions, draft,
       basis: Array.isArray(item.basis) ? item.basis.map(text).filter(Boolean) : [], review: item.review ?? undefined };
   }).filter((item): item is InboxItem => item !== null);

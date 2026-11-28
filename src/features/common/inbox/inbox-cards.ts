@@ -407,6 +407,7 @@ export function matchesFilter(card: CardModel, filter: Filter): boolean {
     case "bank": return card.kind === "bank-match";
     case "close": return card.kind === "close-blocker";
     case "review": return card.kind === "senior-review";
+    case "close": return card.kind === "close-blocker" || card.kind === "close";
   }
 }
 

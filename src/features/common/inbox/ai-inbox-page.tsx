@@ -19,6 +19,7 @@ import type { BatchEntry, InboxState, PendingAccept, PendingBatch } from "./inbo
 import { inboxFlow, useInbox } from "./use-inbox";
 import { MascotCaughtUp } from "@/components/mascot/placements";
 import { AnomalyCard, SeniorReviewIcon } from "./anomaly-cards";
+import { CloseInboxCard } from "./close-cards";
 // Styles: src/styles/ai-inbox.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
 export function copyToClipboard(text: string): Promise<boolean> {
@@ -74,6 +75,7 @@ const SEVERITY_TEXT: Record<Severity, string> = { high: "High", medium: "Medium"
 const KIND_ICON: Record<InboxKind, typeof Sparkles> = {
   fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, other: Sparkles,
   "senior-review": SeniorReviewIcon,
+  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, close: CalendarCheck, other: Sparkles,
 };
 
 function SeverityPill({ severity }: { severity: Severity }) {
@@ -437,7 +439,7 @@ export function InboxView({ state, prefix, userName, onRetry, onAccept, onConfir
                     <Zap size={14} aria-hidden="true" /> Confirm {strong.length === 1 ? "the strong match" : `all ${strong.length} strong matches`}
                   </button>}
                 </div>
-                {group.cards.map((card) => <InboxCardView key={card.id} card={card} prefix={prefix}
+                {group.cards.map((card) => group.kind === "close" ? <CloseInboxCard key={card.id} item={card.item} prefix={prefix} busy={state.dismissing.has(card.item.id)} onDismiss={onDismiss} /> : <InboxCardView key={card.id} card={card} prefix={prefix}
                   busy={card.items.some((item) => state.dismissing.has(item.id))} onAccept={onAccept} onDismiss={onDismiss} />)}
               </section>;
             })}
