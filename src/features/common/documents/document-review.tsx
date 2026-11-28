@@ -71,6 +71,7 @@ import { AddMissingInfo, BlockingChecksNotice, DueDateHelper } from "./review/re
 import { addableFields, approvalBlockers, blockingFields, keyFieldsPresent, reviewNoticeChecks } from "./review/key-fields";
 import { useReviewQueue } from "./review/use-review-queue";
 import { PostingPreviewPanel } from "./review/posting-preview";
+import { AccountSuggestionPanel } from "./review/account-suggestion";
 import { ApproveAnywayDialog, ShieldChip, ShieldPanel, hasFraudWarnings, useFraudShield } from "@/features/common/inbox/shield";
 import { approveAnywayCodes } from "@/features/common/inbox/inbox-contract";
 import { acknowledgeFraud } from "@/lib/api/inbox.service";
@@ -358,6 +359,8 @@ function DocumentReviewPage({
   const [note, setNote] = useState("");
   const [failure, setFailure] = useState("");
   const [toast, setToast] = useState("");
+  // Bumped when a suggested account is applied: the supplier default changed, so the proposed journal is read again.
+  const [accountVersion, setAccountVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   // Fraud Shield (F2): advisory flags for this document. Off (403) when AI_ASSIST is off, and then nothing below shows.
   const shield = useFraudShield(documentId, data?.doc.contentRevision);
@@ -808,6 +811,10 @@ function DocumentReviewPage({
                   due={extraction.fields.due?.value ?? extraction.fields.due_date?.value} printedTerms={extraction.fields.payment_terms?.value} busy={busy}
                   onUse={(value) => void run(() => updateExtractedField(user, documentId, extraction.fields.due_date && !extraction.fields.due ? "due_date" : "due", value, extraction.contentRevision!),
                     "Due date saved with a new revision.")} />}
+                {/* Suggested expense account (AI_ASSIST): renders nothing when it is off or there is nothing to suggest. */}
+                {!receivable && !setAside && <AccountSuggestionPanel documentId={documentId} revision={data.doc.contentRevision ?? 1}
+                  lineCount={extraction.lineItems.length}
+                  onApplied={(message) => { setAccountVersion(value => value + 1); setFailure(""); setToast(message); }} />}
                 {extraction.lineItems.length > 0 && (
                   <div className="shoebox-lines">
                     <strong>{kind === "BILL" ? "Charges / line items" : kind === "RECEIPT" ? "Receipt items" : "Line items"}</strong>
@@ -931,7 +938,7 @@ function DocumentReviewPage({
                         }, done);
                       return <div className="review-admin-decision" role="group" aria-label="Approval decision">
                         {/* Roadmap P10: what approval would do to the books, before the admin decides. */}
-                        <PostingPreviewPanel documentId={documentId} revision={revision} />
+                        <PostingPreviewPanel documentId={documentId} revision={revision} version={accountVersion} />
                         {/* Fraud flags advise, they never block: approving past one asks for a reason, kept on the decision's note. */}
                         <button className="btn primary" disabled={busy || reasons.length > 0}
                           onClick={() => hasFraudWarnings(shield) ? setAnywayOpen(true) : decide("approved", "Approved", "Document approved and saved to records.")}>Approve document</button>

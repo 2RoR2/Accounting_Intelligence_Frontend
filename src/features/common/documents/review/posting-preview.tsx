@@ -19,10 +19,11 @@ export function previewSummary(preview: PostingPreview | null | undefined): { li
   return { lines: preview.sentences, note: preview.basis };
 }
 
-export function PostingPreviewPanel({ documentId, revision }: { documentId: string; revision: number }) {
+/** `version` reloads the preview when something outside the document changes what it posts to (a supplier default). */
+export function PostingPreviewPanel({ documentId, revision, version = 0 }: { documentId: string; revision: number; version?: number }) {
   const { data, loading, error } = useResource(
     () => get<PostingPreview>(`/api/documents/${encodeURIComponent(documentId)}/posting-preview`),
-    `posting-preview:${documentId}:${revision}`);
+    `posting-preview:${documentId}:${revision}:${version}`);
   const summary = previewSummary(error ? null : data);
   return (
     <section className="review-posting-preview" aria-label="What approval would post">

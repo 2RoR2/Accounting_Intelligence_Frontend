@@ -58,6 +58,35 @@
 .review-posting-preview .review-section-help { padding: 0; }
 .app-shell.theme-dark .review-posting-preview { border-color: #2b4a6e; }
 
+/* Suggested expense account (AI_ASSIST): one quiet card above the line items. */
+.account-suggestion { display: grid; gap: 4px; margin: 14px 20px 0; padding: 10px 12px; border: 1px solid #d7e6f6; border-left: 3px solid #2f6fd0; border-radius: 8px; background: #f7fbff; font-size: 13px; }
+.account-suggestion.is-applied { border-left-color: #1f8a4c; background: #f6fcf8; }
+.account-suggestion p { margin: 0; }
+.account-suggestion .review-section-help { padding: 0; }
+.account-suggestion-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.account-suggestion-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: #e7f0fd; color: #1d4f99; font-weight: 600; }
+.account-suggestion-confidence { padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.account-suggestion-confidence.is-high { background: #e4f5ea; color: #166534; }
+.account-suggestion-confidence.is-medium { background: #fef3c7; color: #8a4b0a; }
+.account-suggestion-confidence.is-low { background: #eef1f5; color: #475569; }
+.account-suggestion-applied { display: inline-flex; align-items: center; gap: 3px; color: #166534; font-weight: 600; }
+.account-suggestion-reason { color: #1f2d3d; }
+.account-suggestion-reason.is-more { color: #475569; }
+.account-suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.account-suggestion-alternatives { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 2px; color: #475569; }
+.account-suggestion-alternatives li > span { margin-right: 8px; }
+.account-suggestion-basis { color: #64748b; font-size: 12px; }
+.app-shell.theme-dark .account-suggestion { border-color: #2b4a6e; border-left-color: #6aa6ff; background: #13243a; }
+.app-shell.theme-dark .account-suggestion.is-applied { border-left-color: #4ade80; background: #12291e; }
+.app-shell.theme-dark .account-suggestion-chip { background: #1e3a5f; color: #cfe2ff; }
+.app-shell.theme-dark .account-suggestion-confidence.is-high { background: #14532d; color: #bbf7d0; }
+.app-shell.theme-dark .account-suggestion-confidence.is-medium { background: #4a3410; color: #fde68a; }
+.app-shell.theme-dark .account-suggestion-confidence.is-low { background: #273445; color: #cbd5e1; }
+.app-shell.theme-dark .account-suggestion-applied { color: #86efac; }
+.app-shell.theme-dark .account-suggestion-reason { color: #e2e8f0; }
+.app-shell.theme-dark .account-suggestion-reason.is-more, .app-shell.theme-dark .account-suggestion-alternatives,
+.app-shell.theme-dark .account-suggestion-basis { color: #a3b3c7; }
+
 /* 25 Nov redesign: fields first. One-line status strip in the fields' head; full status below the fields. */
 .review-status-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 10px; font-size: 13px; font-weight: 600; }
 .review-status-part { padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: #405a76; font: inherit; cursor: pointer; }
