@@ -233,16 +233,18 @@ test("the trend marks flagged months and shows each reason as text", () => {
 
 /* ---------- commentary ---------- */
 
-test("a template commentary carries the Template, not AI badge and an AI one does not", () => {
+test("a template commentary carries the Template, not AI badge and an AI one carries AI draft", () => {
   const template = html(createElement(CommentaryBody, { commentary: commentary({ fallback: true }), base: BASE, onExplain: noop }));
   assert.match(template, /Template, not AI/);
-  assert.doesNotMatch(template, /Draft commentary: review before sending/);
+  assert.doesNotMatch(template, /AI draft/);
+  assert.match(template, /Same figures, fixed wording/);
   const ai = html(createElement(CommentaryBody, { commentary: commentary(), base: BASE, onExplain: noop }));
   assert.doesNotMatch(ai, /Template, not AI/);
-  assert.match(ai, /Draft commentary: review before sending/);
-  assert.match(ai, /AI month-end commentary/);
+  assert.match(ai, /AI draft/);
+  assert.match(ai, /Review before sending/);
+  assert.match(ai, /Month-end commentary/);
   assert.match(ai, /Explain this report/);
-  assert.match(ai, /AI draft commentary\. Check it against the figures/);
+  assert.match(ai, /title="AI draft commentary\. Check it against the figures before you send it\."/, "the backend's own label stays on the badge");
 });
 
 test("the Explain button is hidden when the assistant is not offered", () => {
@@ -250,24 +252,39 @@ test("the Explain button is hidden when the assistant is not offered", () => {
   assert.match(on, /Explain this report/);
   const off = html(createElement(CommentaryBody, { commentary: commentary(), base: BASE, onExplain: noop, canExplain: false }));
   assert.doesNotMatch(off, /Explain this report/);
-  assert.match(off, /AI month-end commentary/);
+  assert.match(off, /Month-end commentary/);
 });
 
-test("fact chips show the backend's wording and link to the reports they came from", () => {
+test("the commentary shows trend tiles, short inline figure pills and every figure behind one toggle", () => {
   const markup = html(createElement(CommentaryBody, { commentary: commentary(), base: BASE, onExplain: noop }));
-  assert.match(markup, /Sales, November 2026/);
-  assert.match(markup, /RM 46,900\.00/);
-  assert.match(markup, /href="\/workspace\/reports"/);
-  assert.doesNotMatch(markup, /href="\/reports/);
-  // a chip for a fact id that is not in the table is skipped, never invented
+  // Tiles: Sales, Expenses, Net result, Cash, each linking to its report.
+  assert.equal((markup.match(/class="ins-tile is-/g) ?? []).length, 4);
+  assert.match(markup, /<li class="ins-tile is-good"><a aria-label="Sales RM 46,900\.00, up RM 3,750\.00 · 8\.7% on October 2026 \(same days\), better for the business\. Open the source\."[^>]*href="\/workspace\/reports">/);
+  assert.match(markup, /<strong class="ins-tile-value">RM 46,900<\/strong><span class="ins-tile-change is-good">[^<]*(<svg[\s\S]*?<\/svg>)?RM 3,750 · 8\.7%<\/span>/);
+  assert.match(markup, /<li class="ins-tile is-bad"><a [^>]*aria-label="Expenses RM 38,420\.00, up RM 3,160\.00/);
+  assert.match(markup, /<li class="ins-tile is-bad"><a [^>]*aria-label="Cash RM 38,250\.00, down RM 2,200\.70/);
+  // Inline pills: a short value, with the full label and exact value on hover and focus.
+  assert.match(markup, /<a class="fig-pill" data-tip="Sales this period: RM 46,900\.00" aria-label="Sales this period: RM 46,900\.00\. Open the source\." href="\/workspace\/reports">RM 46,900<\/a>/);
+  assert.match(markup, /data-tip="Change in expense account 1 on last month: up RM 2,006\.00"[^>]*>RM 2,006<\/a>/, "a change says which way in its label");
+  assert.doesNotMatch(markup, /ins-chip/, "no rows of long chips after each sentence");
+  // Every figure, in a compact table behind one toggle.
+  assert.match(markup, /<summary>Show all 25 figures<\/summary>/);
+  assert.match(markup, /<th scope="row">Change in expense account 1 on last month<\/th><td><a [^>]*>up RM 2,006\.00/);
+  assert.match(markup, /<th scope="row">Change in bank and cash balance on the comparison period end<\/th><td><a [^>]*>down RM 2,200\.70/);
+  assert.doesNotMatch(markup, /href="\/reports/, "report paths are opened in this role's own Reports page");
+});
+
+test("a pill is drawn only for a figure the paragraph cites and whose value it printed; unsafe links stay text", () => {
   const stray = { ...commentary(), paragraphs: [{ text: "Only a stray citation.", factIds: ["missing"] }] };
-  assert.doesNotMatch(html(createElement(CommentaryBody, { commentary: stray, base: BASE, onExplain: noop })), /ins-chip/);
-  // an unsafe link is shown as plain text, not as an anchor
-  const unsafe = { ...commentary(), facts: [{ id: "f1", label: "Bad", value: "1", unit: "count", display: null, href: "javascript:alert(1)" }],
-    paragraphs: [{ text: "x", factIds: ["f1"] }] };
+  assert.doesNotMatch(html(createElement(CommentaryBody, { commentary: stray, base: BASE, onExplain: noop })), /fig-pill/);
+  const unsafe = {
+    ...commentary(),
+    facts: [{ id: "f1", label: "Bad", value: "7", unit: "count", display: null, href: "javascript:alert(1)" }],
+    paragraphs: [{ text: "There were 7 of them.", factIds: ["f1"] }],
+  };
   const unsafeMarkup = html(createElement(CommentaryBody, { commentary: unsafe, base: BASE, onExplain: noop }));
   assert.doesNotMatch(unsafeMarkup, /href="javascript/);
-  assert.match(unsafeMarkup, /<span class="ins-chip">/);
+  assert.match(unsafeMarkup, /<span class="fig-pill is-static" data-tip="Bad: 7" tabindex="0" aria-label="Bad: 7">7<\/span>/);
 });
 
 test("model text is rendered as plain text, never as markup", () => {
@@ -291,7 +308,7 @@ test("with the AI features off the commentary card is not drawn at all", () => {
   assert.equal(html(createElement(CommentarySection, { ...props, result: { status: "off" } })), "");
   assert.equal(html(createElement(CommentarySection, { ...props, result: { status: "off" }, loading: true })), "");
   const ready = html(createElement(CommentarySection, { ...props, result: { status: "ready", commentary: commentary() } }));
-  assert.match(ready, /AI month-end commentary/);
+  assert.match(ready, /Month-end commentary/);
   assert.match(html(createElement(CommentarySection, { ...props, result: undefined, loading: true })), /aria-busy="true"/);
 });
 

@@ -7,7 +7,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 // tsx compiles JSX with the classic runtime; the components rely on Next's automatic one.
 (globalThis as { React?: typeof React }).React = React;
-import { AnswerView, FactChip, SourcesList } from "../src/features/common/assistant/answer-view";
+import { AnswerView, SourcesList } from "../src/features/common/assistant/answer-view";
+import { FigurePill } from "../src/features/common/figures/figure-pill";
 import { composerKeyAction, dropListedFacts, formatFactValue, normaliseAnswer, pageFromPath, safeHref, splitAnswer, wireContext } from "../src/features/common/assistant/assistant-logic";
 import { AskButtonView, ExplainThisButton } from "../src/features/common/assistant/assistant-panel";
 import { createAssistantStore, friendlyError, type AssistantClient, type TextStorage } from "../src/features/common/assistant/assistant-store";
@@ -118,12 +119,13 @@ test("a rule-based answer's '- label: value' lines are shown once, as the figure
   assert.match(html, /-RM 2,200\.70/);
 });
 
-test("more than six loose figures start collapsed, with the rest one click away", () => {
+test("every figure is folded behind one 'N figures · view' line, as a label and value table", () => {
   const facts = Array.from({ length: 9 }, (_, i) => ({ id: `f${i + 1}`, label: `Figure ${i + 1}`, value: `${i + 1}`, unit: "count", href: null }));
   const html = renderToStaticMarkup(createElement(AnswerView, { answer: answer({ answer: "Here you go.", facts }) }));
-  assert.equal((html.match(/class="ask-chip is-static"/g) ?? []).length, 6);
-  assert.match(html, /Show 3 more figures/);
-  assert.doesNotMatch(renderToStaticMarkup(createElement(AnswerView, { answer: answer({ answer: "Here you go.", facts: facts.slice(0, 6) }) })), /more figures/);
+  assert.match(html, /<details class="ask-figs"><summary>9 figures · view<\/summary>/);
+  assert.doesNotMatch(html, /<details class="ask-figs" open/, "folded by default");
+  assert.equal((html.match(/<th scope="row">Figure \d<\/th>/g) ?? []).length, 9, "nothing is dropped from the table");
+  assert.match(renderToStaticMarkup(createElement(AnswerView, { answer: answer({ answer: "One.", facts: facts.slice(0, 1) }) })), /1 figure · view/);
 });
 
 test("a fact label that carries the server's 'text hidden' notice is shown as plain text", () => {
@@ -139,13 +141,13 @@ test("the context sent to the backend includes the document id, and nothing it w
 
 test("the 'How this was answered' note names the tools, and says when no model was used", () => {
   const withModel = renderToStaticMarkup(createElement(AnswerView, { answer: answer() }));
-  assert.match(withModel, /How this was answered/);
+  assert.match(withModel, /<summary>2 sources · how this was answered · ref 9f3a1c2e<\/summary>/, "one folded footer line");
   assert.match(withModel, /compare periods/);
   assert.match(withModel, /Worded by gpt-oss-20b/);
   const rules = renderToStaticMarkup(createElement(AnswerView, { answer: answer({ fallback: true, model: null, toolsUsed: ["cash_position", "ageing"] }) }));
   assert.match(rules, /cash position, then ageing/);
   assert.match(rules, /No AI model was used/);
-  assert.doesNotMatch(renderToStaticMarkup(createElement(AnswerView, { answer: answer({ toolsUsed: [] }) })), /How this was answered/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(AnswerView, { answer: answer({ toolsUsed: [] }) })), /how this was answered/i);
 });
 
 test("only the four documented context keys are sent, and the page comes from the path", () => {
@@ -165,30 +167,30 @@ test("Enter sends, Shift+Enter adds a line, and text still being composed is lef
 
 /* ---------- Rendering: facts and sources ---------- */
 
-test("an answer shows each cited figure as a chip that links to its record, and a Sources list", () => {
+test("an answer shows each cited figure as a short pill that links to its record, and a folded Sources list", () => {
   const html = renderToStaticMarkup(createElement(AnswerView, { answer: answer() }));
   assert.match(html, /Expenses were /);
-  assert.match(html, /<a[^>]*class="ask-chip is-inline"[^>]*href="\/workspace\/reports\/profit-and-loss\?period=2026-11"/);
-  assert.match(html, /RM 18,420\.00/);
-  assert.match(html, /RM 3,160\.00/);
-  assert.match(html, /aria-label="Expenses, Nov 2026: RM 18,420\.00\. Open the record\."/);
+  assert.match(html, /<a class="fig-pill"[^>]*href="\/workspace\/reports\/profit-and-loss\?period=2026-11"[^>]*>RM 18,420<\/a>/);
+  assert.match(html, />RM 3,160<\/a>/);
+  assert.match(html, /aria-label="Expenses, Nov 2026: RM 18,420\.00\. Open the source\."/, "the exact value and label are one focus away");
+  assert.match(html, /data-tip="Expenses, Nov 2026: RM 18,420\.00"/, "and one hover away");
   assert.match(html, /<h4>Sources<\/h4>/);
   assert.match(html, /<a[^>]*href="\/workspace\/reports\/profit-and-loss"[^>]*>Profit and loss, November 2026/);
   assert.match(html, /<span>Supplier bills<\/span>/, "a source with no link is plain text");
-  assert.match(html, /Logged · ref 9f3a1c2e/);
-  assert.doesNotMatch(html, /ask-facts/, "every fact is placed inline, so there is no Figures row");
+  assert.match(html, /ref 9f3a1c2e/);
+  assert.doesNotMatch(html, /ask-chip|ask-facts/, "no rows of long chips");
 });
 
-test("facts the text does not mention are listed as labelled chips below it", () => {
+test("figures the text does not place are still one click away, in the folded table", () => {
   const html = renderToStaticMarkup(createElement(AnswerView, { answer: answer({ answer: "Here are the figures." }) }));
-  assert.match(html, /class="ask-facts"/);
-  assert.match(html, /Expenses, Nov 2026<\/span><strong>RM 18,420\.00<\/strong>/);
+  assert.match(html, /2 figures · view/);
+  assert.match(html, /<th scope="row">Expenses, Nov 2026<\/th><td><a [^>]*href="\/workspace\/reports\/profit-and-loss\?period=2026-11"[^>]*>RM 18,420\.00/);
   assert.match(html, /Change from October/);
 });
 
-test("a figure without a link is a plain chip, not a dead link", () => {
-  const html = renderToStaticMarkup(createElement(FactChip, { fact: { id: "f1", label: "Count", value: "6", unit: "bills", href: null } }));
-  assert.match(html, /^<span class="ask-chip is-static"/);
+test("a figure without a link is a plain pill, not a dead link", () => {
+  const html = renderToStaticMarkup(createElement(FigurePill, { figure: { id: "f1", label: "Count", display: "6 bills", href: null } }));
+  assert.match(html, /^<span class="fig-pill is-static"/);
   assert.doesNotMatch(html, /<a /);
   assert.equal(renderToStaticMarkup(createElement(SourcesList, { citations: [] })), "");
 });
@@ -206,13 +208,14 @@ test("a rule-based answer carries the 'Answered without the AI model' badge; a m
   assert.doesNotMatch(renderToStaticMarkup(createElement(AnswerView, { answer: answer() })), /Answered without the AI model/);
 });
 
-test("a refusal has its own style and heading, and says why in plain words", () => {
+test("a refusal is a short card: the one clear line, then the server's reason", () => {
   const html = renderToStaticMarkup(createElement(AnswerView, {
     answer: answer({ refused: true, facts: [], answer: "I cannot post bills. Use the Review queue.", citations: [{ label: "Review queue", href: "/workspace/review" }] }),
   }));
   assert.match(html, /class="ask-answer is-refused"/);
-  assert.match(html, /I can(&#x27;|')t help with that here/);
-  assert.match(html, /I cannot post bills\. Use the Review queue\./);
+  assert.match(html, /<p class="ask-refusal-line">I can(&#x27;|')t post, pay, send or calculate tax\. I can answer questions about your books\.<\/p>/);
+  assert.match(html, /<p class="ask-refusal-detail">I cannot post bills\. Use the Review queue\.<\/p>/);
+  assert.doesNotMatch(html, /ask-figs|ask-visual/, "no figures on a refusal");
   assert.match(html, /aria-label="AccordAI cannot help with this"/);
   assert.doesNotMatch(renderToStaticMarkup(createElement(AnswerView, { answer: answer() })), /is-refused/);
 });

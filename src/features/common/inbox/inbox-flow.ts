@@ -6,6 +6,8 @@ import { actionIsRunnable, type InboxAction, type InboxItem } from "./inbox-cont
  *  - After a confirmed call succeeds the list is loaded again.
  *  - A draft has no action to run at all; the page offers Copy for it.
  *  - A 403 means AI_ASSIST is off: the phase becomes "off" and the page and menu hide the feature.
+ *  - "Confirm all strong matches" follows the same rule for several proposals: one confirmation lists every one,
+ *    and only `confirmBatch()` runs them, one at a time, stopping at the first that fails.
  */
 export interface InboxDeps {
   load(): Promise<InboxItem[]>;
@@ -13,12 +15,17 @@ export interface InboxDeps {
   dismiss(id: string): Promise<void>;
 }
 export interface PendingAccept { item: InboxItem; action: InboxAction; running: boolean; error: string }
+export interface BatchEntry { item: InboxItem; action: InboxAction }
+/** Several accepts confirmed together. `done` counts the ones that already ran; a retry starts at the next one. */
+export interface PendingBatch { entries: BatchEntry[]; running: boolean; done: number; error: string }
 export interface InboxState {
   /** idle: nothing asked yet · loading · ready · off (assistant not turned on) · error (the first load failed) */
   phase: "idle" | "loading" | "ready" | "off" | "error";
   items: InboxItem[];
   error: string;
   pending: PendingAccept | null;
+  /** The "confirm all" step, when open. Optional so callers that build a state by hand still type-check. */
+  batch?: PendingBatch | null;
   /** Ids being dismissed, so a card can show it is busy. */
   dismissing: ReadonlySet<string>;
   notice: string;
@@ -28,7 +35,7 @@ const isOff = (error: unknown) => error instanceof Error && error.name === "AiAs
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
 export class InboxFlow {
-  private state: InboxState = { phase: "idle", items: [], error: "", pending: null, dismissing: new Set(), notice: "" };
+  private state: InboxState = { phase: "idle", items: [], error: "", pending: null, batch: null, dismissing: new Set(), notice: "" };
   private listeners = new Set<() => void>();
   private loads = 0;
 
@@ -65,8 +72,42 @@ export class InboxFlow {
   }
 
   cancel(): void {
-    if (this.state.pending?.running) return;
-    this.set({ pending: null });
+    if (this.state.pending?.running || this.state.batch?.running) return;
+    const ranSome = (this.state.batch?.done ?? 0) > 0;
+    this.set({ pending: null, batch: null });
+    // Part of a batch already ran: show the list as it is now.
+    if (ranSome) void this.refresh();
+  }
+
+  /** Step 1 of "confirm all": list every accept that would run. Nothing is called. Drafts and non-API calls are left out. */
+  requestAcceptMany(entries: readonly BatchEntry[]): boolean {
+    const runnable = entries.filter(({ item, action }) => !item.draft && actionIsRunnable(action));
+    if (runnable.length === 0) return false;
+    this.set({ batch: { entries: runnable, running: false, done: 0, error: "" }, pending: null, notice: "" });
+    return true;
+  }
+
+  /** Step 2 of "confirm all": run each listed accept in order, stop at the first failure, then refresh. */
+  async confirmBatch(): Promise<boolean> {
+    const batch = this.state.batch;
+    if (!batch || batch.running) return false;
+    let done = batch.done;
+    this.set({ batch: { ...batch, running: true, error: "" } });
+    for (; done < batch.entries.length; done += 1) {
+      try {
+        await this.deps.run(batch.entries[done].action);
+      } catch (error) {
+        if (isOff(error)) { this.set({ phase: "off", items: [], batch: null }); return false; }
+        const failed = batch.entries[done].item.title;
+        this.set({ batch: { ...batch, running: false, done, error: `${done} of ${batch.entries.length} done. Stopped at "${failed}": ${messageOf(error, "That did not work.")}` } });
+        return false;
+      }
+      this.set({ batch: { ...batch, running: true, done: done + 1, error: "" } });
+    }
+    const count = batch.entries.length;
+    this.set({ batch: null, notice: `Done: confirmed ${count} ${count === 1 ? "match" : "matches"}.` });
+    await this.refresh();
+    return true;
   }
 
   /** Step 2 of Accept: the person confirmed. Run the one listed call, then refresh. */
