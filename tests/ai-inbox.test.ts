@@ -111,8 +111,10 @@ test("the page shows cards grouped by kind with title, why, evidence links, Acce
   assert.match(out, /12 documents share one cause/);
   assert.match(out, /The same supplier is missing\./);
   assert.match(out, /href="\/company\/exceptions\?lane=needs-fixing"/);
-  // The match basis and a LINK action (a page, not a call) are shown.
-  assert.match(out, /aria-label="Why this match was chosen"><span>Rule<\/span><span>Match<\/span>/);
+  // The match basis is a plain-words checklist (Rule + Match → 3 of 4 signals), and a LINK action (a page, not a call) is shown.
+  assert.match(out, /aria-label="Match signals"/);
+  assert.match(out, /Matching rules already proposed it/);
+  assert.match(out, /3 of 4 signals/);
   assert.match(out, /href="\/company\/approvals"[^>]*>Open approval queue</);
   // A link that leaves the app is shown as plain text, never as a link.
   assert.doesNotMatch(out, /href="https:\/\/evil/);
