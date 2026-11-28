@@ -6,7 +6,9 @@
 
 // ---------------------------------------------------------------- AI Inbox
 
-export type InboxKind = "fraud" | "supplier-email" | "exceptions" | "bank-match" | "close-blocker" | "other";
+import { normaliseInboxPromise, type InboxPromise } from "@/features/common/collections/collections-logic";
+
+export type InboxKind = "fraud" | "supplier-email" | "exceptions" | "bank-match" | "close-blocker" | "collections-promise" | "other";
 export type Severity = "high" | "medium" | "low";
 
 /** One API call an accept runs, as the signed-in user. */
@@ -40,15 +42,18 @@ export interface InboxItem {
   /** Why a bank match was proposed: any of Rule, Match, Memory, Similar. */
   basis: string[];
   draft?: InboxDraft;
+  /** A broken promise to pay (collections assistant). */
+  promise?: InboxPromise;
 }
 
-export const KIND_ORDER: readonly InboxKind[] = ["fraud", "supplier-email", "exceptions", "bank-match", "close-blocker", "other"];
+export const KIND_ORDER: readonly InboxKind[] = ["fraud", "supplier-email", "exceptions", "bank-match", "close-blocker", "collections-promise", "other"];
 export const KIND_LABEL: Record<InboxKind, { title: string; hint: string }> = {
   fraud: { title: "Fraud warnings", hint: "High-risk warnings on documents that are not approved yet. Open the document to look." },
   "supplier-email": { title: "Drafted supplier emails", hint: "Written for you to copy. Nothing is sent from here." },
   exceptions: { title: "Grouped exceptions", hint: "One cause behind several documents: fix it once." },
   "bank-match": { title: "Bank-match proposals", hint: "A bank line and the document that probably settles it." },
   "close-blocker": { title: "Close blockers", hint: "What stops this month from being closed." },
+  "collections-promise": { title: "Broken promises to pay", hint: "A promised payment date passed without the money. You decide how to follow up." },
   other: { title: "Other proposals", hint: "Suggestions from the assistant." },
 };
 
@@ -59,6 +64,7 @@ export function normaliseKind(raw: unknown): InboxKind {
   if (kind === "EXCEPTION_GROUP") return "exceptions";
   if (kind === "BANK_MATCH") return "bank-match";
   if (kind === "CLOSE_BLOCKER") return "close-blocker";
+  if (kind === "COLLECTIONS_PROMISE") return "collections-promise";
   return "other";
 }
 
@@ -107,7 +113,7 @@ export function normaliseInbox(raw: unknown): InboxItem[] {
     const rawKind = text(item.kind);
     return { id, kind: draft ? "supplier-email" : normaliseKind(rawKind), rawKind, severity: normaliseSeverity(item.severity), title: text(item.title), why: text(item.why),
       evidence: normaliseEvidence(item.evidence), actions, draft,
-      basis: Array.isArray(item.basis) ? item.basis.map(text).filter(Boolean) : [] };
+      basis: Array.isArray(item.basis) ? item.basis.map(text).filter(Boolean) : [], promise: normaliseInboxPromise(item.promise) };
   }).filter((item): item is InboxItem => item !== null);
 }
 

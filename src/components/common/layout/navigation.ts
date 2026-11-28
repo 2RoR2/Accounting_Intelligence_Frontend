@@ -38,6 +38,8 @@ const SECTIONS: NavSection[] = [
       leaf("Credit notes", "sales", "type=credit-note"),
       leaf("Debit notes", "sales", "type=debit-note"),
       leaf("Payments received", "sales", "type=payment"),
+      // Collections assistant: overdue customers, reminder drafts to copy, promises to pay, batch statements.
+      leaf("Collections", "collections"),
     ] },
     { label: "Purchases", page: "purchases", icon: "bill", children: [
       leaf("Bills", "purchases", "type=bill"),

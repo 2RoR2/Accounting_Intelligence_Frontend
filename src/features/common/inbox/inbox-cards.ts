@@ -196,6 +196,7 @@ export type CardVisual =
   | { type: "bank-match"; line: { date?: string; amount?: string; description?: string; href?: string }; record: { code: string; party?: string; number?: string; outstanding?: string; href?: string }; signals: Signal[]; strong: boolean }
   | { type: "exceptions"; count?: number; rows: ExceptionRow[]; more?: Fact; rule?: string }
   | { type: "close"; period: string; steps: CloseStep[]; progress: { done: number; total: number; percent: number }; missing: Fact[] }
+  | { type: "collections-promise" }
   | { type: "plain" };
 
 export interface CardModel {
@@ -383,6 +384,7 @@ export function buildCards(items: readonly InboxItem[], today: Date = new Date()
     if (item.kind === "bank-match") return bankMatchCard(item);
     if (item.kind === "exceptions") return exceptionsCard(item, today);
     if (item.kind === "close-blocker") return closeCard(item);
+    if (item.kind === "collections-promise") return base(item, { headline: "Broken promise to pay", party: item.promise?.customerName, visual: { type: "collections-promise" } });
     return plainCard(item);
   });
 }

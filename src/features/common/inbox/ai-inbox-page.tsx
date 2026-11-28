@@ -17,6 +17,7 @@ import {
 } from "./inbox-cards";
 import type { BatchEntry, InboxState, PendingAccept, PendingBatch } from "./inbox-flow";
 import { inboxFlow, useInbox } from "./use-inbox";
+import { PROMISE_ICON, PromiseVisual } from "./collections-cards";
 // Styles: src/styles/ai-inbox.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
 export function copyToClipboard(text: string): Promise<boolean> {
@@ -70,7 +71,7 @@ export function DraftBlock({ draft, copy = copyToClipboard }: { draft: InboxDraf
 
 const SEVERITY_TEXT: Record<Severity, string> = { high: "High", medium: "Medium", low: "Low" };
 const KIND_ICON: Record<InboxKind, typeof Sparkles> = {
-  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, other: Sparkles,
+  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, "collections-promise": PROMISE_ICON, other: Sparkles,
 };
 
 function SeverityPill({ severity }: { severity: Severity }) {
@@ -212,6 +213,8 @@ function Visual({ card, prefix }: { card: CardModel; prefix: string }) {
         {missing.length > 0 && <div className="ib-missing"><FactList facts={missing} prefix={prefix} /></div>}
       </div>;
     }
+    case "collections-promise":
+      return <PromiseVisual card={card} />;
     case "plain":
       return <>
         <FactList facts={card.facts} prefix={prefix} />
