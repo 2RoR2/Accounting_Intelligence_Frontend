@@ -84,6 +84,8 @@ export function AssistantHost({ user, pathname }: { user: { id: string }; pathna
 let unsentDraft = "";
 
 const WORKING_NOTES = ["Reading your reports…", "Checking the figures…", "Putting the answer together…"];
+/** Answered by the server with the topics card (no AI model call). */
+const CAPABILITIES_QUESTION = "What can you do?";
 
 function TypingIndicator() {
   const [step, setStep] = useState(0);
@@ -249,6 +251,9 @@ export function AssistantPanel() {
                   ))}
                 </ul>
               )}
+              <button type="button" className="ask-more" onClick={() => submit(CAPABILITIES_QUESTION)} disabled={pending}>
+                See everything I can answer
+              </button>
             </div>
           ) : (
             <ol className="ask-turns">

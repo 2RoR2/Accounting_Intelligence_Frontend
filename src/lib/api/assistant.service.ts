@@ -1,6 +1,6 @@
 import { ApiError, get, post } from "./client";
 import { normaliseAnswer, wireContext } from "@/features/common/assistant/assistant-logic";
-import type { AssistantAnswer, AssistantContext } from "@/features/common/assistant/types";
+import type { AssistantAnswer, AssistantContext, HistoryTurn } from "@/features/common/assistant/types";
 
 /**
  * Ask AccordAI (backend `services/assistant`). Accountants and local admins only; the backend answers 403 when the
@@ -16,12 +16,15 @@ export function isAssistantOff(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 403 || error.status === 404);
 }
 
-export async function askAssistant(question: string, context: AssistantContext): Promise<AssistantAnswer> {
+/** `history` is the last turns of this chat (oldest first), so "and last month?" or "why?" can be answered. */
+export async function askAssistant(question: string, context: AssistantContext, history: HistoryTurn[] = []): Promise<AssistantAnswer> {
   if (MOCK) {
     const { mockAsk } = await import("@/features/common/assistant/mock");
-    return normaliseAnswer(await mockAsk(question, wireContext(context), MOCK));
+    return normaliseAnswer(await mockAsk(question, wireContext(context), MOCK, history));
   }
-  return normaliseAnswer(await post<unknown>("/api/assistant/ask", { question, context: wireContext(context) }));
+  const body: Record<string, unknown> = { question, context: wireContext(context) };
+  if (history.length) body.history = history;
+  return normaliseAnswer(await post<unknown>("/api/assistant/ask", body));
 }
 
 export async function getAssistantSuggestions(page: string): Promise<string[]> {

@@ -1,3 +1,3 @@
-export { openAssistant, useAssistantAvailable } from "./assistant-store";
+export { assistantStatus, openAssistant, useAssistantAvailable, useAssistantStatus } from "./assistant-store";
 export { AskAssistantButton, AssistantHost, ExplainThisButton } from "./assistant-panel";
-export type { AssistantContextInput, OpenAssistantOptions } from "./types";
+export type { AssistantContextInput, AssistantStatus, OpenAssistantOptions } from "./types";

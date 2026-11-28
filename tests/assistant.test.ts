@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 (globalThis as { React?: typeof React }).React = React;
 import { AnswerView, SourcesList } from "../src/features/common/assistant/answer-view";
 import { FigurePill } from "../src/features/common/figures/figure-pill";
-import { composerKeyAction, dropListedFacts, formatFactValue, normaliseAnswer, pageFromPath, safeHref, splitAnswer, wireContext } from "../src/features/common/assistant/assistant-logic";
+import { assistantStatus, composerKeyAction, dropListedFacts, formatFactValue, normaliseAnswer, pageFromPath, safeHref, splitAnswer, wireContext } from "../src/features/common/assistant/assistant-logic";
 import { AskButtonView, ExplainThisButton } from "../src/features/common/assistant/assistant-panel";
 import { createAssistantStore, friendlyError, type AssistantClient, type TextStorage } from "../src/features/common/assistant/assistant-store";
 import { mockAsk, mockSuggestions, mockTiming } from "../src/features/common/assistant/mock";
@@ -27,6 +27,7 @@ const answer = (patch: Partial<AssistantAnswer> = {}): AssistantAnswer => ({
   citations: [{ label: "Profit and loss, November 2026", href: "/workspace/reports/profit-and-loss" }, { label: "Supplier bills", href: null }],
   refused: false, fallback: false, suggestions: ["Which bills are due next week?"], auditId: "9f3a1c2e77aa",
   toolsUsed: ["compare_periods"], model: "gpt-oss-20b",
+  kind: "answer", capabilities: [], help: null, closest: [], visual: null, memory: null,
   ...patch,
 });
 
@@ -71,7 +72,8 @@ test("a response is trimmed to the contract: unknown fields, bad hrefs and dupli
   assert.deepEqual(parsed.facts.map((fact) => [fact.id, fact.href]), [["f1", null], ["f3", "/ok"]]);
   assert.deepEqual(parsed.citations, [{ label: "R", href: null }, { label: "S", href: "/s" }]);
   assert.deepEqual(parsed.suggestions, ["Q1", "Q2", "Q3", "Q4"]);
-  assert.deepEqual(normaliseAnswer(null), { answer: "", facts: [], citations: [], refused: false, fallback: false, suggestions: [], auditId: null, toolsUsed: [], model: null });
+  assert.deepEqual(normaliseAnswer(null), { answer: "", facts: [], citations: [], refused: false, fallback: false, suggestions: [], auditId: null, toolsUsed: [], model: null,
+    kind: "answer", capabilities: [], help: null, closest: [], visual: null, memory: null });
   const extras = normaliseAnswer({ toolsUsed: ["compare_periods", "x; DROP", 5, "ageing"], model: "gpt-oss-20b" });
   assert.deepEqual(extras.toolsUsed, ["compare_periods", "ageing"]);
   assert.equal(extras.model, "gpt-oss-20b");
@@ -504,4 +506,149 @@ test("the mock answers in the contract's shape, refuses write requests, and can 
   await assert.rejects(() => mockAsk("anything", {}, "off"), (error: unknown) => error instanceof ApiError && error.status === 403);
   await assert.rejects(() => mockSuggestions("reports", "off"), (error: unknown) => error instanceof ApiError && error.status === 403);
   assert.equal((await mockSuggestions("reports", "1")).length, 4);
+});
+
+/* ---------- Smart ask: small talk, the guide, "not yet", visuals, follow-up history, status ---------- */
+
+test("the smart-ask fields are read safely: unknown kinds, bad visuals and bad memory are dropped", () => {
+  const raw = {
+    answer: "Sales by customer.", refused: false, kind: "answer",
+    facts: [{ id: "f1", label: "Sales to Senduduk", value: "900.00", unit: "MYR", href: "/company/reports" },
+      { id: "f2", label: "Total sales in the period", value: "1200.00", unit: "MYR", href: "/company/reports" }],
+    visual: { kind: "ranking", title: "Sales by customer", items: [{ factId: "f1", label: "Senduduk" }, { factId: "f9", label: "Ghost" }], totalFactId: "f2" },
+    memory: { tool: "sales_by_customer", args: { from_date: "2026-11-01", to_date: "2026-11-30", nested: { a: 1 }, "bad key": 1 } },
+    closest: ["a", "b", "c", "d"], capabilities: [{ title: "Ignored for an answer", examples: ["x"] }],
+  };
+  const parsed = normaliseAnswer(raw);
+  assert.equal(parsed.kind, "answer");
+  assert.deepEqual(parsed.visual?.items, [{ factId: "f1", label: "Senduduk" }], "a visual never names a fact that did not come back");
+  assert.equal(parsed.visual?.totalFactId, "f2");
+  assert.deepEqual(parsed.memory, { tool: "sales_by_customer", args: { from_date: "2026-11-01", to_date: "2026-11-30" } });
+  assert.equal(parsed.closest.length, 3);
+  assert.deepEqual(parsed.capabilities, [], "topics belong to small talk only");
+  assert.equal(normaliseAnswer({ ...raw, kind: "<script>" }).kind, "answer");
+  assert.equal(normaliseAnswer({ ...raw, refused: true, kind: "answer" }).kind, "refused");
+  assert.equal(normaliseAnswer({ ...raw, memory: { tool: "DROP TABLE", args: {} } }).memory, null);
+  assert.equal(normaliseAnswer({ ...raw, visual: { kind: "trend", items: [], months: ["2026-10"], series: [{ name: "x", factIds: ["f1", "f2"] }] } }).visual, null,
+    "a trend needs one fact per month");
+  const old = normaliseAnswer({ answer: "ok", facts: [], citations: [], refused: false });
+  assert.equal(old.kind, "answer");
+  assert.deepEqual([old.capabilities, old.closest, old.help, old.visual, old.memory], [[], [], null, null, null]);
+});
+
+test("a greeting shows the topics card, and each example question can be asked", () => {
+  const html = renderToStaticMarkup(createElement(AnswerView, {
+    answer: answer({ kind: "smalltalk", answer: "Hi! I'm Ask AccordAI.", facts: [], citations: [], toolsUsed: [], model: null, suggestions: [],
+      capabilities: [{ id: "owed", title: "Money owed and due", description: "Receivables and payables.", examples: ["Which invoices are overdue?", "Which bills are due next week?"] }] }),
+    onAsk: () => {},
+  }));
+  assert.match(html, /Hi! I&#x27;m Ask AccordAI\./);
+  assert.match(html, /aria-label="What you can ask"/);
+  assert.match(html, /Money owed and due/);
+  assert.equal((html.match(/class="ask-topic-q"/g) ?? []).length, 2);
+  assert.doesNotMatch(html, /ask-refusal/, "a greeting is not a refusal");
+});
+
+test("a guide answer says where it comes from and links to the help page", () => {
+  const html = renderToStaticMarkup(createElement(AnswerView, {
+    answer: answer({ kind: "help", answer: "A bill is what a supplier asks you to pay.", facts: [], toolsUsed: [], model: null,
+      help: { id: "bill-vs-credit-note", title: "Bill or credit note?", source: "AccordAI guide", href: "/help#bill-vs-credit-note" },
+      citations: [{ label: "AccordAI guide: Bill or credit note?", href: "/help" }] }),
+  }));
+  assert.match(html, /From the AccordAI guide/);
+  assert.match(html, /href="\/help#bill-vs-credit-note"/);
+  assert.match(html, /A bill is what a supplier asks you to pay\./);
+});
+
+test("an unknown question is 'not yet' with the closest questions, not the refusal card", () => {
+  const closest = ["How much did we sell this month?", "Show sales by customer this month", "Which invoices are overdue?"];
+  const html = renderToStaticMarkup(createElement(AnswerView, {
+    answer: answer({ kind: "unknown", answer: "I can't answer that yet. These are the closest questions I can answer:", facts: [], citations: [],
+      toolsUsed: [], model: null, closest, suggestions: closest }),
+    onAsk: () => {},
+  }));
+  assert.match(html, /aria-label="AccordAI cannot answer this yet"/);
+  assert.equal((html.match(/class="ask-closest"/g) ?? []).length, 3);
+  assert.doesNotMatch(html, /ask-refusal/);
+  assert.doesNotMatch(html, /class="ask-followup"/, "the closest questions are not repeated as chips");
+});
+
+test("a ranking and a monthly trend are drawn from the server's facts, with links", () => {
+  const href = "/company/reports?view=business-summary";
+  const ranking = renderToStaticMarkup(createElement(AnswerView, { answer: answer({
+    answer: "Senduduk bought the most.", toolsUsed: ["sales_by_customer"],
+    facts: [{ id: "f1", label: "Sales to Senduduk", value: "900.00", unit: "MYR", href }, { id: "f2", label: "Sales to Pauh", value: "300.00", unit: "MYR", href },
+      { id: "f3", label: "Total sales in the period", value: "1200.00", unit: "MYR", href }],
+    visual: { kind: "ranking", title: "Sales by customer", items: [{ factId: "f1", label: "Senduduk" }, { factId: "f2", label: "Pauh" }], totalFactId: "f3" },
+  }) }));
+  assert.match(ranking, /Sales by customer/);
+  assert.match(ranking, /RM 900\.00/);
+  assert.match(ranking, /RM 1,200\.00/);
+  assert.match(ranking, /width:100\.0%/);
+  assert.match(ranking, /width:33\.3%/);
+  const trend = renderToStaticMarkup(createElement(AnswerView, { answer: answer({
+    answer: "Cash in and out by month.", toolsUsed: ["cash_in_out_by_month"],
+    facts: [{ id: "f1", label: "Cash in, 2026-10", value: "2000.00", unit: "MYR", href }, { id: "f2", label: "Cash out, 2026-10", value: "1500.00", unit: "MYR", href },
+      { id: "f3", label: "Cash in, 2026-11", value: "1000.00", unit: "MYR", href }, { id: "f4", label: "Cash out, 2026-11", value: "500.00", unit: "MYR", href }],
+    visual: { kind: "trend", title: "Cash in and out by month", items: [], months: ["2026-10", "2026-11"],
+      series: [{ name: "Cash in", factIds: ["f1", "f3"] }, { name: "Cash out", factIds: ["f2", "f4"] }] },
+  }) }));
+  assert.match(trend, /Cash in and out by month/);
+  assert.equal((trend.match(/class="ask-trend-row/g) ?? []).length, 4);
+  assert.match(trend, /Cash out/);
+  const chart = trend.slice(trend.indexOf("ask-trend"), trend.indexOf("</figure>"));
+  assert.equal((chart.match(/href="\/company\/reports\?view=business-summary"/g) ?? []).length, 4, "each bar links to its source");
+});
+
+test("follow-ups send the last three answered turns, without text read from scans", async () => {
+  let call = 0;
+  const seen: unknown[] = [];
+  const { client } = fakeClient({
+    ask: async (question, _context, history) => {
+      seen.push(history);
+      call += 1;
+      return answer({ answer: `Answer ${call}`, memory: { tool: "profit_and_loss", args: { from_date: "2026-10-01" } },
+        toolsUsed: question.includes("mention") ? ["search_document_text"] : ["profit_and_loss"] });
+    },
+  });
+  const store = createAssistantStore(client, () => memoryStorage());
+  store.mount("u1", "reports");
+  await store.settled();
+  store.open();
+  for (const question of ["Profit in October?", "Find documents that mention cement", "Why?", "And September?", "Which customers?"]) {
+    store.send(question);
+    await store.settled();
+  }
+  assert.deepEqual(seen[0], [], "the first question has no history");
+  const last = seen[4] as { question: string; answer: string; memory: unknown }[];
+  assert.equal(last.length, 3);
+  assert.deepEqual(last.map((turn) => turn.question), ["Find documents that mention cement", "Why?", "And September?"]);
+  assert.equal(last[0].answer, "", "an answer built on document text is not sent back");
+  assert.equal(last[2].answer, "Answer 4");
+  assert.deepEqual(last[2].memory, { tool: "profit_and_loss", args: { from_date: "2026-10-01" } });
+});
+
+test("the status selector says busy, answered, refused, offline or error", async () => {
+  assert.equal(assistantStatus({ availability: "off", turns: [] }), "unavailable");
+  assert.equal(assistantStatus({ availability: "on", turns: [] }), "idle");
+  const done = (patch: Partial<AssistantAnswer>) => [{ id: "t1", question: "q", context: {}, state: "done" as const, answer: answer(patch) }];
+  assert.equal(assistantStatus({ availability: "on", turns: [{ id: "t1", question: "q", context: {}, state: "pending" }] }), "busy");
+  assert.equal(assistantStatus({ availability: "on", turns: done({}) }), "answered");
+  assert.equal(assistantStatus({ availability: "on", turns: done({ refused: true, kind: "refused" }) }), "refused");
+  assert.equal(assistantStatus({ availability: "on", turns: done({ kind: "unknown" }) }), "refused");
+  assert.equal(assistantStatus({ availability: "on", turns: done({ fallback: true }) }), "offline");
+  assert.equal(assistantStatus({ availability: "on", turns: [{ id: "t1", question: "q", context: {}, state: "error", error: "x" }] }), "error");
+});
+
+test("the mock plays every answer kind in the contract's shape", async () => {
+  mockTiming.scale = 0;
+  assert.equal(normaliseAnswer(await mockAsk("hi", {}, "1")).capabilities.length, 4);
+  assert.equal(normaliseAnswer(await mockAsk("What is a credit note?", {}, "1")).help?.source, "AccordAI guide");
+  assert.equal(normaliseAnswer(await mockAsk("Tell me a joke", {}, "1")).closest.length, 3);
+  assert.equal(normaliseAnswer(await mockAsk("Show sales by customer this month", {}, "1")).visual?.kind, "ranking");
+  assert.equal(normaliseAnswer(await mockAsk("Show cash in and out by month", {}, "1")).visual?.kind, "trend");
+});
+
+test("the empty panel offers the full list of what it can answer", () => {
+  assert.match(source("features/common/assistant/assistant-panel.tsx"), /See everything I can answer/);
 });

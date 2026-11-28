@@ -1,6 +1,9 @@
 /** Pure rules behind the Ask AccordAI panel: link safety, answer parsing, fact formatting, keyboard. */
 import { figureInContext, segmentFigures, type FigureRef } from "@/features/common/figures/figures";
-import type { AssistantAnswer, AssistantCitation, AssistantContext, AssistantFact } from "./types";
+import type {
+  AnswerKind, AssistantAnswer, AssistantCitation, AssistantContext, AssistantFact, AssistantHelp, AssistantMemory, AssistantStatus,
+  AssistantTopic, AssistantVisual, HistoryTurn, Turn, VisualItem,
+} from "./types";
 import { MAX_QUESTION_LENGTH } from "./types";
 
 /**
@@ -50,11 +53,14 @@ export function normaliseAnswer(raw: unknown): AssistantAnswer {
     .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
     .map((item) => item.trim().slice(0, MAX_QUESTION_LENGTH))
     .slice(0, 4);
+  const refused = data.refused === true;
+  const kind: AnswerKind = refused ? "refused"
+    : (ANSWER_KINDS as readonly string[]).includes(data.kind as string) ? data.kind as AnswerKind : "answer";
   return {
     answer: text(data.answer, 4000),
     facts,
     citations,
-    refused: data.refused === true,
+    refused,
     fallback: data.fallback === true,
     suggestions,
     auditId: text(data.auditId, 80) || null,
@@ -62,7 +68,118 @@ export function normaliseAnswer(raw: unknown): AssistantAnswer {
       .filter((item): item is string => typeof item === "string" && /^[a-z0-9_]{1,40}$/i.test(item))
       .slice(0, 8),
     model: text(data.model, 80) || null,
+    kind,
+    capabilities: kind === "smalltalk" ? normaliseTopics(data.capabilities) : [],
+    help: kind === "help" ? normaliseHelp(data.help) : null,
+    closest: questions(data.closest, 3),
+    visual: kind === "answer" ? normaliseVisual(data.visual, new Set(facts.map((fact) => fact.id))) : null,
+    memory: normaliseMemory(data.memory),
   };
+}
+
+const ANSWER_KINDS = ["answer", "help", "smalltalk", "unknown", "refused"] as const;
+const record = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+
+function questions(value: unknown, limit: number): string[] {
+  return (Array.isArray(value) ? value : [])
+    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    .map((item) => item.trim().slice(0, MAX_QUESTION_LENGTH))
+    .slice(0, limit);
+}
+
+function normaliseTopics(value: unknown): AssistantTopic[] {
+  return (Array.isArray(value) ? value : []).flatMap((item): AssistantTopic[] => {
+    const topic = record(item);
+    const title = text(topic?.title, 60);
+    const examples = questions(topic?.examples, 5);
+    if (!topic || !title || !examples.length) return [];
+    return [{ id: text(topic.id, 40) || title, title, description: text(topic.description, 160), examples }];
+  }).slice(0, 8);
+}
+
+function normaliseHelp(value: unknown): AssistantHelp | null {
+  const help = record(value);
+  const title = text(help?.title, 120);
+  if (!help || !title) return null;
+  return { id: text(help.id, 60), title, source: text(help.source, 60) || "AccordAI guide", href: safeHref(help.href) };
+}
+
+/** A visual is kept only when every fact it names came back, so a drawn number is always a fact's own value. */
+function normaliseVisual(value: unknown, known: Set<string>): AssistantVisual | null {
+  const visual = record(value);
+  if (!visual || !["ranking", "trend", "table", "figure"].includes(visual.kind as string)) return null;
+  const items = (Array.isArray(visual.items) ? visual.items : []).flatMap((entry): VisualItem[] => {
+    const item = record(entry);
+    const factId = text(item?.factId, 40);
+    if (!item || !known.has(factId)) return [];
+    const sub = text(item.sub, 120);
+    return [{ factId, label: text(item.label, 120) || "Figure", ...(sub ? { sub } : {}) }];
+  }).slice(0, 15);
+  const months = questions(visual.months, 12).filter((month) => /^\d{4}-\d{2}$/.test(month));
+  const series = (Array.isArray(visual.series) ? visual.series : []).flatMap((entry) => {
+    const line = record(entry);
+    const ids = (Array.isArray(line?.factIds) ? line.factIds : []).map((id) => text(id, 40));
+    if (!line || !ids.length || ids.length !== months.length || !ids.every((id) => known.has(id))) return [];
+    return [{ name: text(line.name, 60) || "Series", factIds: ids }];
+  }).slice(0, 3);
+  const total = text(visual.totalFactId, 40);
+  const out: AssistantVisual = { kind: visual.kind as AssistantVisual["kind"], title: text(visual.title, 120), items };
+  if (known.has(total)) out.totalFactId = total;
+  const columns = questions(visual.columns, 4);
+  if (columns.length) out.columns = columns;
+  if (series.length) { out.months = months; out.series = series; }
+  if (out.kind === "trend" ? !series.length : !items.length) return null;
+  return out;
+}
+
+function normaliseMemory(value: unknown): AssistantMemory | null {
+  const memory = record(value);
+  const tool = text(memory?.tool, 40);
+  const args = record(memory?.args);
+  if (!memory || !/^[a-z_]{1,40}$/.test(tool) || !args) return null;
+  const clean: AssistantMemory["args"] = {};
+  for (const [key, item] of Object.entries(args).slice(0, 10)) {
+    if (!/^[a-z_]{1,40}$/.test(key)) continue;
+    if (typeof item === "string") clean[key] = item.slice(0, 120);
+    else if (typeof item === "number" || typeof item === "boolean" || item === null) clean[key] = item;
+  }
+  return { tool, args: clean };
+}
+
+/** Answers built from text read on scans keep that text in the browser: their summary is never sent back. */
+const DOCUMENT_TEXT_TOOLS = new Set(["search_document_text", "explain_document"]);
+export const HISTORY_TURNS = 3;
+
+/** The last answered turns before `beforeId`, oldest first, as the backend's `history` (question, short answer, memory). */
+export function historyFor(turns: readonly Turn[], beforeId?: string): HistoryTurn[] {
+  const end = beforeId ? turns.findIndex((turn) => turn.id === beforeId) : turns.length;
+  return turns.slice(0, end < 0 ? turns.length : end)
+    .filter((turn): turn is Turn & { answer: AssistantAnswer } => turn.state === "done" && !!turn.answer)
+    .slice(-HISTORY_TURNS)
+    .map((turn) => {
+      const quoted = turn.answer.toolsUsed.some((tool) => DOCUMENT_TEXT_TOOLS.has(tool));
+      return {
+        question: turn.question.slice(0, MAX_QUESTION_LENGTH),
+        answer: quoted ? "" : turn.answer.answer.replace(/\s+/g, " ").trim().slice(0, 300),
+        memory: turn.answer.memory,
+      };
+    });
+}
+
+/**
+ * One word for where the assistant stands (read-only; the mascot and the Ask button use it): busy while a question
+ * is out, then how the last one ended. A rule-based answer from the books is "offline"; "not yet" counts as refused.
+ */
+export function assistantStatus(state: { availability: string; turns: readonly Turn[] }): AssistantStatus {
+  if (state.availability !== "on") return state.availability === "off" ? "unavailable" : "idle";
+  if (state.turns.some((turn) => turn.state === "pending")) return "busy";
+  const last = state.turns[state.turns.length - 1];
+  if (!last) return "idle";
+  if (last.state === "error") return "error";
+  if (!last.answer) return "idle";
+  if (last.answer.refused || last.answer.kind === "unknown") return "refused";
+  return last.answer.fallback ? "offline" : "answered";
 }
 
 export type AnswerSegment = { type: "text"; text: string } | { type: "fact"; fact: AssistantFact };
@@ -298,6 +415,55 @@ export type AnswerVisual =
   | { kind: "bars"; chart: ChangeChart }
   | { kind: "figure"; fact: AssistantFact }
   | null;
+
+/* ---------- The server's visual hint, resolved against the facts ---------- */
+
+export type RankRow = { fact: AssistantFact; label: string; sub?: string; width: number };
+export type TrendMonth = { month: string; values: { name: string; fact: AssistantFact; width: number }[] };
+export type ResolvedVisual =
+  | { kind: "ranking"; title: string; rows: RankRow[]; total: AssistantFact | null }
+  | { kind: "table"; title: string; rows: RankRow[]; total: AssistantFact | null; columns: string[] }
+  | { kind: "trend"; title: string; months: TrendMonth[]; names: string[] }
+  | { kind: "figure"; title: string; fact: AssistantFact };
+
+const amountOf = (fact: AssistantFact) => {
+  const value = Number(fact.value);
+  return Number.isFinite(value) ? Math.abs(value) : 0;
+};
+
+/**
+ * The server's `visual`, with each fact id replaced by its fact. Widths are bar lengths as a share of the largest
+ * value shown (0 to 1): positioning only, never printed. Null when the hint is missing or names an unknown fact.
+ */
+export function resolveVisual(answer: Pick<AssistantAnswer, "facts" | "visual" | "kind">): ResolvedVisual | null {
+  const visual = answer.visual;
+  if (!visual || answer.kind !== "answer") return null;
+  const byId = new Map(answer.facts.map((fact) => [fact.id, fact]));
+  const total = visual.totalFactId ? byId.get(visual.totalFactId) ?? null : null;
+  if (visual.kind === "trend") {
+    const series = (visual.series ?? []).map((line) => ({ name: line.name, facts: line.factIds.map((id) => byId.get(id)) }));
+    if (!series.length || series.some((line) => line.facts.some((fact) => !fact))) return null;
+    const largest = Math.max(0, ...series.flatMap((line) => line.facts.map((fact) => amountOf(fact as AssistantFact))));
+    const months = (visual.months ?? []).map((month, index) => ({
+      month,
+      values: series.map((line) => {
+        const fact = line.facts[index] as AssistantFact;
+        return { name: line.name, fact, width: largest > 0 ? amountOf(fact) / largest : 0 };
+      }),
+    }));
+    return { kind: "trend", title: visual.title, months, names: series.map((line) => line.name) };
+  }
+  const rows = visual.items.flatMap((item) => {
+    const fact = byId.get(item.factId);
+    return fact ? [{ fact, label: item.label, sub: item.sub }] : [];
+  });
+  if (!rows.length) return null;
+  if (visual.kind === "figure") return { kind: "figure", title: visual.title, fact: rows[0].fact };
+  const largest = Math.max(0, ...rows.map((row) => amountOf(row.fact)));
+  const sized = rows.map((row) => ({ ...row, width: largest > 0 ? amountOf(row.fact) / largest : 0 }));
+  if (visual.kind === "table") return { kind: "table", title: visual.title, rows: sized, total, columns: visual.columns ?? [] };
+  return { kind: "ranking", title: visual.title, rows: sized, total };
+}
 
 /** How an answer is best drawn: records as a table, period changes as bars, a single figure as a big number. */
 export function answerVisual(answer: Pick<AssistantAnswer, "facts" | "refused">): AnswerVisual {
