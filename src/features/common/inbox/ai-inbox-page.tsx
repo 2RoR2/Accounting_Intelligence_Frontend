@@ -74,10 +74,8 @@ export function DraftBlock({ draft, copy = copyToClipboard }: { draft: InboxDraf
 
 const SEVERITY_TEXT: Record<Severity, string> = { high: "High", medium: "Medium", low: "Low" };
 const KIND_ICON: Record<InboxKind, typeof Sparkles> = {
-  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, other: Sparkles,
-  "senior-review": SeniorReviewIcon,
-  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, close: CalendarCheck, other: Sparkles,
-  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, "collections-promise": PROMISE_ICON, other: Sparkles,
+  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, close: CalendarCheck,
+  "senior-review": SeniorReviewIcon, "collections-promise": PROMISE_ICON, other: Sparkles,
 };
 
 function SeverityPill({ severity }: { severity: Severity }) {
