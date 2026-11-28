@@ -7,7 +7,8 @@ import { FinancialReportView, MonthPack } from "./financial-reports";
 import { StatementOfAccountReport } from "@/features/common/contacts/contact-statement";
 import { PageHeader } from "@/components/common/ui";
 import { ReportCatalog } from "./report-catalog";
-import { isPackReport } from "./report-pack-logic";
+import { ListReportPage } from "./list-report-view";
+import { isListReport, isPackReport } from "./report-pack-logic";
 import { PackReportPage } from "./report-pack-view";
 
 /**
@@ -34,6 +35,7 @@ export function AccountingReportsPage() {
   const view = params.get("view");
   if (view === "catalog") return <ReportCatalog />;
   if (isPackReport(view)) return <PackReportPage key={view} report={view} />;
+  if (isListReport(view)) return <ListReportPage key={view} report={view} />;
   return <FinancialReportTabs key={params.get("tab") ?? ""} view={view} tab={params.get("tab")} />;
 }
 

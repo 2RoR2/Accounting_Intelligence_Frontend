@@ -4,9 +4,12 @@ import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PackReportBody } from "../src/features/common/reports/report-pack-tables";
 import {
-  askContext, barFractions, CATALOG, CATALOG_GROUPS, catalogGroups, defaultPackQuery, failedChecks, isPackReport, linePoints,
-  monthRange, PACK_KEYS, percentText, periodText, previousMonth, queryIsValid,
+  askContext, barFractions, CATALOG, CATALOG_GROUPS, catalogFor, catalogGroups, catalogHref, defaultListQuery, defaultPackQuery,
+  failedChecks, isListReport, isPackReport, LIST_KEYS, linePoints, monthRange, PACK_KEYS, parseFavourites, percentText, periodText,
+  previousMonth, queryIsValid, toggleFavourite,
 } from "../src/features/common/reports/report-pack-logic";
+import { ListReportTable, listCell } from "../src/features/common/reports/list-report-table";
+import { listFileName, listReportPath, type ListReport } from "../src/lib/api/list-reports";
 import { packFileName, packReportPath, type BankReconciliation, type ByContact, type ExpensesByMonth } from "../src/lib/api/report-pack";
 
 (globalThis as { React?: typeof React }).React = React;
@@ -15,18 +18,80 @@ const check = (passed = true) => ({ key: "k", label: "Total sales equals the pro
 
 test("the catalog shows every group and every new report, each card linked to a real view", () => {
   assert.deepEqual(catalogGroups().map((group) => group.title),
-    ["Financial statements", "Sales", "Purchases", "Cash and bank", "Tax recorded", "Month-end"]);
-  assert.equal(CATALOG_GROUPS.length, 6);
-  for (const key of PACK_KEYS) {
+    ["Financial reports", "Ageing reports", "Sales reports", "Purchase reports", "Cash and bank", "Tax (recorded only)", "Month-end"]);
+  assert.equal(CATALOG_GROUPS.length, 7);
+  for (const key of [...PACK_KEYS, ...LIST_KEYS]) {
     const entry = CATALOG.find((item) => item.key === key);
     assert.ok(entry, key);
     assert.equal(entry.query, `view=${key}`);
     assert.equal(entry.isNew, true);
   }
-  const tabs = ["profit-and-loss", "balance-sheet", "general-ledger", "receivables-ageing", "payables-ageing", "tax-summary", "statement-of-account"];
+  const tabs = ["profit-and-loss", "balance-sheet", "general-ledger", "tax-summary", "statement-of-account"];
   for (const tab of tabs) assert.equal(CATALOG.find((item) => item.key === tab)?.query, `tab=${tab}`);
   assert.equal(new Set(CATALOG.map((item) => item.key)).size, CATALOG.length);
   assert.ok(isPackReport("cash-flow") && !isPackReport("catalog") && !isPackReport(null) && !isPackReport("toString"));
+  assert.ok(isListReport("bill-summary") && !isListReport("cash-flow") && !isListReport("constructor"));
+  // Bukku's groups: the four ageing reports, and the sales and purchase list reports where accountants look for them.
+  const titles = (key: string) => catalogGroups().find((group) => group.key === key)?.entries.map((entry) => entry.title);
+  assert.deepEqual(titles("ageing"), ["Aged receivables summary", "Aged receivables detail", "Aged payables summary", "Aged payables detail"]);
+  assert.deepEqual(titles("financial")?.slice(1, 5), ["Balance sheet", "Profit and loss", "Comparative profit and loss", "Cash flow summary"]);
+  assert.ok(titles("sales")?.includes("Sales payment summary") && titles("purchases")?.includes("Purchase payment summary"));
+});
+
+test("Insights is listed only with the AI features on, and links outside Reports", () => {
+  assert.ok(!catalogFor(false).some((entry) => entry.key === "insights"));
+  const insights = catalogFor(true).find((entry) => entry.key === "insights");
+  assert.ok(insights);
+  assert.equal(catalogHref(insights, "/company/reports"), "/company/insights");
+  assert.equal(catalogHref(CATALOG.find((entry) => entry.key === "bill-summary")!, "/workspace/reports"), "/workspace/reports?view=bill-summary");
+});
+
+test("favourites keep only known reports and survive bad storage", () => {
+  assert.deepEqual(parseFavourites(JSON.stringify(["bill-summary", "nope", "bill-summary", 3])), ["bill-summary"]);
+  assert.deepEqual(parseFavourites("{not json"), []);
+  assert.deepEqual(parseFavourites(null), []);
+  assert.deepEqual(toggleFavourite(["a"], "b"), ["a", "b"]);
+  assert.deepEqual(toggleFavourite(["a", "b"], "a"), ["b"]);
+});
+
+test("list report paths, defaults and the Ask context", () => {
+  assert.deepEqual(defaultListQuery("aged-payables-detail", "2026-11-23"), { report: "aged-payables-detail", asOf: "2026-11-23" });
+  assert.deepEqual(defaultListQuery("invoice-summary", "2026-11-23"), { report: "invoice-summary", fromDate: "2026-11-01", toDate: "2026-11-23" });
+  assert.equal(listReportPath({ report: "invoice-summary", fromDate: "2026-11-01", toDate: "2026-11-30", contact: " Kuini & Co " }, "xlsx"),
+    "/api/reports/lists/invoice-summary?fromDate=2026-11-01&toDate=2026-11-30&contact=Kuini+%26+Co&format=xlsx");
+  assert.equal(listReportPath({ report: "aged-receivables-summary", asOf: "2026-11-23", contact: "" }), "/api/reports/lists/aged-receivables-summary?asOf=2026-11-23");
+  assert.equal(listFileName({ report: "bill-summary", fromDate: "2026-11-01", toDate: "2026-11-30" }, "pdf"), "bill-summary-2026-11-01-to-2026-11-30.pdf");
+  assert.deepEqual(askContext({ report: "aged-receivables-detail", asOf: "2026-11-23" }),
+    { page: "reports", reportType: "ageing", period: "2026-11", label: "Aged receivables detail, as of 2026-11-23" });
+  assert.equal(askContext({ report: "bill-summary", fromDate: "2026-11-01", toDate: "2026-11-30" }).label, "Bill summary, November 2026");
+  assert.ok(queryIsValid({ report: "bill-summary", fromDate: "2026-11-01", toDate: "2026-11-30" }));
+});
+
+test("the shared list shows groups, subtotals and the server's totals without adding anything up", () => {
+  const columns: ListReport["columns"] = [
+    { key: "documentNumber", label: "Number", kind: "text" }, { key: "documentDate", label: "Date", kind: "date" },
+    { key: "total", label: "Total", kind: "money" }, { key: "items", label: "Items", kind: "number" },
+  ];
+  const report: ListReport = {
+    report: "sales-orders-by-customer", title: "Sales orders by customer", group: "sales", currency: "MYR", company: "KNT",
+    fromDate: "2026-11-01", toDate: "2026-11-30", contact: null, partyLabel: "Customer", columns, count: 3, basis: "Orders are records.",
+    checks: [], passed: true, totals: { total: "999.00" },
+    sections: [
+      { label: "Kuini", count: 2, totals: { total: "15.00" }, rows: [
+        { id: "a", documentNumber: "SO-1", documentDate: "2026-11-02", total: "10.00", items: 1 },
+        { id: "b", documentNumber: "SO-2", documentDate: "2026-11-03", total: "5.00", items: null }] },
+      { label: "Belian", count: 1, totals: { total: "-7.50" }, rows: [{ id: "c", documentNumber: "SO-3", documentDate: "2026-11-04", total: "-7.50", items: 2 }] },
+    ],
+  };
+  const html = renderToStaticMarkup(createElement(ListReportTable, { report }));
+  assert.ok(html.includes('scope="rowgroup" colSpan="4">Kuini <span class="rp-muted">(2)</span>'));
+  assert.match(html, /Total Kuini<\/th><td[^>]*><\/td><td class="rp-num">RM\s?15\.00/);
+  // The grand total is the server's figure, even when it is not the sum of the rows.
+  assert.match(html, /Total \(3\)<\/th><td[^>]*><\/td><td class="rp-num">RM\s?999\.00/);
+  assert.match(html, /class="rp-num rp-neg">-RM\s?7\.50/);
+  assert.equal(listCell(columns[3], null), "");
+  const empty = renderToStaticMarkup(createElement(ListReportTable, { report: { ...report, count: 0, contact: "zz", sections: [] } }));
+  assert.match(empty, /Nothing matches &quot;zz&quot;/);
 });
 
 test("report paths carry only the report's own parameters, trimmed and encoded", () => {

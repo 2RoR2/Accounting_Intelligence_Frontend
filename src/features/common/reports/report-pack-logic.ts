@@ -1,13 +1,17 @@
 /**
- * Pure logic for the report catalog and the report pack pages: the catalog groups, the default period of each
- * report, the Ask panel context for "Explain this report", and chart geometry. No figure is computed here: the
- * charts only scale the server's amounts.
+ * Pure logic for the report catalog and the report pages: the catalog groups, the default period of each report, the
+ * Ask panel context for "Explain this report", favourites, and chart geometry. No figure is computed here: the charts
+ * only scale the server's amounts.
  */
+import type { ListQuery, ListReportKey } from "@/lib/api/list-reports";
 import type { PackQuery, PackReportKey } from "@/lib/api/report-pack";
 
-export type CatalogGroupKey = "statements" | "sales" | "purchases" | "cash" | "tax" | "month-end";
+export type CatalogGroupKey = "financial" | "ageing" | "sales" | "purchases" | "cash" | "tax" | "month-end";
 
-/** Where a catalog card opens: a report pack page (`view=<key>`), an existing tab, or another Reports view. */
+/**
+ * Where a catalog card opens: a report page (`view=<key>`), an existing tab (`tab=<key>`), another Reports view, or
+ * another page of the same area (`page`, used for Insights).
+ */
 export type CatalogEntry = {
   key: string;
   title: string;
@@ -15,25 +19,30 @@ export type CatalogEntry = {
   group: CatalogGroupKey;
   /** The query string under Reports (without the leading "?"). */
   query: string;
+  page?: string;
   isNew?: boolean;
+  /** Shown only when the AI features are on (AI_ASSIST). */
+  needsAi?: boolean;
 };
 
+/** Grouped as Bukku groups them (financial, ageing, sales, purchases), plus AccordAI's own groups. */
 export const CATALOG_GROUPS: Array<{ key: CatalogGroupKey; title: string; description: string }> = [
-  { key: "statements", title: "Financial statements", description: "Where the business stands and how it performed." },
-  { key: "sales", title: "Sales", description: "Who buys, how much and what is still owed." },
-  { key: "purchases", title: "Purchases", description: "Who the business pays and where the money goes." },
-  { key: "cash", title: "Cash and bank", description: "Money in, money out and the bank statement." },
-  { key: "tax", title: "Tax recorded", description: "Recorded tax only, never calculated." },
+  { key: "financial", title: "Financial reports", description: "Where the business stands, how it performed and where cash went." },
+  { key: "ageing", title: "Ageing reports", description: "What customers owe and what is owed to suppliers, by age." },
+  { key: "sales", title: "Sales reports", description: "Invoices, credit notes, receipts and orders by customer." },
+  { key: "purchases", title: "Purchase reports", description: "Bills, credit notes, payments and spending by supplier." },
+  { key: "cash", title: "Cash and bank", description: "The bank statement against the books." },
+  { key: "tax", title: "Tax (recorded only)", description: "Tax as recorded on documents, never calculated." },
   { key: "month-end", title: "Month-end", description: "Close the month and share the pack." },
 ];
 
 export const PACK_REPORTS: Record<PackReportKey, { title: string; group: CatalogGroupKey; description: string }> = {
-  "trial-balance": { title: "Trial balance", group: "statements", description: "Every account's debit or credit balance, with debits checked against credits." },
-  "comparative-profit-and-loss": { title: "Comparative profit and loss", group: "statements", description: "This period against the period before and the same period last year." },
+  "trial-balance": { title: "Trial balance", group: "financial", description: "Every account's debit or credit balance, with debits checked against credits." },
+  "comparative-profit-and-loss": { title: "Comparative profit and loss", group: "financial", description: "This period against the period before and the same period last year." },
   "sales-by-customer": { title: "Sales by customer", group: "sales", description: "Sales per customer with share of total and change on the period before." },
   "purchases-by-supplier": { title: "Purchases by supplier", group: "purchases", description: "Purchases and expenses per supplier, with change on the period before." },
   "expenses-by-month": { title: "Expenses by account (12 months)", group: "purchases", description: "A twelve-month grid of every expense account, tied to the profit and loss." },
-  "cash-flow": { title: "Cash flow summary", group: "cash", description: "Receipts and payments through cash and bank, tied to the balance sheet." },
+  "cash-flow": { title: "Cash flow summary", group: "financial", description: "Receipts and payments through cash and bank, tied to the balance sheet." },
   "bank-reconciliation": { title: "Bank reconciliation", group: "cash", description: "Statement balance against book balance, with every unmatched item listed." },
 };
 
@@ -43,33 +52,102 @@ export function isPackReport(value: string | null): value is PackReportKey {
   return value !== null && Object.prototype.hasOwnProperty.call(PACK_REPORTS, value);
 }
 
+type ListMeta = { title: string; group: CatalogGroupKey; description: string; period: "range" | "asOf" };
+
+/** List-style reports: `period` says whether they run for a date range or as of one date. */
+export const LIST_REPORTS: Record<ListReportKey, ListMeta> = {
+  "aged-receivables-summary": { title: "Aged receivables summary", group: "ageing", period: "asOf", description: "What each customer owes, split by how long it is overdue." },
+  "aged-receivables-detail": { title: "Aged receivables detail", group: "ageing", period: "asOf", description: "Every open invoice under its customer, with days overdue." },
+  "aged-payables-summary": { title: "Aged payables summary", group: "ageing", period: "asOf", description: "What is owed to each supplier, split by how long it is overdue." },
+  "aged-payables-detail": { title: "Aged payables detail", group: "ageing", period: "asOf", description: "Every open bill under its supplier, with days overdue." },
+  "invoice-summary": { title: "Invoice summary", group: "sales", period: "range", description: "Every invoice in the period with recorded tax, total and what is still open." },
+  "sales-credit-note-summary": { title: "Sales credit note summary", group: "sales", period: "range", description: "Credit notes issued to customers in the period." },
+  "sales-payment-summary": { title: "Sales payment summary", group: "sales", period: "range", description: "Receipts from customers and what each was applied to." },
+  "sales-orders-by-customer": { title: "Sales orders by customer", group: "sales", period: "range", description: "Sales orders in the period, grouped by customer with subtotals." },
+  "delivery-orders-by-customer": { title: "Delivery orders by customer", group: "sales", period: "range", description: "Delivery orders in the period, grouped by customer with subtotals." },
+  "bill-summary": { title: "Bill summary", group: "purchases", period: "range", description: "Every supplier bill in the period, typed or scanned, with what is still open." },
+  "purchase-credit-note-summary": { title: "Purchase credit note summary", group: "purchases", period: "range", description: "Credit notes received from suppliers in the period." },
+  "purchase-payment-summary": { title: "Purchase payment summary", group: "purchases", period: "range", description: "Payments to suppliers and what each was applied to." },
+};
+
+export const LIST_KEYS = Object.keys(LIST_REPORTS) as ListReportKey[];
+
+export function isListReport(value: string | null): value is ListReportKey {
+  return value !== null && Object.prototype.hasOwnProperty.call(LIST_REPORTS, value);
+}
+
 const packEntry = (key: PackReportKey): CatalogEntry => ({ key, ...PACK_REPORTS[key], query: `view=${key}`, isNew: true });
+const listEntry = (key: ListReportKey): CatalogEntry => {
+  const { title, group, description } = LIST_REPORTS[key];
+  return { key, title, group, description, query: `view=${key}`, isNew: true };
+};
 const tabEntry = (key: string, title: string, group: CatalogGroupKey, description: string): CatalogEntry => (
   { key, title, group, description, query: `tab=${key}` });
 
 /** Every report the Reports area offers, grouped as accountants look for them. */
 export const CATALOG: CatalogEntry[] = [
-  { key: "business-summary", title: "Business summary", group: "statements", description: "One page for the owner: sales, profit, cash and what is owed.", query: "view=business-summary" },
-  tabEntry("profit-and-loss", "Profit and loss", "statements", "Income and expenses for any dates."),
-  tabEntry("balance-sheet", "Balance sheet", "statements", "Assets, liabilities and equity on a date."),
+  { key: "business-summary", title: "Business summary", group: "financial", description: "One page for the owner: sales, profit, cash and what is owed.", query: "view=business-summary" },
+  tabEntry("balance-sheet", "Balance sheet", "financial", "Assets, liabilities and equity on a date."),
+  tabEntry("profit-and-loss", "Profit and loss", "financial", "Income and expenses for any dates."),
   packEntry("comparative-profit-and-loss"),
+  packEntry("cash-flow"),
   packEntry("trial-balance"),
-  tabEntry("general-ledger", "General ledger", "statements", "Every posted entry by account, with running balances."),
+  tabEntry("general-ledger", "General ledger", "financial", "Every posted entry by account, with running balances."),
+  listEntry("aged-receivables-summary"),
+  listEntry("aged-receivables-detail"),
+  listEntry("aged-payables-summary"),
+  listEntry("aged-payables-detail"),
   packEntry("sales-by-customer"),
-  tabEntry("receivables-ageing", "Receivables ageing", "sales", "Open invoices by how long they are overdue."),
+  listEntry("invoice-summary"),
+  listEntry("sales-credit-note-summary"),
+  listEntry("sales-payment-summary"),
+  listEntry("sales-orders-by-customer"),
+  listEntry("delivery-orders-by-customer"),
   tabEntry("statement-of-account", "Statement of account", "sales", "One customer's or supplier's transactions and balance."),
   packEntry("purchases-by-supplier"),
+  listEntry("bill-summary"),
+  listEntry("purchase-credit-note-summary"),
+  listEntry("purchase-payment-summary"),
   packEntry("expenses-by-month"),
-  tabEntry("payables-ageing", "Payables ageing", "purchases", "Open bills by how long they are overdue."),
-  packEntry("cash-flow"),
   packEntry("bank-reconciliation"),
   tabEntry("tax-summary", "Tax summary (recorded)", "tax", "Output and input tax as recorded on posted documents."),
   { key: "month-pack", title: "Monthly Accounting Pack", group: "month-end", description: "Every statement for one period in one Excel workbook.", query: "view=month-pack" },
+  { key: "insights", title: "Insights", group: "month-end", description: "Cash forecast, spend, trend and the month-end commentary.", query: "", page: "insights", needsAi: true },
 ];
+
+/** The catalog for this user: Insights only when the AI features are on. */
+export function catalogFor(aiOn: boolean, entries: CatalogEntry[] = CATALOG) {
+  return entries.filter((entry) => aiOn || !entry.needsAi);
+}
 
 export function catalogGroups(entries: CatalogEntry[] = CATALOG) {
   return CATALOG_GROUPS.map((group) => ({ ...group, entries: entries.filter((entry) => entry.group === group.key) }))
     .filter((group) => group.entries.length > 0);
+}
+
+/** A card's link: `<area>/reports?view=…` for a report, `<area>/insights` for another page of the area. */
+export function catalogHref(entry: CatalogEntry, reportsPath: string) {
+  if (entry.page) return `${reportsPath.replace(/\/reports\/?$/, "")}/${entry.page}`;
+  return `${reportsPath}?${entry.query}`;
+}
+
+/* ---------- favourites (kept in this browser) ---------- */
+
+export const FAVOURITES_KEY = "accordai.report-favourites.v1";
+
+/** Stored favourites, keeping only catalog keys; anything unreadable is no favourites. */
+export function parseFavourites(raw: string | null): string[] {
+  try {
+    const value: unknown = raw ? JSON.parse(raw) : [];
+    const known = new Set(CATALOG.map((entry) => entry.key));
+    return Array.isArray(value) ? [...new Set(value.filter((key): key is string => typeof key === "string" && known.has(key)))] : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleFavourite(favourites: string[], key: string) {
+  return favourites.includes(key) ? favourites.filter((item) => item !== key) : [...favourites, key];
 }
 
 /* ---------- periods ---------- */
@@ -91,6 +169,11 @@ export function defaultPackQuery(report: PackReportKey, today: string): PackQuer
   }
 }
 
+/** A list report's default: today for ageing, this month to date otherwise. */
+export function defaultListQuery(report: ListReportKey, today: string): ListQuery {
+  return LIST_REPORTS[report].period === "asOf" ? { report, asOf: today } : { report, fromDate: `${today.slice(0, 7)}-01`, toDate: today };
+}
+
 export function previousMonth(month: string) {
   const [year, number] = month.split("-").map(Number);
   const date = new Date(Date.UTC(year, number - 2, 1));
@@ -103,12 +186,13 @@ export function monthRange(month: string, today: string) {
   return { fromDate: `${month}-01`, toDate: end > today && today.startsWith(month) ? today : end };
 }
 
+const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
 /** A query the backend will accept: valid dates, a range that does not run backwards. */
-export function queryIsValid(query: PackQuery) {
-  const date = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-  if ("asOf" in query) return date.test(query.asOf);
+export function queryIsValid(query: PackQuery | ListQuery) {
+  if ("asOf" in query) return DATE.test(query.asOf);
   if ("toMonth" in query) return /^\d{4}-(0[1-9]|1[0-2])$/.test(query.toMonth);
-  return date.test(query.fromDate) && date.test(query.toDate) && query.fromDate <= query.toDate;
+  return DATE.test(query.fromDate) && DATE.test(query.toDate) && query.fromDate <= query.toDate;
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -124,7 +208,7 @@ export function shortMonthName(month: string) {
 }
 
 /** The human period of a query, as the panel and the Ask context show it. */
-export function periodText(query: PackQuery) {
+export function periodText(query: PackQuery | ListQuery) {
   if ("asOf" in query) return `as of ${query.asOf}`;
   if ("toMonth" in query) return `12 months to ${monthName(query.toMonth)}`;
   const month = query.fromDate.slice(0, 7);
@@ -132,12 +216,14 @@ export function periodText(query: PackQuery) {
   return whole ? monthName(month) : `${query.fromDate} to ${query.toDate}`;
 }
 
+type AskReportType = "profit-and-loss" | "balance-sheet" | "ageing" | "business-summary";
+
 /**
  * The Ask API accepts only these report types today (`POST /api/assistant/ask` answers 422 for any other), so each
  * new report pins the nearest one the assistant knows; the label still names the exact report. When the assistant
- * learns the new keys, send `query.report` instead.
+ * learns the new keys, send the report key instead.
  */
-export const ASK_REPORT_TYPE: Record<PackReportKey, "profit-and-loss" | "balance-sheet" | "ageing" | "business-summary"> = {
+export const ASK_REPORT_TYPE: Record<PackReportKey | ListReportKey, AskReportType> = {
   "trial-balance": "balance-sheet",
   "comparative-profit-and-loss": "profit-and-loss",
   "expenses-by-month": "profit-and-loss",
@@ -145,19 +231,32 @@ export const ASK_REPORT_TYPE: Record<PackReportKey, "profit-and-loss" | "balance
   "purchases-by-supplier": "business-summary",
   "cash-flow": "business-summary",
   "bank-reconciliation": "business-summary",
+  "aged-receivables-summary": "ageing",
+  "aged-receivables-detail": "ageing",
+  "aged-payables-summary": "ageing",
+  "aged-payables-detail": "ageing",
+  "invoice-summary": "business-summary",
+  "sales-credit-note-summary": "business-summary",
+  "sales-payment-summary": "business-summary",
+  "sales-orders-by-customer": "business-summary",
+  "delivery-orders-by-customer": "business-summary",
+  "bill-summary": "business-summary",
+  "purchase-credit-note-summary": "business-summary",
+  "purchase-payment-summary": "business-summary",
 };
 
 /**
  * The Ask panel context that pins a question to this report: `page` "reports", the nearest report type the assistant
  * accepts, and the month the report ends in as `period` (YYYY-MM, which the assistant's month tools read).
  */
-export function askContext(query: PackQuery) {
+export function askContext(query: PackQuery | ListQuery) {
   const end = "asOf" in query ? query.asOf : "toMonth" in query ? query.toMonth : query.toDate;
+  const title = isPackReport(query.report) ? PACK_REPORTS[query.report].title : LIST_REPORTS[query.report].title;
   return {
     page: "reports",
     reportType: ASK_REPORT_TYPE[query.report],
     period: end.slice(0, 7),
-    label: `${PACK_REPORTS[query.report].title}, ${periodText(query)}`,
+    label: `${title}, ${periodText(query)}`,
   };
 }
 

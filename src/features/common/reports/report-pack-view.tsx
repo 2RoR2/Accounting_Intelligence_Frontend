@@ -8,6 +8,7 @@ import { Field, LoadingState, money, PageHeader, Panel } from "@/components/comm
 import { openAssistant, useAssistantAvailable } from "@/features/common/assistant";
 import { isoDateIn } from "@/features/common/erp/currency-rates";
 import { useResource } from "@/features/common/hooks/use-resource";
+import type { ListQuery } from "@/lib/api/list-reports";
 import {
   downloadPackReport, getBankAccounts, getPackReport, packReportPath,
   type PackFormat, type PackQuery, type PackReport, type PackReportKey, type ReportCheck,
@@ -20,25 +21,26 @@ const malaysiaTime = "Asia/Kuala_Lumpur";
 const dateInput = { type: "date", required: true, min: "0001-01-01", max: "9999-12-31" } as const;
 
 /** The period picker: a date range, an as-of date, or the last month of the twelve-month grid. */
-function PeriodFields({ draft, setDraft, today }: { draft: PackQuery; setDraft: (query: PackQuery) => void; today: string }) {
+export function PeriodFields<Q extends PackQuery | ListQuery>({ draft, setDraft, today }: { draft: Q; setDraft: (query: Q) => void; today: string }) {
+  const set = (change: Record<string, string>) => setDraft({ ...draft, ...change } as Q);
   if ("toMonth" in draft) {
     return <Field label="Twelve months ending *">
-      <input type="month" required max={today.slice(0, 7)} value={draft.toMonth} onChange={(event) => setDraft({ ...draft, toMonth: event.target.value })} />
+      <input type="month" required max={today.slice(0, 7)} value={draft.toMonth} onChange={(event) => set({ toMonth: event.target.value })} />
     </Field>;
   }
   if ("asOf" in draft) {
     return <Field label="As of *">
-      <input {...dateInput} value={draft.asOf} onChange={(event) => setDraft({ ...draft, asOf: event.target.value })} />
+      <input {...dateInput} value={draft.asOf} onChange={(event) => set({ asOf: event.target.value })} />
     </Field>;
   }
   const month = today.slice(0, 7);
-  const choose = (target: string) => setDraft({ ...draft, ...monthRange(target, today) });
+  const choose = (target: string) => set(monthRange(target, today));
   return <>
     <Field label="From date *">
-      <input {...dateInput} max={draft.toDate || dateInput.max} value={draft.fromDate} onChange={(event) => setDraft({ ...draft, fromDate: event.target.value })} />
+      <input {...dateInput} max={draft.toDate || dateInput.max} value={draft.fromDate} onChange={(event) => set({ fromDate: event.target.value })} />
     </Field>
     <Field label="To date *">
-      <input {...dateInput} min={draft.fromDate || dateInput.min} value={draft.toDate} onChange={(event) => setDraft({ ...draft, toDate: event.target.value })} />
+      <input {...dateInput} min={draft.fromDate || dateInput.min} value={draft.toDate} onChange={(event) => set({ toDate: event.target.value })} />
     </Field>
     <div className="rp-quick" role="group" aria-label="Quick periods">
       <button type="button" className="btn ghost" onClick={() => choose(month)}>This month</button>
@@ -72,7 +74,8 @@ function BankFields({ draft, setDraft }: { draft: BankQuery; setDraft: (query: P
 
 const shown = (value: string | null) => (value === null ? "not available" : money(value));
 
-function Checks({ checks }: { checks: ReportCheck[] }) {
+export function Checks({ checks }: { checks: ReportCheck[] }) {
+  if (checks.length === 0) return null;
   const failed = failedChecks(checks);
   return <details className={`rp-checks ${failed.length ? "rp-checks-bad" : "rp-checks-ok"}`} open={failed.length > 0}>
     <summary>
@@ -90,15 +93,16 @@ function Checks({ checks }: { checks: ReportCheck[] }) {
   </details>;
 }
 
-function useDownload() {
+/** Export buttons' state: which file is being prepared, and the last error. */
+export function useDownload() {
   const [busy, setBusy] = useState<PackFormat | null>(null);
   const [error, setError] = useState("");
-  async function save(query: PackQuery, format: PackFormat) {
+  async function save(format: PackFormat, exportFile: (format: PackFormat) => Promise<void>) {
     if (busy) return;
     setBusy(format);
     setError("");
     try {
-      await downloadPackReport(query, format);
+      await exportFile(format);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The file could not be downloaded.");
     } finally {
@@ -109,7 +113,7 @@ function useDownload() {
 }
 
 /** Explain and Ask open the existing Ask AccordAI panel pinned to this report; hidden when AI_ASSIST is off. */
-function AskButtons({ query, disabled }: { query: PackQuery; disabled: boolean }) {
+export function AskButtons({ query, disabled }: { query: PackQuery | ListQuery; disabled: boolean }) {
   const canAsk = useAssistantAvailable();
   if (!canAsk) return null;
   const context = askContext(query);
@@ -140,10 +144,10 @@ function ReportResult({ query, edited }: { query: PackQuery; edited: boolean }) 
     <div className="rp-actions" aria-busy={download.busy !== null}>
       <p className="rp-period">{data ? `${data.company} · ${periodText(query)} · MYR` : periodText(query)}</p>
       <div className="actions">
-        <button type="button" className="btn" disabled={blocked} onClick={() => void download.save(query, "xlsx")}>
+        <button type="button" className="btn" disabled={blocked} onClick={() => void download.save("xlsx", (format) => downloadPackReport(query, format))}>
           <FileSpreadsheet size={15} aria-hidden="true" /> {download.busy === "xlsx" ? "Preparing…" : "Export Excel"}
         </button>
-        <button type="button" className="btn" disabled={blocked} onClick={() => void download.save(query, "pdf")}>
+        <button type="button" className="btn" disabled={blocked} onClick={() => void download.save("pdf", (format) => downloadPackReport(query, format))}>
           <FileText size={15} aria-hidden="true" /> {download.busy === "pdf" ? "Preparing…" : "Export PDF"}
         </button>
         <AskButtons query={query} disabled={!data || edited} />
