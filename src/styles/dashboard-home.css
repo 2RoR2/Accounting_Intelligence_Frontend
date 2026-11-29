@@ -92,3 +92,22 @@ a.dash-money:hover { border-color: var(--ui-primary-hover); }
 .app-shell.theme-dark .dash-all-clear { background: rgba(59,176,122,.16); }
 .app-shell.theme-dark .dash-progress { background: rgba(157,202,255,.18); }
 .dash-row-unknown { color: var(--ui-text-3); font-weight: 600; }
+
+/* Audit 29 Nov (#7, R1): the basis under the owed figures, and the close assistant's one line. */
+.dash-owed { display: grid; gap: 8px; }
+.dash-owed-basis { display: grid; gap: 2px; padding: 0 4px; color: var(--ui-text-2); font-size: 12px; line-height: 1.45; }
+.dash-owed-basis b { font-weight: 600; color: var(--ui-text); }
+.dash-close-line { margin-top: 4px; }
+/* The month-end card lists the close assistant's score and blocking checks, so it is not one line in an empty card. */
+.dash-close-score { margin-top: 16px; font-size: 13.5px; }
+.dash-close-checks { display: grid; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
+.dash-close-checks li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 10px 12px;
+  border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-surface-2); }
+.dash-close-checks li span { display: grid; gap: 2px; min-width: 0; }
+.dash-close-checks strong { font-size: 13.5px; }
+.dash-close-checks small { color: var(--ui-text-2); font-size: 12px; line-height: 1.4; }
+.dash-close-check-icon { color: #b7791f; }
+.dash-close-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 14px 0 0; color: var(--ui-text-2); font-size: 13px; }
+.dash-close-foot a { display: inline-flex; align-items: center; gap: 4px; }
+.app-shell.theme-dark .dash-close-checks li { background: rgba(157,202,255,.08); }
+@media (max-width: 560px) { .dash-close-checks li { grid-template-columns: auto 1fr; } .dash-close-checks li .btn { grid-column: 2; justify-self: start; } }

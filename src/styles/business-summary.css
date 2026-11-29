@@ -121,3 +121,6 @@
 .biz-summary .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .biz-trend-values thead th { background: transparent; color: var(--biz-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
 .biz-trend-values tbody td { color: var(--biz-ink); }
+
+/* Audit 29 Nov (#7): the basis under each owed figure, in small print. */
+.biz-basis { font-size: 12px; line-height: 1.45; margin-bottom: 8px; }

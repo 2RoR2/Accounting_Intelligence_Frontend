@@ -2,6 +2,8 @@
 
 import { useMemo, useState, type ReactNode, type SyntheticEvent, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { CalendarCheck } from "lucide-react";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { DataTable, ErrorState, LoadingState, Modal, PageHeader, Panel, StatCard } from "@/components/common/ui";
 import { ApiError } from "@/lib/api/client";
@@ -51,7 +53,11 @@ export function LedgerPage({ canPost }: { canPost: boolean }) {
   </nav>;
 
   return <div className="ledger-page">
-    <PageHeader title={LEDGER_TITLES[section] ?? "Accounting"} description="Review journals, periods, settlements, and reconciliation allocations." />
+    {section === "periods"
+      // Audit R1: this page only opens, locks and reopens periods; whether a month is ready lives on the close page.
+      ? <PageHeader title="Periods" description="Open, lock and reopen accounting periods. Whether a month is ready to close, and its sign-off, is on Month-end close."
+        actions={<Link className="btn" href={`${base}/close`}><CalendarCheck size={15} aria-hidden /> Month-end close</Link>} />
+      : <PageHeader title={LEDGER_TITLES[section] ?? "Accounting"} description="Review journals, periods, settlements, and reconciliation allocations." />}
     {section === "periods" || section === "general"
       ? <div className="ledger-surface">
         <section className="ledger-browser" aria-label="Ledger sections">{tabs}</section>

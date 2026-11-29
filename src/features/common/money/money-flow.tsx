@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { PAGE_PURPOSE, otherPageHref } from "@/lib/page-purpose";
 import { useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { BankAnomalyChart } from "@/features/common/money/bank-anomaly-chart";
@@ -351,17 +352,16 @@ export function MoneyFlowPage({
   const canMatchSingle = !!detail && canManageBankLine && !detail.recordedDocumentId && isUnallocated(detail) &&
     detail.status !== "matched" && detail.status !== "ignored";
   const title = direction === "money_in" ? "Money In" : "Money Out";
-  const description =
-    direction === "money_in"
-      ? "Bank statement credits from Reconciliation. Compare each row with the linked standardised record or original document."
-      : "Bank statement debits from Reconciliation. Compare each row with the linked standardised record or original document.";
+  // Audit R4: this page lists what came in or went out; matching and reconciling happen on Reconciliation.
+  const purpose = direction === "money_in" ? "moneyIn" : "moneyOut";
+  const description = PAGE_PURPOSE[purpose].description;
 
   return (
     <>
       <PageHeader
         title={title}
         description={description}
-        actions={null}
+        actions={<Link className="btn" href={otherPageHref(base, purpose)}>{PAGE_PURPOSE[purpose].other.label}</Link>}
       />
 
       {notice && (

@@ -61,7 +61,14 @@ function reportTabHref(base: string, report: string | undefined, href: string): 
   const ageing = query.get("type") === "payables" ? "payables-ageing" : "receivables-ageing";
   const tab = report === "profit-and-loss" || report === "balance-sheet" || report === "general-ledger" || report === "tax-summary"
     ? report : report === "ageing" ? ageing : null;
-  return tab ? `${base}/reports?tab=${tab}` : `${base}/reports`;
+  if (!tab) return `${base}/reports?view=catalog`;
+  // Each core report is its own page now (audit R2), so the figure's dates are carried too.
+  const next = new URLSearchParams({ view: tab });
+  for (const key of ["asOf", "fromDate", "toDate"]) {
+    const value = query.get(key);
+    if (value && /^\d{4}-\d{2}-\d{2}$/.test(value)) next.set(key, value);
+  }
+  return `${base}/reports?${next}`;
 }
 
 export type Scale = { min: number; max: number; ticks: number[] };

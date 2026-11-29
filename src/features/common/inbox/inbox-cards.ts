@@ -196,7 +196,8 @@ export type CardVisual =
   | { type: "duplicate"; sides: [DocSide, DocSide]; diff: { a: Segment[]; b: Segment[] }; sameAmount: boolean; daysApart?: number }
   | { type: "bank-match"; line: { date?: string; amount?: string; description?: string; href?: string }; record: { code: string; party?: string; number?: string; outstanding?: string; href?: string }; signals: Signal[]; strong: boolean }
   | { type: "exceptions"; count?: number; rows: ExceptionRow[]; more?: Fact; rule?: string }
-  | { type: "close"; period: string; steps: CloseStep[]; progress: { done: number; total: number; percent: number }; missing: Fact[] }
+  /** The close assistant's blocking checks (audit R1): the same period and score as the Dashboard and the close page. */
+  | { type: "close"; period: string; score?: { passed: number; total: number; percent: number; label: string }; checks: Fact[] }
   | { type: "senior-review"; review: SeniorReview }
   | { type: "collections-promise" }
   | { type: "plain" };
@@ -332,21 +333,15 @@ function exceptionsCard(item: InboxItem, today: Date): CardModel {
   });
 }
 
+/** The close assistant's blocker card (audit R1): one row per blocking check with its fix link, and the period's score. */
 function closeCard(item: InboxItem): CardModel {
-  const code = /^(\d{4}-\d{2}) close/.exec(item.title)?.[1] ?? "";
-  const links = linksOf(item);
-  const steps: CloseStep[] = [];
-  const missing: Fact[] = [];
-  for (const entry of item.evidence) {
-    const step = parseStep(entry);
-    if (step) steps.push({ ...step, action: links.find((action) => action.path === entry.href) });
-    else missing.push({ label: entry.label, value: entry.value, href: entry.href });
-  }
-  const used = new Set(steps.map((step) => step.action).filter(Boolean));
+  const status = item.close;
+  const checks: Fact[] = item.evidence.map((entry) => ({ label: entry.label, value: entry.value, href: entry.href }));
   return base(item, {
-    headline: code ? `${periodName(code)} close` : item.title,
-    visual: { type: "close", period: code ? periodName(code) : "", steps, progress: closeProgress(steps), missing },
-    links: links.filter((action) => !used.has(action)),
+    headline: item.title,
+    visual: { type: "close", period: status?.periodLabel ?? "",
+      score: status ? { passed: status.passed, total: status.total, percent: status.percent, label: status.scoreLabel } : undefined, checks },
+    links: linksOf(item),
   });
 }
 
@@ -419,15 +414,16 @@ export interface Summary {
   needsYou: number;
   high: number;
   ready: number;
-  close?: { period: string; percent: number; done: number; total: number; openSteps: number };
+  /** The close assistant's period and score, read from any close card (audit R1: one source, no second percentage). */
+  close?: { period: string; passed: number; total: number; percent: number; blocking: number; path: string };
 }
 export function summarise(cards: readonly CardModel[]): Summary {
-  const close = cards.find((card) => card.visual.type === "close");
-  const visual = close?.visual.type === "close" ? close.visual : undefined;
+  const status = cards.flatMap((card) => card.items).find((item) => item.close)?.close;
   return {
     needsYou: cards.length,
     high: cards.filter((card) => card.severity === "high").length,
     ready: strongMatches(cards).length,
-    close: visual && visual.steps.length > 0 ? { period: visual.period, ...visual.progress, openSteps: visual.steps.length } : undefined,
+    close: status ? { period: status.periodLabel, passed: status.passed, total: status.total, percent: status.percent,
+      blocking: status.blocking, path: status.path } : undefined,
   };
 }

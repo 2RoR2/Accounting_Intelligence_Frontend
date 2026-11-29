@@ -21,6 +21,12 @@ export type SummaryOwed = {
   overdueCount: number;
   openCount: number;
   buckets: Record<string, string>;
+  /** The shared definition's small print (audit #7, `@/lib/owed`); absent from an older backend. */
+  basis?: string;
+  note?: string | null;
+  overdueBasis?: string;
+  unposted?: string;
+  onAccount?: string;
 };
 export type SummaryPosition = {
   asOf: string;

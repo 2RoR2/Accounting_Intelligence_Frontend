@@ -6,7 +6,20 @@ import { readyLabel } from "@/lib/glossary";
 import { DOCUMENT_LANES, isDocumentLane, type DocumentLane } from "@/lib/today";
 
 type Side = "payable" | "receivable" | "unknown";
-interface CapturedDoc { name: string; type: string; category?: string; direction?: string }
+interface CapturedDoc { name: string; type: string; category?: string; direction?: string; status?: string }
+
+/**
+ * Audit 29 Nov (R5): Purchases › Bills is the bill list. The Documents tab only holds bills still being read or
+ * checked; once approved and saved, a bill leaves this tab (it stays under All, and is in Purchases › Bills).
+ */
+const SAVED_STATUSES = new Set(["VALIDATED", "STANDARDISED", "COMPLETED"]);
+export const isBillStillInReview = (doc: { status?: string }) => !SAVED_STATUSES.has((doc.status ?? "").toUpperCase());
+
+/** The tab a document is listed under: its type tab, except a bill already approved, which is under All only. */
+function listedTab(doc: CapturedDoc): Exclude<DocumentTabKey, "all"> | null {
+  const tab = documentTabOf(doc);
+  return tab === "purchase-bills" && !isBillStillInReview(doc) ? null : tab;
+}
 
 export const DOCUMENT_TAB_KEYS = [
   "all", "purchase-bills", "receipts", "supplier-credit-notes", "supplier-debit-notes",
@@ -16,7 +29,7 @@ export type DocumentTabKey = (typeof DOCUMENT_TAB_KEYS)[number];
 
 const LABELS: Record<DocumentTabKey, string> = {
   all: "All",
-  "purchase-bills": "Bills",
+  "purchase-bills": "Bills to check",
   receipts: "Expense receipts",
   "supplier-credit-notes": "Supplier credit notes",
   "supplier-debit-notes": "Supplier debit notes",
@@ -37,7 +50,7 @@ function sideOf(doc: CapturedDoc): Side {
 }
 
 /**
- * The one type tab a document belongs to, so the tab counts add up to "All". A supplier invoice is a bill;
+ * The one type tab a document belongs to, so the tab counts add up to "All" (less approved bills, R5). A supplier invoice is a bill;
  * a credit or debit note needs its side to be placed; anything else (type not detected yet) is "Other".
  */
 export function documentTabOf(doc: CapturedDoc): Exclude<DocumentTabKey, "all"> {
@@ -61,14 +74,15 @@ export const isCapturedDocument = <T extends { name: string }>(doc: T) => !/\.js
 
 export function filterDocumentsByTab<T extends CapturedDoc>(docs: T[], tab: DocumentTabKey): T[] {
   const captured = docs.filter(isCapturedDocument);
-  return tab === "all" ? captured : captured.filter((doc) => documentTabOf(doc) === tab);
+  return tab === "all" ? captured : captured.filter((doc) => listedTab(doc) === tab);
 }
 
 export function documentTabCounts(docs: CapturedDoc[]): Record<DocumentTabKey, number> {
   const counts = Object.fromEntries(DOCUMENT_TAB_KEYS.map((key) => [key, 0])) as Record<DocumentTabKey, number>;
   for (const doc of docs.filter(isCapturedDocument)) {
     counts.all += 1;
-    counts[documentTabOf(doc)] += 1;
+    const tab = listedTab(doc);
+    if (tab) counts[tab] += 1;
   }
   return counts;
 }
@@ -90,7 +104,8 @@ export const documentTabHref = (base: string, key: DocumentTabKey) =>
 export const documentTabTitle = (key: DocumentTabKey) => (key === "all" ? "All documents" : LABELS[key]);
 
 export const documentTabEmptyMessage = (key: DocumentTabKey) =>
-  key === "all" ? "No documents yet. Add one in Upload & capture." : `No ${LABELS[key].toLowerCase()} yet. Add a received document in Upload & capture.`;
+  key === "purchase-bills" ? "No bills are being read or checked. Approved bills are in Purchases › Bills."
+  : key === "all" ? "No documents yet. Add one in Upload & capture." : `No ${LABELS[key].toLowerCase()} yet. Add a received document in Upload & capture.`;
 
 /* ---------- To review ---------- */
 
@@ -100,7 +115,8 @@ export interface ReviewTab { key: string; label: string; href: string; current: 
  * The tabs of the review area, one per lane of the same backend rule the Dashboard tiles count with.
  * "Sent for approval" is the accountant's list of documents already with the admin; an admin has no such list of
  * their own, their third tab opens the Approval queue page (where they decide).
- * "Needs fixing" is not a tab of its own (it is Exceptions in the menu); it only appears while it is the open lane.
+ * "Needs fixing" is not a tab of its own (the Dashboard tile opens it; each failed check is in Exceptions); it only
+ * appears while it is the open lane.
  */
 export function reviewTabs(base: string, role: string, current: { lane?: string | null; page?: "approvals" }): ReviewTab[] {
   const lane = isDocumentLane(current.lane) ? current.lane : null;

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PAGE_PURPOSE, otherPageHref, type PagePurposeKey } from "@/lib/page-purpose";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -128,11 +129,14 @@ export function DocumentList({ user, tab }: { user: User; tab?: string }) {
   }
   if (loading) return <LoadingState variant="table" />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
+  // Audit R5/R7: the two lists that overlap with another page say what they hold and link to the other one.
+  const purpose: PagePurposeKey | null = lane === "needs-fixing" ? "needsFixing"
+    : !lane && !embedded && selectedTab === "purchase-bills" ? "billsToCheck" : null;
   return (
     <>
       <PageHeader
         title={lane ? laneTitle(lane, user.role) : embedded ? "Debit notes" : documentTabTitle(selectedTab)}
-        description="Everything you have uploaded, from reading to approval."
+        description={purpose ? PAGE_PURPOSE[purpose].description : "Everything you have uploaded, from reading to approval."}
         actions={
           <div className="new-document-menu">
             <Link className="btn primary new-document-main" href={`${base}/upload`}>
@@ -161,6 +165,9 @@ export function DocumentList({ user, tab }: { user: User; tab?: string }) {
         }
       />
       <Panel>
+        {purpose && <p className="today-filter-note page-purpose-link">
+          See also: <Link href={otherPageHref(base, purpose)}>{PAGE_PURPOSE[purpose].other.label}</Link>
+        </p>}
         {setAsideNotice && <p className="notice" role="status">{setAsideNotice}</p>}
         {canBulkSubmit && submitSummary && <p className="notice" role="status">{submitSummary}</p>}
         {canBulkSubmit && submitError && <p className="notice danger" role="alert">{submitError}</p>}

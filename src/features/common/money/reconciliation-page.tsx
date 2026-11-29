@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PAGE_PURPOSE, bankAccountLabel } from "@/lib/page-purpose";
 import { CheckCircle2, Landmark, Sparkles, UploadCloud } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -261,16 +262,18 @@ export function ReconciliationPage({ user }: { user: User }) {
     <PageHeader
       eyebrow="BANKING"
       title="Bank reconciliation"
-      description="Review and match imported bank transactions to your accounting records."
+      description={PAGE_PURPOSE.reconciliation.description}
       actions={
         <>
+          <Link className="btn" href={`${base}/money-in`}>Money in</Link>
+          <Link className="btn" href={`${base}/money-out`}>Money out</Link>
           <input ref={fileRef} hidden type="file" accept=".csv,.xlsx,.pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/pdf" onChange={(e) => { void onImport(e.target.files?.[0]); e.target.value = ""; }} />
           <button className="btn primary" type="button" disabled={busy} onClick={() => fileRef.current?.click()}><UploadCloud size={16} /> Upload bank statement</button>
         </>
       }
     />
     <div className="bank-reconciliation-toolbar">
-      <label><span>Account</span><select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}><option value="">All bank accounts</option>{[...new Set(rows.map((row) => row.bankAccountRef).filter(Boolean))].map((account) => <option key={String(account)} value={String(account)}>{account}</option>)}</select></label>
+      <label><span>Account</span><select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}><option value="">All bank accounts</option>{[...new Set(rows.map((row) => row.bankAccountRef).filter(Boolean))].map((account) => <option key={String(account)} value={String(account)} title={String(account)}>{bankAccountLabel(String(account))}</option>)}</select></label>
       <label><span>Period</span><select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)}><option value="">All periods</option>{[...new Set(rows.map((row) => row.postedDate ? row.postedDate.slice(0, 7) : "").filter(Boolean))].map((period) => <option key={period} value={period}>{period}</option>)}</select></label>
     </div>
     <div className="bank-reconciliation-tabs"><button className={activeTab === "transactions" ? "active" : ""} onClick={() => setActiveTab("transactions")}>Transactions</button><button className={activeTab === "period" ? "active" : ""} onClick={() => setActiveTab("period")}>Period reconciliation</button></div>
@@ -292,7 +295,7 @@ export function ReconciliationPage({ user }: { user: User }) {
         <label className="period-evidence">Adjustment evidence<textarea value={periodForm.adjustmentEvidence} onChange={(e) => setPeriodForm((p) => ({ ...p, adjustmentEvidence:e.target.value }))} placeholder="Required for timing or other adjustments" /></label>
         <div className="period-form-actions"><button className="btn primary" type="button" disabled={busy || !periodForm.bankAccountRef || !periodForm.startsOn || !periodForm.endsOn} onClick={() => void createPeriod()}>Create period</button></div>
       </div>
-      {(periods ?? []).map((period) => <div key={period.id} className="reconciliation-card" style={{ marginTop:12 }}><div className="reconciliation-card-heading"><strong>{period.bankAccountRef} · {period.startsOn} to {period.endsOn}</strong><Badge>{period.status.toUpperCase()}</Badge></div><div className="reconciliation-card-grid"><div><span>Statement check</span><strong>{period.statementDifference} difference</strong></div><div><span>Adjusted balance check</span><strong>{period.unexplainedDifference} unexplained</strong></div><div><span>Unaccounted lines</span><strong>{period.unaccountedLines}</strong></div></div>{period.status === 'open' && <button className="btn primary" type="button" disabled={busy || period.statementDifference !== '0.00' || period.unexplainedDifference !== '0.00' || period.unaccountedLines !== 0} onClick={async () => { setBusy(true); try { await completeReconciliationPeriod(period.id); await refreshPeriods(); setNotice('Reconciliation completed.'); } catch (e) { setActionError(e instanceof Error ? e.message : 'Unable to complete reconciliation.'); } finally { setBusy(false); } }}>Complete reconciliation</button>}</div>)}
+      {(periods ?? []).map((period) => <div key={period.id} className="reconciliation-card" style={{ marginTop:12 }}><div className="reconciliation-card-heading"><strong title={period.bankAccountRef}>{bankAccountLabel(period.bankAccountRef)} · {period.startsOn} to {period.endsOn}</strong><Badge>{period.status.toUpperCase()}</Badge></div><div className="reconciliation-card-grid"><div><span>Statement check</span><strong>{period.statementDifference} difference</strong></div><div><span>Adjusted balance check</span><strong>{period.unexplainedDifference} unexplained</strong></div><div><span>Unaccounted lines</span><strong>{period.unaccountedLines}</strong></div></div>{period.status === 'open' && <button className="btn primary" type="button" disabled={busy || period.statementDifference !== '0.00' || period.unexplainedDifference !== '0.00' || period.unaccountedLines !== 0} onClick={async () => { setBusy(true); try { await completeReconciliationPeriod(period.id); await refreshPeriods(); setNotice('Reconciliation completed.'); } catch (e) { setActionError(e instanceof Error ? e.message : 'Unable to complete reconciliation.'); } finally { setBusy(false); } }}>Complete reconciliation</button>}</div>)}
     </Panel>}
     {activeTab === "transactions" && <Panel title="Transactions" subtitle="Imported from bank statements. Review and reconcile each transaction.">
       {unmatchedOnly && <p className="today-filter-note" role="status">Showing: <strong>bank lines not matched or classified yet</strong>. <Link href={`${base}/reconciliation`}>Show all bank lines</Link></p>}

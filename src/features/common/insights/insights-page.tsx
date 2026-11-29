@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownToLine, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ErrorState, money, PageHeader, Panel } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
-import { downloadMonthPack } from "@/lib/api/reports.service";
 import { AnomalyList, BucketTable, CategoryDonut, ForecastChart, KpiRow, SupplierBars, TrendChart } from "./charts";
 import { CommentarySection } from "./commentary-card";
 import { getInsightsCommentary, getInsightsOverview, HORIZONS, type Horizon, type InsightsOverview } from "./insights-api";
@@ -87,33 +86,19 @@ function InsightsBody({ period, base }: { period: string; base: string }) {
 export function InsightsPage({ base }: { base: string }) {
   const latest = currentPeriod();
   const [period, setPeriod] = useState(latest);
-  const [pack, setPack] = useState<{ busy: boolean; error: string }>({ busy: false, error: "" });
 
   const choose = (value: string) => { if (isPeriod(value) && value <= latest) setPeriod(value); };
-  const downloadPack = async () => {
-    setPack({ busy: true, error: "" });
-    try {
-      await downloadMonthPack(period);
-      setPack({ busy: false, error: "" });
-    } catch (error) {
-      setPack({ busy: false, error: error instanceof Error ? error.message : "The pack could not be downloaded." });
-    }
-  };
 
   return <div className="dashboard-page insights">
     <PageHeader eyebrow="Reports" title="Insights"
-      description="Cash outlook, spend and trends from your posted records."
+      description="Cash forecast, trends and the month-end commentary, from posted records. The owner's printable one-pager is the Business summary; the Monthly Accounting Pack is in Reports."
       actions={<div className="ins-controls">
         <div className="ins-period" role="group" aria-label="Period">
           <button type="button" className="btn icon-btn" aria-label="Previous month" onClick={() => choose(shiftPeriod(period, -1))}><ChevronLeft size={16} /></button>
           <input type="month" aria-label="Period" value={period} max={latest} onChange={(event) => choose(event.target.value)} />
           <button type="button" className="btn icon-btn" aria-label="Next month" disabled={period >= latest} onClick={() => choose(shiftPeriod(period, 1))}><ChevronRight size={16} /></button>
         </div>
-        <button type="button" className="btn primary" onClick={() => void downloadPack()} disabled={pack.busy}>
-          <ArrowDownToLine size={16} aria-hidden="true" /> {pack.busy ? "Preparing…" : "Monthly Accounting Pack"}
-        </button>
       </div>} />
-    {pack.error && <p className="ins-pack-error" role="alert">{pack.error}</p>}
     <InsightsBody key={period} period={period} base={base} />
   </div>;
 }

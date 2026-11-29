@@ -53,11 +53,33 @@ export type InsightAnomaly = {
   direction: string | null;
   reason: string;
 };
+export type OwedLine = { total: Money; openItems: Money | null; overdue: Money | null; basis: string | null; note: string | null; overdueBasis: string | null };
+export type InsightsOwed = { receivables: OwedLine; payables: OwedLine };
+
+function owedLine(value: unknown): OwedLine | null {
+  if (!isRecord(value)) return null;
+  const total = decimal(value.total);
+  return total === null ? null : {
+    total, openItems: decimal(value.openItems), overdue: decimal(value.overdue),
+    basis: text(value.basis), note: text(value.note), overdueBasis: text(value.overdueBasis),
+  };
+}
+
+/** The shared owed block, or null from an older backend. */
+export function normalizeOwed(value: unknown): InsightsOwed | null {
+  if (!isRecord(value)) return null;
+  const receivables = owedLine(value.receivables);
+  const payables = owedLine(value.payables);
+  return receivables && payables ? { receivables, payables } : null;
+}
+
 export type InsightsOverview = {
   period: string;
   asOf: string;
   currency: string;
   generatedAt: string | null;
+  /** The primary "customers owe / we owe" figures, the same as the Dashboard and Business summary (audit #7). */
+  owed: InsightsOwed | null;
   forecast: InsightsForecast;
   spendBySupplier: SpendSection;
   spendByCategory: SpendSection;
@@ -135,6 +157,7 @@ export function normalizeOverview(value: unknown): InsightsOverview | null {
     asOf: text(value.asOf) ?? text(forecast.asOf) ?? "",
     currency: text(value.currency) ?? "MYR",
     generatedAt: text(value.generatedAt),
+    owed: normalizeOwed(value.owed),
     forecast: {
       asOf: text(forecast.asOf) ?? "",
       basis: text(forecast.basis),

@@ -75,8 +75,15 @@ function ReportResult({ query, datesEdited }: { query: FinancialReportQuery; dat
   </>;
 }
 
-export function FinancialReportView({ report, title }: { report: FinancialReportQuery["report"]; title: string }) {
-  const [query, setQuery] = useState(() => defaultQuery(report));
+/** `dates` (from the page URL, e.g. a link from Insights or Ask) replaces the report's default period when it fits. */
+export function FinancialReportView({ report, title, dates }: {
+  report: FinancialReportQuery["report"]; title: string; dates?: { asOf: string } | { fromDate: string; toDate: string } | null;
+}) {
+  const [query, setQuery] = useState<FinancialReportQuery>(() => {
+    const fallback = defaultQuery(report);
+    if (!dates || ("asOf" in fallback) !== ("asOf" in dates)) return fallback;
+    return { ...fallback, ...dates } as FinancialReportQuery;
+  });
   const [draft, setDraft] = useState(query);
   const path = financialReportPath(query);
   const datesEdited = financialReportPath(draft) !== path;

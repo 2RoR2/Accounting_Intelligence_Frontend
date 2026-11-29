@@ -114,12 +114,12 @@ test("fact values use the backend's wording, else read from their unit", () => {
 });
 
 test("only in-app paths the signed-in role can open become links", () => {
-  // Audit 2026-11-29: a figure opens the report tab behind it, not the plain Reports page.
-  assert.equal(resolveHref("/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27", "/workspace"), "/workspace/reports?tab=profit-and-loss");
-  assert.equal(resolveHref("/reports/balance-sheet?asOf=2026-11-27", "/workspace"), "/workspace/reports?tab=balance-sheet");
-  assert.equal(resolveHref("/reports/ageing?type=payables&asOf=2026-11-27", "/company"), "/company/reports?tab=payables-ageing");
-  assert.equal(resolveHref("/reports/ageing?type=receivables&asOf=2026-11-27", "/company"), "/company/reports?tab=receivables-ageing");
-  assert.equal(resolveHref("/reports/unknown", "/company"), "/company/reports");
+  // Audit 2026-11-29: a figure opens the report behind it (its own page since R2), with the figure's dates.
+  assert.equal(resolveHref("/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27", "/workspace"), "/workspace/reports?view=profit-and-loss&fromDate=2026-11-01&toDate=2026-11-27");
+  assert.equal(resolveHref("/reports/balance-sheet?asOf=2026-11-27", "/workspace"), "/workspace/reports?view=balance-sheet&asOf=2026-11-27");
+  assert.equal(resolveHref("/reports/ageing?type=payables&asOf=2026-11-27", "/company"), "/company/reports?view=payables-ageing&asOf=2026-11-27");
+  assert.equal(resolveHref("/reports/ageing?type=receivables&asOf=2026-11-27", "/company"), "/company/reports?view=receivables-ageing&asOf=2026-11-27");
+  assert.equal(resolveHref("/reports/unknown", "/company"), "/company/reports?view=catalog");
   assert.equal(resolveHref("/records", "/company"), "/company/records");
   assert.equal(resolveHref("/contacts/abc", "/workspace"), "/workspace/contacts/abc");
   assert.equal(resolveHref("/workspace/records", "/workspace"), "/workspace/records");
@@ -167,9 +167,26 @@ test("real key figures show the API values", () => {
   const markup = html(createElement(KpiRow, { overview: data }));
   assert.match(markup, /RM\s?38,250\.00/);
   assert.match(markup, new RegExp(`RM\\s?${horizonFor(data.forecast, 30)!.projectedBalance!.replace(/(\d)(?=(\d{3})+\.)/g, "$1,").replace(".", "\\.")}`));
-  assert.match(markup, /Payables due, 30 days/);
-  assert.match(markup, /Receivables due, 30 days/);
+  // Audit #7: the 30-day figures are labelled as slices, not as what is owed.
+  assert.match(markup, /Bills due in the next 30 days/);
+  assert.match(markup, /Invoices due in the next 30 days/);
+  assert.match(markup, /A slice, not the total owed: open invoices due by 27 Dec 2026/);
   assert.match(markup, /Projected cash, 30 days/);
+});
+
+test("audit #7: Insights shows the shared owed figure with its basis, above the 30-day slices", () => {
+  const data = overview();
+  assert.equal(data.owed?.receivables.total, "37850.00");
+  const markup = html(createElement(KpiRow, { overview: data }));
+  assert.match(markup, /Customers owe/);
+  assert.match(markup, /We owe suppliers/);
+  assert.match(markup, /RM\s?37,850\.00/);
+  assert.match(markup, /Posted balance at 27 Nov 2026, as on the balance sheet/);
+  assert.match(markup, /Open invoices RM 38,350\.00 less RM 500\.00 received on account, not yet allocated\./);
+  assert.ok(markup.indexOf("Customers owe") < markup.indexOf("Invoices due in the next 30 days"));
+  // An older backend without the block: no owed tiles, nothing invented.
+  const older = html(createElement(KpiRow, { overview: { ...data, owed: null } }));
+  assert.doesNotMatch(older, /Customers owe/);
 });
 
 test("a forecast with nothing falling due says so, and a missing forecast does too", () => {
@@ -263,12 +280,12 @@ test("the commentary shows trend tiles, short inline figure pills and every figu
   const markup = html(createElement(CommentaryBody, { commentary: commentary(), base: BASE, onExplain: noop }));
   // Tiles: Sales, Expenses, Net result, Cash, each linking to its report.
   assert.equal((markup.match(/class="ins-tile is-/g) ?? []).length, 4);
-  assert.match(markup, /<li class="ins-tile is-good"><a aria-label="Sales RM 46,900\.00, up RM 3,750\.00 · 8\.7% on October 2026 \(same days\), better for the business\. Open the source\."[^>]*href="\/workspace\/reports\?tab=profit-and-loss">/);
+  assert.match(markup, /<li class="ins-tile is-good"><a aria-label="Sales RM 46,900\.00, up RM 3,750\.00 · 8\.7% on October 2026 \(same days\), better for the business\. Open the source\."[^>]*href="\/workspace\/reports\?view=profit-and-loss[^"]*">/);
   assert.match(markup, /<strong class="ins-tile-value">RM 46,900<\/strong><span class="ins-tile-change is-good">[^<]*(<svg[\s\S]*?<\/svg>)?RM 3,750 · 8\.7%<\/span>/);
   assert.match(markup, /<li class="ins-tile is-bad"><a [^>]*aria-label="Expenses RM 38,420\.00, up RM 3,160\.00/);
   assert.match(markup, /<li class="ins-tile is-bad"><a [^>]*aria-label="Cash RM 38,250\.00, down RM 2,200\.70/);
   // Inline pills: a short value, with the full label and exact value on hover and focus.
-  assert.match(markup, /<a class="fig-pill" data-tip="Sales this period: RM 46,900\.00" aria-label="Sales this period: RM 46,900\.00\. Open the source\." href="\/workspace\/reports\?tab=profit-and-loss">RM 46,900<\/a>/);
+  assert.match(markup, /<a class="fig-pill" data-tip="Sales this period: RM 46,900\.00" aria-label="Sales this period: RM 46,900\.00\. Open the source\." href="\/workspace\/reports\?view=profit-and-loss[^"]*">RM 46,900<\/a>/);
   assert.match(markup, /data-tip="Change in expense account 1 on last month: up RM 2,006\.00"[^>]*>RM 2,006<\/a>/, "a change says which way in its label");
   assert.doesNotMatch(markup, /ins-chip/, "no rows of long chips after each sentence");
   // Every figure, in a compact table behind one toggle.

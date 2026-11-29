@@ -18,7 +18,8 @@ import { getMoneyTransactions } from "@/lib/api/money.service";
 import { getProfitAndLossDashboard } from "@/lib/api/ledger.service";
 import { DASHBOARD_REFRESH_MS, dashboardView, firstName, greetingFor, pollWhileVisible } from "@/lib/dashboard";
 import { documentKindLabel } from "@/lib/glossary";
-import { areaFor, monthEndView, type TileId, type TodayRole, type TodayTileView } from "@/lib/today";
+import { areaFor, closeLineView, type TileId, type TodayRole, type TodayTileView } from "@/lib/today";
+import { OWED_LABELS, isOwedPosition, overdueBasisLine, owedBasisLines } from "@/lib/owed";
 import {
   DASH_PERIODS, agingFigures, periodRange, periodRows, postedTotals, rm, type DashPeriod, type MoneyFigure,
 } from "@/lib/template-dashboard";
@@ -110,7 +111,8 @@ export function DashboardPage({ user }: { user: User }) {
   if (summary.error || !summary.data) return <ErrorState message={summary.error} retry={summary.refresh} />;
 
   const view = dashboardView(summary.data, role);
-  const month = monthEndView(summary.data, role);
+  const closeLine = closeLineView(summary.data, role);
+  const owed = isOwedPosition(summary.data.owed) ? summary.data.owed : null;
   const hour = Number(new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", hour: "numeric", hour12: false }).format(new Date()));
   const company = (user.tenantName || "").split("—")[0].trim();
   // Only the report for the selected dates: the previous period's figures are not shown while the new one loads.
@@ -122,7 +124,17 @@ export function DashboardPage({ user }: { user: User }) {
     const elsewhere = others((rows ?? []).map((row) => row.currency));
     return elsewhere.length ? `No posted ${currency} journals in this period; activity in ${elsewhere.join(", ")} is not shown here.` : NO_JOURNALS;
   };
-  const aging = agingFigures(report?.aging, currency);
+  // The four money tiles show the shared "owed" figures (audit #7): the same numbers as the Business summary and
+  // Insights. Only an older backend without `owed` falls back to the open-item totals of the P&L report.
+  const openAging = agingFigures(report?.aging, currency);
+  const owedFigure = (amount: string, items: number): MoneyFigure => ({ amount, items, otherCurrencies: 0 });
+  const aging = owed ? {
+    invoicesOutstanding: owedFigure(owed.receivables.total, owed.receivables.openCount),
+    invoicesOverdue: owedFigure(owed.receivables.overdue, owed.receivables.overdueCount),
+    billsOutstanding: owedFigure(owed.payables.total, owed.payables.openCount),
+    billsOverdue: owedFigure(owed.payables.overdue, owed.payables.overdueCount),
+  } : openAging;
+  const kpiLabel = (side: "receivables" | "payables", slice: "total" | "overdue", fallback: string) => (owed ? OWED_LABELS[side][slice] : fallback);
   const totals = postedTotals(report, currency);
   const periods = periodRows(report, currency);
   const year = periodRows(monthly.data, currency);
@@ -196,21 +208,30 @@ export function DashboardPage({ user }: { user: User }) {
         ),
         monthEnd: (
         <section className="dash-card" aria-labelledby="dash-month-title">
-          <div className="dash-card-head"><div><h2 id="dash-month-title">{month.title}</h2><p>Month-end progress for the whole company.</p></div></div>
-          {month.available ? (
-            <ol className="dash-month">
-              {month.steps.map((step) => (
-                <li key={step.key} className={step.complete ? "complete" : ""} title={step.details.join(" ")}>
-                  <div className="dash-month-row">
-                    {step.href ? <Link href={step.href}>{step.label}</Link> : <span>{step.label}</span>}
-                    <strong>{step.complete ? <><CheckCircle2 size={14} aria-hidden /> Done</> : step.value}</strong>
-                  </div>
-                  <div className={`dash-progress${step.percent === null ? " dash-progress-none" : ""}`} role="progressbar" aria-label={step.label}
-                    aria-valuemin={0} aria-valuemax={100} aria-valuenow={step.percent ?? 0}><span style={{ width: `${step.percent ?? 0}%` }} /></div>
-                </li>
-              ))}
-            </ol>
-          ) : <p className="dash-muted" title={month.details.join(" ")}>— Month-end figures are not available yet.</p>}
+          <div className="dash-card-head"><div><h2 id="dash-month-title">Month-end close</h2><p>From the close assistant: the month to close next and the checks that block it.</p></div></div>
+          <Link className="dash-attention-row dash-close-line" href={closeLine.href}>
+            <span className={`dash-row-icon dash-tone-${closeLine.tone}`} aria-hidden><CalendarClock size={18} /></span>
+            <span className="dash-row-text"><strong>{closeLine.headline}</strong><small>{closeLine.detail}</small></span>
+            <ArrowRight size={18} aria-hidden className="dash-row-arrow" />
+          </Link>
+          {closeLine.score && <div className="dash-close-score">
+            <div className="dash-month-row"><span>Checks passing</span><strong>{closeLine.score.label}</strong></div>
+            <div className="dash-progress" role="progressbar" aria-label={`Close checks: ${closeLine.score.label}`}
+              aria-valuemin={0} aria-valuemax={closeLine.score.total} aria-valuenow={closeLine.score.passed}>
+              <span style={{ width: `${closeLine.score.percent}%` }} />
+            </div>
+          </div>}
+          {closeLine.checks.length > 0 && <ul className="dash-close-checks" aria-label="Checks that block the close">
+            {closeLine.checks.map((check) => <li key={check.key}>
+              <AlertTriangle size={15} aria-hidden className="dash-close-check-icon" />
+              <span><strong>{check.title}</strong><small>{check.detail}</small></span>
+              <Link className="btn small" href={check.href}>{check.action}</Link>
+            </li>)}
+          </ul>}
+          {(closeLine.missing || closeLine.score) && <p className="dash-close-foot">
+            {closeLine.missing && <><Files size={14} aria-hidden /> {closeLine.missing} · </>}
+            <Link href={closeLine.href}>Open the close page for every check <ArrowRight size={13} aria-hidden /></Link>
+          </p>}
         </section>
         ),
         monthlySummary: (
@@ -245,11 +266,18 @@ export function DashboardPage({ user }: { user: User }) {
         </section>
         ),
         moneyKpis: (
+        <div className="dash-owed">
         <div className="dashboard-reference-kpis" role="group" aria-label="Invoice and bill totals">
-          <MoneyKpi kind="invoice" label="Outstanding" figure={aging.invoicesOutstanding} currency={currency} href={moneyKpiHref(base, "invoice", "Outstanding")} hint={reportHint} />
-          <MoneyKpi kind="invoice" label="Overdue" figure={aging.invoicesOverdue} currency={currency} href={moneyKpiHref(base, "invoice", "Overdue")} hint={reportHint} />
-          <MoneyKpi kind="bill" label="Outstanding" figure={aging.billsOutstanding} currency={currency} href={moneyKpiHref(base, "bill", "Outstanding")} hint={reportHint} />
-          <MoneyKpi kind="bill" label="Overdue" figure={aging.billsOverdue} currency={currency} href={moneyKpiHref(base, "bill", "Overdue")} hint={reportHint} />
+          <MoneyKpi kind="invoice" label={kpiLabel("receivables", "total", "Outstanding")} figure={aging.invoicesOutstanding} currency={currency} href={moneyKpiHref(base, "invoice", "Outstanding")} hint={reportHint} />
+          <MoneyKpi kind="invoice" label={kpiLabel("receivables", "overdue", "Overdue")} figure={aging.invoicesOverdue} currency={currency} href={moneyKpiHref(base, "invoice", "Overdue")} hint={reportHint} />
+          <MoneyKpi kind="bill" label={kpiLabel("payables", "total", "Outstanding")} figure={aging.billsOutstanding} currency={currency} href={moneyKpiHref(base, "bill", "Outstanding")} hint={reportHint} />
+          <MoneyKpi kind="bill" label={kpiLabel("payables", "overdue", "Overdue")} figure={aging.billsOverdue} currency={currency} href={moneyKpiHref(base, "bill", "Overdue")} hint={reportHint} />
+        </div>
+        {owed && <div className="dash-owed-basis" aria-label="How these figures are worked out">
+          <small><b>{OWED_LABELS.receivables.total}:</b> {owedBasisLines(owed.receivables).join(" ")}</small>
+          <small><b>{OWED_LABELS.payables.total}:</b> {owedBasisLines(owed.payables).join(" ")}</small>
+          <small><b>Overdue:</b> {overdueBasisLine(owed.receivables, "receivables")} {overdueBasisLine(owed.payables, "payables")}</small>
+        </div>}
         </div>
         ),
         ...(Object.fromEntries(outstanding.map((panel) => {
@@ -258,7 +286,7 @@ export function DashboardPage({ user }: { user: User }) {
               .sort((a, b) => AGE_ORDER.indexOf(a.bucket) - AGE_ORDER.indexOf(b.bucket));
             const total = Math.max(1, rows.reduce((sum, item) => sum + Number(item.amount), 0));
             return [panel.id, <section key={panel.id} className="dashboard-reference-panel">
-              <div className="dashboard-reference-panel-heading"><h2>{panel.title}</h2><Link href={panel.href} title="Lists every approved record on this side; the bar counts unpaid balances only.">View records <ArrowRight size={13} /></Link></div>
+              <div className="dashboard-reference-panel-heading"><div><h2>{panel.title}</h2><p className="dashboard-panel-help">Open {panel.receivable ? "invoices" : "bills"} by age, before amounts not yet posted or allocated.</p></div><Link href={panel.href} title="Lists every approved record on this side; the bar counts unpaid balances only.">View records <ArrowRight size={13} /></Link></div>
               {rows.length > 0 && <div className="dashboard-aging-bar">{rows.map((item, index) => <span key={item.bucket} className={`aging-segment aging-${index % 5}`}
                 style={{ width: `${Math.max(1, (Number(item.amount) / total) * 100)}%` }} title={`${AGE_LABEL[item.bucket] ?? item.bucket}: ${rm(item.amount, item.currency)} (${item.itemCount})`} />)}</div>}
               <div className="dashboard-aging-legend">

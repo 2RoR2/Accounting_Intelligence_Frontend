@@ -81,8 +81,58 @@ const listEntry = (key: ListReportKey): CatalogEntry => {
   const { title, group, description } = LIST_REPORTS[key];
   return { key, title, group, description, query: `view=${key}`, isNew: true };
 };
-const tabEntry = (key: string, title: string, group: CatalogGroupKey, description: string): CatalogEntry => (
-  { key, title, group, description, query: `tab=${key}` });
+/**
+ * The core reports that were the tabs of the old "Financial reports" page (audit 29 Nov, R2). Each is now its own
+ * catalog page (`?view=<key>`) like the newer reports; the old `?tab=<key>` and bare `/reports` URLs redirect.
+ */
+export const CORE_REPORTS = {
+  "profit-and-loss": { title: "Profit and loss", period: "range" },
+  "balance-sheet": { title: "Balance sheet", period: "asOf" },
+  "general-ledger": { title: "General ledger", period: "range" },
+  "receivables-ageing": { title: "Receivables ageing", period: "asOf" },
+  "payables-ageing": { title: "Payables ageing", period: "asOf" },
+  "tax-summary": { title: "Tax summary (recorded)", period: "range" },
+  "statement-of-account": { title: "Statement of account", period: "none" },
+} as const;
+export type CoreReportKey = keyof typeof CORE_REPORTS;
+
+export function isCoreReport(value: string | null): value is CoreReportKey {
+  return value !== null && Object.prototype.hasOwnProperty.call(CORE_REPORTS, value);
+}
+
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Where an old Reports URL now goes, as the query string to replace it with, or null when it is already current.
+ * `?tab=<core report>` → `?view=<core report>` (keeping valid dates), any other URL without `view` → the catalog.
+ */
+export function legacyReportsQuery(search: URLSearchParams | string): string | null {
+  const params = typeof search === "string" ? new URLSearchParams(search) : search;
+  if (params.get("view")) return null;
+  const tab = params.get("tab");
+  if (!isCoreReport(tab)) return "view=catalog";
+  const next = new URLSearchParams({ view: tab });
+  for (const key of ["asOf", "fromDate", "toDate", "contactId"]) {
+    const value = params.get(key);
+    if (value && (key === "contactId" || ISO_DAY.test(value))) next.set(key, value);
+  }
+  return next.toString();
+}
+
+/** The dates a core report page opens with, from its URL (`asOf`, or `fromDate` and `toDate`); null to use its default. */
+export function coreReportDates(report: CoreReportKey, search: URLSearchParams | string):
+  { asOf: string } | { fromDate: string; toDate: string } | null {
+  const params = typeof search === "string" ? new URLSearchParams(search) : search;
+  const asOf = params.get("asOf"), fromDate = params.get("fromDate"), toDate = params.get("toDate");
+  if (CORE_REPORTS[report].period === "asOf") return asOf && ISO_DAY.test(asOf) ? { asOf } : null;
+  if (CORE_REPORTS[report].period === "range" && fromDate && toDate && ISO_DAY.test(fromDate) && ISO_DAY.test(toDate) && fromDate <= toDate) {
+    return { fromDate, toDate };
+  }
+  return null;
+}
+
+const tabEntry = (key: CoreReportKey, title: string, group: CatalogGroupKey, description: string): CatalogEntry => (
+  { key, title, group, description, query: `view=${key}` });
 
 /** Every report the Reports area offers, grouped as accountants look for them. */
 export const CATALOG: CatalogEntry[] = [
@@ -93,6 +143,8 @@ export const CATALOG: CatalogEntry[] = [
   packEntry("cash-flow"),
   packEntry("trial-balance"),
   tabEntry("general-ledger", "General ledger", "financial", "Every posted entry by account, with running balances."),
+  tabEntry("receivables-ageing", "Receivables ageing", "ageing", "Every open invoice on a date, in age buckets, with its source."),
+  tabEntry("payables-ageing", "Payables ageing", "ageing", "Every open bill on a date, in age buckets, with its source."),
   listEntry("aged-receivables-summary"),
   listEntry("aged-receivables-detail"),
   listEntry("aged-payables-summary"),

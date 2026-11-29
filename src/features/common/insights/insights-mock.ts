@@ -28,6 +28,16 @@ export function mockOverview(period: string) {
     asOf: "2026-11-27",
     currency: "MYR",
     generatedAt: "2026-11-27T02:30:00+00:00",
+    // The shared "owed" figures (audit #7): the same block as the Dashboard and the Business summary.
+    owed: {
+      asOf: "2026-11-27",
+      receivables: { total: "37850.00", openItems: "38350.00", unallocated: "500.00", unposted: "0.00", onAccount: "500.00", overdue: "9420.00", overdueCount: 3, openCount: 9,
+        basis: "Posted balance at 27 Nov 2026, as on the balance sheet: posted invoices less receipts and credits not yet allocated to an invoice.",
+        note: "Open invoices RM 38,350.00 less RM 500.00 received on account, not yet allocated.", overdueBasis: "Open invoices past their due date at 27 Nov 2026 (ageing)." },
+      payables: { total: "39551.25", openItems: "39551.25", unallocated: "0.00", unposted: "0.00", onAccount: "0.00", overdue: "6120.75", overdueCount: 2, openCount: 11,
+        basis: "Posted balance at 27 Nov 2026, as on the balance sheet: posted bills less payments and credits not yet allocated to a bill.",
+        note: null, overdueBasis: "Open bills past their due date at 27 Nov 2026 (ageing)." },
+    },
     forecast: {
       kind: "projection",
       basis: "Projection from recorded due dates: the bank and cash balance today, plus open invoices and minus open bills by the due date on each. It is not a prediction of when anything is paid.",

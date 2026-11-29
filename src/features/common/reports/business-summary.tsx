@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { EmptyState, ErrorState, Field, formatDate, LoadingState, money, PageHeader, Panel } from "@/components/common/ui";
+import { OWED_LABELS, overdueBasisLine, owedBasisLines } from "@/lib/owed";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
   getBusinessSummary,
@@ -40,8 +41,13 @@ function Headline({ result, view }: { result: SummaryResult; view: View }) {
   </section>;
 }
 
-/** Open items and the books differ by payments posted on account and not yet matched to an invoice or bill. */
+/**
+ * The basis under each owed figure (audit #7): the same posted balance as the Dashboard and Insights, and why the
+ * open items differ (approved but not yet posted, or on account and not yet allocated).
+ */
 function Unallocated({ owed, noun }: { owed: SummaryOwed; noun: "invoices" | "bills" }) {
+  const lines = owedBasisLines(owed);
+  if (lines.length) return <p className="biz-muted biz-basis">{lines.join(" ")}</p>;
   if (!owed.unallocated || Number(owed.unallocated) === 0) return null;  // older backend: field absent
   return <p className="biz-muted">
     Open {noun} {money(owed.openItems)}, less {money(owed.unallocated)} unallocated payments
@@ -59,7 +65,7 @@ function Position({ result }: { result: SummaryResult }) {
           <span>{account.name}</span><strong>{money(account.balance)}</strong>
         </li>)}</ul>}
     </Panel>
-    <Panel title="Owed to the company" subtitle="Customers still to pay" className="biz-card">
+    <Panel title="Owed to the company" subtitle={OWED_LABELS.receivables.total} className="biz-card">
       <p className="biz-total">{money(receivables.total)}</p>
       <Unallocated owed={receivables} noun="invoices" />
       <p className={Number(receivables.overdue) > 0 ? "biz-overdue" : "biz-muted"}>
@@ -67,8 +73,9 @@ function Position({ result }: { result: SummaryResult }) {
           ? `${money(receivables.overdue)} overdue (${receivables.overdueCount} ${receivables.overdueCount === 1 ? "invoice" : "invoices"})`
           : "Nothing overdue"}
       </p>
+      <p className="biz-muted biz-basis">{overdueBasisLine(receivables, "receivables")}</p>
     </Panel>
-    <Panel title="Owed by the company" subtitle="Suppliers the company still owes" className="biz-card">
+    <Panel title="Owed by the company" subtitle={OWED_LABELS.payables.total} className="biz-card">
       <p className="biz-total">{money(payables.total)}</p>
       <Unallocated owed={payables} noun="bills" />
       <p className={Number(payables.overdue) > 0 ? "biz-overdue" : "biz-muted"}>
@@ -76,6 +83,7 @@ function Position({ result }: { result: SummaryResult }) {
           ? `${money(payables.overdue)} overdue (${payables.overdueCount} ${payables.overdueCount === 1 ? "bill" : "bills"})`
           : "Nothing overdue"}
       </p>
+      <p className="biz-muted biz-basis">{overdueBasisLine(payables, "payables")}</p>
     </Panel>
   </section>;
 }
@@ -237,7 +245,7 @@ export function BusinessSummaryPage() {
   return <div className="dashboard-page reports-page biz-summary">
     <PageHeader
       title="Business summary"
-      description="The figures an owner checks first, from posted books only."
+      description="The printable one-page summary for the owner: sales, profit, cash and what is owed, from posted books. For the cash forecast and trends, see Insights."
       actions={<button type="button" className="btn" disabled={!data} onClick={() => window.print()}>
         <Printer size={15} aria-hidden /> Print / Save as PDF
       </button>}
