@@ -110,7 +110,7 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
   }
   if (q.includes("due") || q.includes("bill")) {
     // due_soon, as services/assistant/tools.py labels it; the text is filled by the server, as it is live.
-    const ageing = "/workspace/reports?report=ageing&type=payables&asOf=2026-11-27";
+    const ageing = "/workspace/reports?tab=payables-ageing&asOf=2026-11-27";
     return {
       ...base, fallback: q.includes("fallback"),
       answer: "You have 4 bills due in the next 7 days, together RM 18,420.00. The largest is from Meranti Paints Trading, at RM 6,120.00.",
@@ -129,8 +129,8 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
   if (q.includes("explain this report") || (!context.recordId && (context.page === "insights" || context.page === "reports") && q.includes("explain"))) {
     // compare_periods: only the facts the model used come back. The text is the live wording before the backend
     // fix ("fell by -RM ..."), so the panel's own sign handling is exercised too.
-    const october = "/workspace/reports?report=profit-and-loss&fromDate=2026-10-01&toDate=2026-10-31";
-    const november = "/workspace/reports?report=profit-and-loss&fromDate=2026-11-01&toDate=2026-11-30";
+    const october = "/workspace/reports?tab=profit-and-loss&fromDate=2026-10-01&toDate=2026-10-31";
+    const november = "/workspace/reports?tab=profit-and-loss&fromDate=2026-11-01&toDate=2026-11-30";
     return {
       ...base, toolsUsed: ["compare_periods"],
       answer: "Income fell by -RM 2,200.70 from October to November and expenses rose by RM 3,160.00, so net profit fell by -RM 5,360.70. Purchases rose the most, up RM 2,006.00.",
@@ -148,8 +148,8 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
     return {
       ...base, toolsUsed: ["profit_and_loss"],
       answer: "Net profit so far this year is RM 96,240.00, before recorded tax.",
-      facts: [{ id: "f5", label: "Net profit (recorded tax excluded)", value: "96240.00", unit: "MYR", href: "/workspace/reports?report=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
-      citations: [{ label: "Profit and loss, 2026-01-01 to 2026-11-27", href: "/workspace/reports?report=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
+      facts: [{ id: "f5", label: "Net profit (recorded tax excluded)", value: "96240.00", unit: "MYR", href: "/workspace/reports?tab=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
+      citations: [{ label: "Profit and loss, 2026-01-01 to 2026-11-27", href: "/workspace/reports?tab=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
       suggestions: ["Why were expenses higher in November than October?"],
     };
   }
@@ -208,7 +208,7 @@ function mockV3(q: string, base: Base): AssistantAnswer | null {
     return { ...base, kind: "smalltalk", toolsUsed: [], model: null, facts: [], citations: [], answer: OFF_TOPIC,
       suggestions: ["Which invoices are overdue?", "How much did we sell this month?", "What is our current ratio?"] };
   }
-  const ratioHref = "/workspace/reports?report=balance-sheet&asOf=2026-11-27";
+  const ratioHref = "/workspace/reports?tab=balance-sheet&asOf=2026-11-27";
   const ratioVisual = { kind: "ratio" as const, title: "Current ratio", totalFactId: "f3", formula: "Current ratio = Current assets ÷ Current liabilities",
     items: [{ factId: "f1", label: "Current assets" }, { factId: "f2", label: "Current liabilities" }, { factId: "f3", label: "Current ratio", sub: "result" }] };
   const ratio = {
@@ -239,8 +239,8 @@ function mockV3(q: string, base: Base): AssistantAnswer | null {
     };
   }
   if (/how much did we sell this month and/.test(q)) {
-    const pnl = "/workspace/reports?report=profit-and-loss";
-    const ageing = "/workspace/reports?report=ageing&type=payables";
+    const pnl = "/workspace/reports?tab=profit-and-loss";
+    const ageing = "/workspace/reports?tab=payables-ageing";
     return {
       ...base, toolsUsed: ["profit_and_loss", "due_soon"],
       answer: "Income this month is RM 42,506.30. Three bills are due next week, totalling RM 4,210.00.",
