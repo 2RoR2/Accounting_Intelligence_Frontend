@@ -294,3 +294,12 @@ export function shareText(value: number | null) {
 export function failedChecks(checks: Array<{ passed: boolean; label: string }>) {
   return checks.filter((check) => !check.passed).map((check) => check.label);
 }
+
+/**
+ * The period the Monthly Accounting Pack starts on: the latest one that has ended (the month being closed), else the
+ * latest. Audit 2026-11-29: the page opened on "Select a period" with Download greyed out.
+ */
+export function defaultPackPeriod(periods: readonly { periodCode: string; endsOn: string }[], today: string): string {
+  const latestFirst = [...periods].sort((a, b) => b.periodCode.localeCompare(a.periodCode));
+  return (latestFirst.find((period) => period.endsOn < today) ?? latestFirst[0])?.periodCode ?? "";
+}
