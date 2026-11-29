@@ -164,20 +164,21 @@ test("grouped exceptions: plain headline, rule code folded, old documents marked
   assert.deepEqual(reference.visual.rows.map((row) => [row.date, row.old, row.age]), [["2026-11-20", false, undefined], ["2026-08-04", true, "3 mo old"], ["2026-07-15", true, "4 mo old"]]);
 });
 
-test("close blocker: per-step bars with their own buttons, and the overall percentage", async () => {
+test("close blocker (audit R1): the close assistant's period, score and blocking checks, linking to the close page", async () => {
   const [close] = byVisual(buildCards(await demoItems(), TODAY), "close");
-  assert.equal(close.headline, "November 2026 close");
+  assert.equal(close.headline, "Close October 2026: 3 checks block · 6 of 9 checks pass");
   if (close.visual.type !== "close") throw new Error("not close");
-  assert.deepEqual(close.visual.steps.map((step) => [step.label, step.done, step.total, step.action?.label]), [
-    ["Documents reviewed", 16, 29, "Review documents"], ["Bank lines matched", 3, 7, "Match bank lines"],
-    ["Records posted", 3, 4, "Post records"], ["Reconciliation completed", 0, 1, "Open reconciliation"]]);
-  assert.deepEqual(close.visual.progress, { done: 22, total: 41, percent: 54 });
-  assert.equal(close.links.length, 0, "every link sits beside its own step");
+  assert.equal(close.visual.period, "October 2026");
+  assert.deepEqual(close.visual.score, { passed: 6, total: 9, percent: 67, label: "6 of 9 checks pass" });
+  assert.deepEqual(close.visual.checks.map((check) => check.label), ["Nothing approved but unposted", "Every bank line matched", "Bank reconciliation completed"]);
+  assert.equal(close.links.at(-1)?.path, "close?period=2026-10");
+  assert.doesNotMatch(close.headline, /%|November/, "no second percentage and no other month");
 });
 
 test("summary and filters", async () => {
   const cards = buildCards(await demoItems(), TODAY);
-  assert.deepEqual(summarise(cards), { needsYou: 7, high: 2, ready: 1, close: { period: "November 2026", done: 22, total: 41, percent: 54, openSteps: 4 } });
+  // The close tile is the close assistant's score for its period, linking to the close page; never a step percentage.
+  assert.deepEqual(summarise(cards), { needsYou: 7, high: 2, ready: 1, close: { period: "October 2026", passed: 6, total: 9, percent: 67, blocking: 3, path: "close?period=2026-10" } });
   assert.equal(strongMatches(cards).length, 1);
   const count = (filter: Parameters<typeof matchesFilter>[1]) => cards.filter((card) => matchesFilter(card, filter)).length;
   assert.deepEqual([count("all"), count("high"), count("fraud"), count("exceptions"), count("bank"), count("close")], [7, 2, 2, 2, 2, 1]);
@@ -193,8 +194,11 @@ test("the page leads with the summary strip and filter chips, then compact visua
   const out = page(ready(await demoItems()));
   assert.match(out, /Needs you now/);
   assert.match(out, /Ready to accept/);
-  assert.match(out, /November close/);
-  assert.match(out, />54%</);
+  // Audit R1: the close tile is the close assistant's period and score, and opens the close page.
+  assert.match(out, /October close/);
+  assert.match(out, />6 of 9</);
+  assert.match(out, /href="\/workspace\/close\?period=2026-10"/);
+  assert.doesNotMatch(out, /November close|\d+%</);
   for (const chip of ["All", "High", "Fraud", "Exceptions", "Bank", "Close"]) assert.match(out, new RegExp(`aria-pressed="(true|false)">${chip} `));
   // Bank change: two boxes and a copy-only email on the same card.
   assert.match(out, /Paid before \(3 bills\)/);
@@ -209,8 +213,9 @@ test("the page leads with the summary strip and filter chips, then compact visua
   assert.match(out, /4 of 4 signals/);
   assert.match(out, /2 of 4 signals/);
   assert.match(out, /Confirm the strong match/);
-  // Close: per-step counts.
-  assert.match(out, /16 \/ 29/);
+  // Close: the close assistant's score and its blocking checks.
+  assert.match(out, /checks pass for October 2026/);
+  assert.match(out, /Bank reconciliation completed/);
   // The noisy wording is folded behind "Why?" and reworded.
   assert.match(out, /<summary>Why\?<\/summary>/);
   assert.doesNotMatch(out, /Status of the other document|Read from|\(EX-008\)\./);

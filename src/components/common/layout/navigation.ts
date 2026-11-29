@@ -73,7 +73,6 @@ const MONTH_END: NavItem = { label: "Month-end", page: "close", icon: "month-end
 const REPORTS: NavItem = { label: "Reports", page: "reports", icon: "reports", children: [
   leaf("All reports", "reports", "view=catalog"),
   leaf("Business summary", "reports", "view=business-summary"),
-  leaf("Financial reports", "reports"),
   leaf("Monthly Accounting Pack", "reports", "view=month-pack"),
   leaf("Performance evaluation", "evaluation"),
 ] };
@@ -136,14 +135,14 @@ export function activeNavItem(sections: NavSection[], page: string, search: URLS
   const items = leaves.filter((item) => item.page === page || (page === "today" && item.page === "dashboard"));
   const matches = (item: NavItem) => [...new URLSearchParams(item.query ?? "")].every(([key, value]) => params.get(key) === value);
   if (page === "documents") {
-    // One page, several lists: the review lanes belong to To review (Needs fixing is Exceptions), every type tab to All documents.
+    // One page, several lists: every review lane (Needs fixing too: it lists documents, audit R7) belongs to To review,
+    // every type tab to All documents. Exceptions is its own page and list.
     const lane = params.get("lane");
-    if (lane === "needs-fixing") return leaves.find((item) => item.page === "exceptions");
     if (lane) return leaves.find((item) => item.query === "lane=to-review");
     return items.find((item) => item.query && matches(item)) ?? items.find((item) => !item.query);
   }
-  // A report opened from the catalog (`view=trial-balance`, ...) belongs to All reports, not Financial reports.
-  if (page === "reports" && params.get("view") && !items.some((item) => item.query && matches(item))) {
+  // Every report is a catalog page (audit R2): a report view, or an old bare /reports URL, belongs to All reports.
+  if (page === "reports" && !items.some((item) => item.query && matches(item))) {
     return items.find((item) => item.query === "view=catalog");
   }
   const exact = items.find((item) => item.query && matches(item)) ?? items.find((item) => !item.query);

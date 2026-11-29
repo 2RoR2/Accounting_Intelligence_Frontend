@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PAGE_PURPOSE, otherPageHref } from "@/lib/page-purpose";
 import { useEffect, useState } from "react";
 import {
   Badge, EmptyState, Field, LoadingState, PageHeader, Panel, SearchInput, StatusBadge, formatDate, money,
@@ -36,7 +37,8 @@ export function DocumentList({ base, group, type, canPost }: DocumentListProps) 
   const filter = (changes: Partial<Filters>) => setFilters((current) => ({ ...current, ...changes, page: 1 }));
 
   return <>
-    <PageHeader title={title} actions={<>
+    <PageHeader title={title} description={type === "bill" ? PAGE_PURPOSE.purchaseBills.description : undefined} actions={<>
+      {type === "bill" && <Link className="btn" href={otherPageHref(base, "purchaseBills")}>{PAGE_PURPOSE.purchaseBills.other.label}</Link>}
       {type === "invoice" && canPost && <MyInvoisLink base={base} />}
       <Link className="btn primary" href={documentHref(base, group, type, "new")}>New</Link>
     </>} />

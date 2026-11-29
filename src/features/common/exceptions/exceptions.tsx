@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PAGE_PURPOSE, otherPageHref } from "@/lib/page-purpose";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { User } from "@/types";
@@ -77,7 +78,8 @@ export function ExceptionsPage({ user }: { user: User }) {
     <>
       <PageHeader
         title="Exceptions"
-        description="Review documents with failed checks or other problems that need your attention."
+        description={PAGE_PURPOSE.exceptions.description}
+        actions={<Link className="btn" href={otherPageHref(base, "exceptions")}>{PAGE_PURPOSE.exceptions.other.label}</Link>}
       />
       <Panel>
         {openOnly && (

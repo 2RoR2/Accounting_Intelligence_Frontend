@@ -46,6 +46,40 @@ export interface InboxItem {
   review?: unknown;
   /** A broken promise to pay (collections assistant). */
   promise?: InboxPromise;
+  /** Close cards only: the close assistant's period and score, the same as the Dashboard line and the close page. */
+  close?: InboxCloseStatus;
+}
+
+/** The close assistant's status a close card carries (backend `services/close/service.status_dto`, audit R1). */
+export interface InboxCloseStatus {
+  periodCode: string;
+  /** "October 2026" */
+  periodLabel: string;
+  passed: number;
+  total: number;
+  percent: number;
+  blocking: number;
+  /** "6 of 9 checks pass" */
+  scoreLabel: string;
+  /** "Close October 2026: 3 checks block · 6 of 9 checks pass" */
+  headline: string;
+  /** The close page for that period, as a path under the role's area ("close?period=2026-10"). */
+  path: string;
+}
+
+export function normaliseCloseStatus(raw: unknown): InboxCloseStatus | undefined {
+  const status = record(raw);
+  const period = record(status.period);
+  const link = record(status.link);
+  const code = text(period.code);
+  const passed = Number(status.passed), total = Number(status.total);
+  if (!code || !Number.isFinite(passed) || !Number.isFinite(total) || total <= 0) return undefined;
+  const page = text(link.page) || "close";
+  const query = text(link.query);
+  return { periodCode: code, periodLabel: text(period.label) || code, passed, total,
+    percent: Number.isFinite(Number(status.percent)) ? Number(status.percent) : Math.round((passed / total) * 100),
+    blocking: Number(status.blocking) || 0, scoreLabel: text(status.scoreLabel) || `${passed} of ${total} checks pass`,
+    headline: text(status.headline), path: query ? `${page}?${query}` : page };
 }
 
 export const KIND_ORDER: readonly InboxKind[] = ["fraud", "supplier-email", "exceptions", "bank-match", "close-blocker", "close", "senior-review", "collections-promise", "other"];
@@ -54,7 +88,7 @@ export const KIND_LABEL: Record<InboxKind, { title: string; hint: string }> = {
   "supplier-email": { title: "Drafted supplier emails", hint: "Written for you to copy. Nothing is sent from here." },
   exceptions: { title: "Grouped exceptions", hint: "One cause behind several documents: fix it once." },
   "bank-match": { title: "Bank-match proposals", hint: "A bank line and the document that probably settles it." },
-  "close-blocker": { title: "Close blockers", hint: "What stops this month from being closed." },
+  "close-blocker": { title: "Close blockers", hint: "Checks that stop the month from being signed off, from the close assistant." },
   "senior-review": { title: "Senior review", hint: "Posted entries an experienced reviewer would question. You decide." },
   close: { title: "Month-end close", hint: "Documents to ask the client for, and months ready to sign off." },
   "collections-promise": { title: "Broken promises to pay", hint: "A promised payment date passed without the money. You decide how to follow up." },
@@ -120,7 +154,7 @@ export function normaliseInbox(raw: unknown): InboxItem[] {
     return { id, kind: draft && normaliseKind(rawKind) !== "close" ? "supplier-email" : normaliseKind(rawKind), rawKind, severity: normaliseSeverity(item.severity), title: text(item.title), why: text(item.why),
       evidence: normaliseEvidence(item.evidence), actions, draft,
       basis: Array.isArray(item.basis) ? item.basis.map(text).filter(Boolean) : [], review: item.review ?? undefined,
-      promise: normaliseInboxPromise(item.promise) };
+      promise: normaliseInboxPromise(item.promise), close: normaliseCloseStatus(item.close) };
   }).filter((item): item is InboxItem => item !== null);
 }
 

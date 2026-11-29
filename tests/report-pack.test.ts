@@ -26,14 +26,15 @@ test("the catalog shows every group and every new report, each card linked to a 
     assert.equal(entry.query, `view=${key}`);
     assert.equal(entry.isNew, true);
   }
-  const tabs = ["profit-and-loss", "balance-sheet", "general-ledger", "tax-summary", "statement-of-account"];
-  for (const tab of tabs) assert.equal(CATALOG.find((item) => item.key === tab)?.query, `tab=${tab}`);
+  // Audit R2: the core reports (the old Financial reports tabs) are catalog pages too.
+  const tabs = ["profit-and-loss", "balance-sheet", "general-ledger", "receivables-ageing", "payables-ageing", "tax-summary", "statement-of-account"];
+  for (const tab of tabs) assert.equal(CATALOG.find((item) => item.key === tab)?.query, `view=${tab}`);
   assert.equal(new Set(CATALOG.map((item) => item.key)).size, CATALOG.length);
   assert.ok(isPackReport("cash-flow") && !isPackReport("catalog") && !isPackReport(null) && !isPackReport("toString"));
   assert.ok(isListReport("bill-summary") && !isListReport("cash-flow") && !isListReport("constructor"));
   // Bukku's groups: the four ageing reports, and the sales and purchase list reports where accountants look for them.
   const titles = (key: string) => catalogGroups().find((group) => group.key === key)?.entries.map((entry) => entry.title);
-  assert.deepEqual(titles("ageing"), ["Aged receivables summary", "Aged receivables detail", "Aged payables summary", "Aged payables detail"]);
+  assert.deepEqual(titles("ageing"), ["Receivables ageing", "Payables ageing", "Aged receivables summary", "Aged receivables detail", "Aged payables summary", "Aged payables detail"]);
   assert.deepEqual(titles("financial")?.slice(1, 5), ["Balance sheet", "Profit and loss", "Comparative profit and loss", "Cash flow summary"]);
   assert.ok(titles("sales")?.includes("Sales payment summary") && titles("purchases")?.includes("Purchase payment summary"));
 });

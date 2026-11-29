@@ -4,6 +4,7 @@ import React from "react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HandCoins, Landmark, TrendingUp, WalletCards } from "lucide-react";
 import { formatDate, money } from "@/components/common/ui";
+import { OWED_LABELS, owedBasisLines } from "@/lib/owed";
 import type { Horizon, InsightAnomaly, InsightsForecast, InsightsOverview, Money, SpendRow, SpendSection, TrendPoint } from "./insights-api";
 import {
   barWidth, compactMoney, donutSlices, forecastColumns, forecastIsEmpty, horizonFor, largestAmount, linePath, niceScale, percent,
@@ -60,18 +61,33 @@ function Kpi({ label, value, hint, icon, tone }: { label: string; value: Money |
   </div>;
 }
 
+/** "due by 29 Dec 2026" for the 30-day slices, so they are not read as the total owed. */
+function dueBy(date: string | null | undefined) {
+  return date ? `due by ${formatDate(date)}` : "due in the next 30 days";
+}
+
 export function KpiRow({ overview }: { overview: InsightsOverview }) {
-  const { forecast } = overview;
+  const { forecast, owed } = overview;
   const thirty = horizonFor(forecast, 30);
   const projected = thirty?.projectedBalance ?? null;
-  return <section className="ins-kpis" aria-label="Key figures">
+  return <>
+  {owed && <section className="ins-kpis ins-kpis-owed" aria-label="What is owed">
+    <Kpi label={OWED_LABELS.receivables.total} value={owed.receivables.total} icon={<HandCoins size={18} />}
+      hint={owedBasisLines(owed.receivables).join(" ")} />
+    <Kpi label={OWED_LABELS.payables.total} value={owed.payables.total} icon={<WalletCards size={18} />}
+      hint={owedBasisLines(owed.payables).join(" ")} />
+  </section>}
+  <section className="ins-kpis" aria-label="Key figures">
     <Kpi label="Cash now" value={forecast.openingBalance} icon={<Landmark size={18} />}
       hint={forecast.asOf ? `Bank and cash accounts, ${formatDate(forecast.asOf)}` : "Bank and cash accounts"} />
     <Kpi label="Projected cash, 30 days" value={projected} icon={<TrendingUp size={18} />}
       tone={projected !== null && Number(projected) < 0 ? "bad" : undefined} hint="From recorded due dates" />
-    <Kpi label="Payables due, 30 days" value={thirty?.payablesDue ?? null} icon={<WalletCards size={18} />} hint="Open bills, including past due" />
-    <Kpi label="Receivables due, 30 days" value={thirty?.receivablesDue ?? null} icon={<HandCoins size={18} />} hint="Open invoices, including past due" />
-  </section>;
+    <Kpi label="Bills due in the next 30 days" value={thirty?.payablesDue ?? null} icon={<WalletCards size={18} />}
+      hint={`A slice, not the total owed: open bills ${dueBy(thirty?.date)}, including past due.`} />
+    <Kpi label="Invoices due in the next 30 days" value={thirty?.receivablesDue ?? null} icon={<HandCoins size={18} />}
+      hint={`A slice, not the total owed: open invoices ${dueBy(thirty?.date)}, including past due.`} />
+  </section>
+  </>;
 }
 
 /* ---------- Cash forecast ---------- */

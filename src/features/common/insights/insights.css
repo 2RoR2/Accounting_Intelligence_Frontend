@@ -245,3 +245,8 @@
 .ins-two .ins-panel-body { flex: 1; }
 .ins-panel-center .ins-panel-body { display: flex; align-items: center; }
 .ins-panel-center .ins-chart { width: 100%; }
+
+/* Audit 29 Nov (#7): the primary owed figures sit above the 30-day slices, with their basis in small print. */
+.ins-kpis-owed { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 8px; }
+.ins-kpis-owed .ins-kpi small { line-height: 1.45; }
+@media (max-width: 560px) { .ins-kpis-owed { grid-template-columns: 1fr; } }

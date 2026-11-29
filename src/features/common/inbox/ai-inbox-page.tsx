@@ -12,7 +12,7 @@ import {
   type InboxAction, type InboxDraft, type InboxItem, type InboxKind, type Severity,
 } from "./inbox-contract";
 import {
-  FILTERS, buildCards, formatDate, matchesFilter, percent, signalCount, strongMatches, summarise,
+  FILTERS, buildCards, formatDate, matchesFilter, signalCount, strongMatches, summarise,
   type CardModel, type CardVisual, type Fact, type Filter, type Segment,
 } from "./inbox-cards";
 import type { BatchEntry, InboxState, PendingAccept, PendingBatch } from "./inbox-flow";
@@ -197,24 +197,15 @@ function Visual({ card, prefix }: { card: CardModel; prefix: string }) {
       </ul>;
     }
     case "close": {
-      const { steps, progress, missing } = visual;
+      // Audit R1: the close assistant's checks for its period, not a second count of the current month's steps.
+      const { score, checks, period } = visual;
       return <div className="ib-close">
-        {steps.length > 0 && <div className="ib-close-total">
-          <strong>{progress.percent}%</strong>
-          <span>done across the {steps.length} open {steps.length === 1 ? "step" : "steps"}</span>
-          <Bar value={progress.percent} />
+        {score && <div className="ib-close-total">
+          <strong>{score.passed} of {score.total}</strong>
+          <span>checks pass for {period}</span>
+          <Bar value={score.percent} />
         </div>}
-        <ul className="ib-steps">{steps.map((step) => {
-          const share = percent(step.done, step.total);
-          const href = step.action ? resolveEvidenceHref(step.action.path, prefix) : undefined;
-          return <li key={step.label}>
-            <span className="ib-step-label">{step.label}</span>
-            <span className="ib-step-count">{step.done} / {step.total}</span>
-            <Bar value={share} tone={share >= 100 ? "good" : "accent"} />
-            {href ? <Link className="btn small" href={href}>{step.action!.label}</Link> : <span />}
-          </li>;
-        })}</ul>
-        {missing.length > 0 && <div className="ib-missing"><FactList facts={missing} prefix={prefix} /></div>}
+        {checks.length > 0 && <div className="ib-missing"><FactList facts={checks} prefix={prefix} /></div>}
       </div>;
     }
     case "senior-review": return null; // drawn by AnomalyCard
@@ -357,7 +348,7 @@ export function ConfirmBatchDialog({ batch, userName, onConfirm, onCancel }: {
 
 // ---------------------------------------------------------------- summary strip and filters
 
-function SummaryStrip({ cards, onPick }: { cards: CardModel[]; onPick: (filter: Filter) => void }) {
+function SummaryStrip({ cards, onPick, prefix }: { cards: CardModel[]; onPick: (filter: Filter) => void; prefix: string }) {
   const summary = summarise(cards);
   return <div className="ib-summary" role="group" aria-label="Inbox summary">
     <button type="button" className="ib-tile is-needs" onClick={() => onPick(summary.high > 0 ? "high" : "all")}
@@ -372,13 +363,13 @@ function SummaryStrip({ cards, onPick }: { cards: CardModel[]; onPick: (filter: 
       <span className="ib-tile-value">{summary.ready}</span>
       <span className="ib-tile-sub"><Zap size={12} aria-hidden="true" /> strong bank {summary.ready === 1 ? "match" : "matches"}</span>
     </button>
-    {summary.close && <button type="button" className="ib-tile is-close" onClick={() => onPick("close")}
-      aria-label={`${summary.close.period} close: ${summary.close.percent}% done across the open steps. Show close blockers.`}>
+    {summary.close && <Link className="ib-tile is-close" href={resolveEvidenceHref(summary.close.path, prefix) ?? `${prefix}/close`}
+      aria-label={`${summary.close.period} close: ${summary.close.passed} of ${summary.close.total} checks pass${summary.close.blocking ? `, ${summary.close.blocking} blocking` : ""}. Open the month-end close.`}>
       <span className="ib-tile-label">{summary.close.period.split(" ")[0]} close</span>
-      <span className="ib-tile-value">{summary.close.percent}%</span>
+      <span className="ib-tile-value">{summary.close.passed} of {summary.close.total}</span>
       <Bar value={summary.close.percent} />
-      <span className="ib-tile-sub">{summary.close.done} of {summary.close.total} done · {summary.close.openSteps} open {summary.close.openSteps === 1 ? "step" : "steps"}</span>
-    </button>}
+      <span className="ib-tile-sub">checks pass{summary.close.blocking ? ` · ${summary.close.blocking} ${summary.close.blocking === 1 ? "blocks" : "block"}` : " · ready to sign off"}</span>
+    </Link>}
   </div>;
 }
 
@@ -424,7 +415,7 @@ export function InboxView({ state, prefix, userName, onRetry, onAccept, onConfir
       {cards.length === 0
         ? <Panel><MascotCaughtUp message="Nothing to review. The assistant has no suggestions right now." /></Panel>
         : <>
-          <SummaryStrip cards={cards} onPick={pick} />
+          <SummaryStrip cards={cards} onPick={pick} prefix={prefix} />
           <div className="ib-filters" role="toolbar" aria-label="Filter suggestions">
             {FILTERS.map(({ key, label }) => {
               const count = cards.filter((card) => matchesFilter(card, key)).length;

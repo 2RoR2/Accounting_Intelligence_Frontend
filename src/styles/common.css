@@ -10337,3 +10337,11 @@ a.today-tile-main:focus-visible { outline: 2px solid #3c92f7; outline-offset: -2
 .journal-posting-form input[type=date]{height:46px;border:1px solid rgba(157,202,255,.55);border-radius:10px;background:#173f6e;color:#ecf5ff;color-scheme:dark}
 .ledger-page .journal-posting-form input[type=date]{background:#fff;color:#1d3553;border-color:#c8d7e7;color-scheme:light}
 .app-shell.theme-dark .ledger-page .journal-posting-form input[type=date]{background:#173f6e!important;color:#ecf5ff!important;border-color:rgba(157,202,255,.55)!important;color-scheme:dark}
+
+/* Audit 29 Nov #23: the "glassy" dialog rule above left the body 90% see-through (page text showed through), and a
+   form placed straight under the heading (Mark delivered, …) sat flush to the dialog edge. Opaque body; padded form. */
+dialog { background: #ffffff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+dialog > .modal-heading + form:not([class]) { display: grid; gap: 12px; padding: 18px 24px 0; }
+dialog > .modal-heading + form:not([class]) > p { margin: 0; }
+dialog > .modal-heading + form:not([class]) > .modal-actions { margin: 6px -24px 0; }
+dialog > .modal-heading ~ p { padding: 0 24px; }

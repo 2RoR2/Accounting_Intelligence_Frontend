@@ -92,3 +92,9 @@ a.dash-money:hover { border-color: var(--ui-primary-hover); }
 .app-shell.theme-dark .dash-all-clear { background: rgba(59,176,122,.16); }
 .app-shell.theme-dark .dash-progress { background: rgba(157,202,255,.18); }
 .dash-row-unknown { color: var(--ui-text-3); font-weight: 600; }
+
+/* Audit 29 Nov (#7, R1): the basis under the owed figures, and the close assistant's one line. */
+.dash-owed { display: grid; gap: 8px; }
+.dash-owed-basis { display: grid; gap: 2px; padding: 0 4px; color: var(--ui-text-2); font-size: 12px; line-height: 1.45; }
+.dash-owed-basis b { font-weight: 600; color: var(--ui-text-1, inherit); }
+.dash-close-line { margin-top: 4px; }

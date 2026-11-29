@@ -20,7 +20,8 @@ test("the menu follows the accountant's day, in sections (29 Nov nav cleanup)", 
   assert.deepEqual(children("Bank"), ["Bank accounts", "Money in", "Money out", "Transfers", "Reconciliation"]);
   assert.deepEqual(children("Accounting"), ["Chart of accounts", "Journals", "General ledger"]);
   assert.deepEqual(children("Month-end"), ["Month-end close", "Periods"]);
-  assert.deepEqual(children("Reports"), ["All reports", "Business summary", "Financial reports", "Monthly Accounting Pack", "Performance evaluation"]);
+  // Audit R2: "Financial reports" is folded into All reports; each core report is a catalog page.
+  assert.deepEqual(children("Reports"), ["All reports", "Business summary", "Monthly Accounting Pack", "Performance evaluation"]);
   assert.equal(children("Settings"), undefined);
   assert.equal(navLeaves(menu).filter((item) => item.page === "exceptions").length, 1);
 });
@@ -106,7 +107,8 @@ test("the documents page highlights the entry of the list it shows", () => {
   for (const lane of ["to-review", "ready", "waiting-approval"]) {
     assert.equal(activeNavItem(menu, "documents", `lane=${lane}`)?.label, "To review", lane);
   }
-  assert.equal(activeNavItem(menu, "documents", "lane=needs-fixing")?.label, "Exceptions");
+  // Audit R7: Needs fixing lists documents, so it sits under To review; Exceptions is its own list.
+  assert.equal(activeNavItem(menu, "documents", "lane=needs-fixing")?.label, "To review");
   assert.equal(activeNavItem(menu, "approvals")?.label, "To review");
   assert.equal(navParent(menu, activeNavItem(menu, "documents", ""))?.label, "Documents");
   const all = navLeaves(menu).find((item) => item.label === "All documents");
@@ -123,7 +125,9 @@ test("the highlighted entry follows the page", () => {
   assert.equal(activeNavItem(menu, "documents", "tab=receipts")?.label, "Expense receipts");
   assert.equal(activeNavItem(menu, "sales", "type=payment")?.label, "Payments received");
   assert.equal(navParent(menu, activeNavItem(menu, "sales", "type=invoice"))?.label, "Sales");
-  assert.equal(activeNavItem(menu, "reports")?.label, "Financial reports");
+  assert.equal(activeNavItem(menu, "reports")?.label, "All reports");
+  assert.equal(activeNavItem(menu, "reports", "tab=balance-sheet")?.label, "All reports");
+  assert.equal(activeNavItem(menu, "reports", "view=profit-and-loss")?.label, "All reports");
   assert.equal(activeNavItem(menu, "reports", "view=month-pack")?.label, "Monthly Accounting Pack");
   assert.equal(activeNavItem(menu, "reports", "view=catalog")?.label, "All reports");
   assert.equal(activeNavItem(menu, "reports", "view=business-summary")?.label, "Business summary");
@@ -165,7 +169,8 @@ test("with the assistant on, AI Inbox sits under Dashboard and Insights after Re
     const hrefs = navLeaves(sections).map((item) => navHref("x", item));
     for (const page of ["dashboard", "ai-inbox", "insights", "close", "upload", "documents", "documents?lane=to-review", "exceptions", "records",
       "collections", "ledger?section=accounts", "ledger?section=journals", "ledger?section=general", "ledger?section=periods",
-      "reports?view=catalog", "reports?view=business-summary", "reports", "reports?view=month-pack", "evaluation", "contacts", "settings"]) {
+      // Bare "reports" (the old Financial reports) left the menu in audit R2: it redirects to the catalog.
+      "reports?view=catalog", "reports?view=business-summary", "reports?view=month-pack", "evaluation", "contacts", "settings"]) {
       assert.ok(hrefs.includes(`/x/${page}`), `${role} lost ${page}`);
     }
   }

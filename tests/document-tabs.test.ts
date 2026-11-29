@@ -76,7 +76,7 @@ test("the tab bar shows the names asked for, in order, with counts, and hides an
   const counts = documentTabCounts(SAMPLE.slice(0, 9));
   const bar = documentTabs("/workspace", counts, "all");
   assert.deepEqual(bar.map((tab) => tab.label), [
-    "All", "Bills", "Expense receipts", "Supplier credit notes", "Supplier debit notes",
+    "All", "Bills to check", "Expense receipts", "Supplier credit notes", "Supplier debit notes",
     "Sales invoices", "Sales credit notes", "Sales debit notes",
   ]);
   assert.deepEqual(bar.map((tab) => tab.count), [9, 3, 1, 1, 1, 1, 1, 1]);
@@ -86,6 +86,22 @@ test("the tab bar shows the names asked for, in order, with counts, and hides an
   // Other shows when something is in it, or when it is the open tab.
   assert.equal(documentTabs("/workspace", documentTabCounts(SAMPLE), "all").at(-1)?.label, "Other");
   assert.equal(documentTabs("/workspace", counts, "other").at(-1)?.label, "Other");
+});
+
+test("audit R5: Bills to check holds bills still being read or checked; approved bills are in Purchases › Bills", () => {
+  const bills = [
+    { name: "a.pdf", type: "BILL", status: "EXTRACTED" },
+    { name: "b.pdf", type: "BILL", status: "EXCEPTION" },
+    { name: "c.pdf", type: "BILL", status: "COMPLETED" },
+    { name: "d.pdf", type: "INVOICE", category: "ACCOUNTS_PAYABLE", status: "STANDARDISED" },
+    { name: "e.pdf", type: "BILL", status: "VALIDATED" },
+  ];
+  assert.deepEqual(filterDocumentsByTab(bills, "purchase-bills").map((doc) => doc.name), ["a.pdf", "b.pdf"]);
+  const counts = documentTabCounts(bills);
+  assert.equal(counts["purchase-bills"], 2);
+  assert.equal(counts.all, 5, "approved bills stay under All");
+  assert.equal(documentTabTitle("purchase-bills"), "Bills to check");
+  assert.match(documentTabEmptyMessage("purchase-bills"), /Approved bills are in Purchases › Bills/);
 });
 
 test("titles and empty messages follow the tab", () => {

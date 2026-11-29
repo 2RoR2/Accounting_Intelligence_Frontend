@@ -6,6 +6,7 @@
  * "Not available yet" with the reason under Details, never as a number.
  */
 import { readyLabel, ruleSentence, ruleTitle } from "./glossary";
+import type { OwedPosition } from "./owed";
 
 export type TodayRole = "ACCOUNTANT" | "LOCAL_ADMIN";
 export interface TodayLink { page: string; query: string | null }
@@ -44,6 +45,27 @@ export interface HomeSummary {
     paymentsToPost?: CountTile | Unavailable;
   };
   monthEnd: MonthEnd | Unavailable;
+  /** The shared "customers owe / we owe" figures (audit #7); absent from an older backend. */
+  owed?: OwedPosition | Unavailable;
+  /** The close assistant's status for the period to close next (audit R1); absent from an older backend. */
+  close?: CloseLine | Unavailable;
+}
+
+/** The close assistant's headline, the same one the AI Inbox close cards carry and the close page shows. */
+export interface CloseLine {
+  available: true;
+  period: { code: string; label: string; startsOn: string; endsOn: string; status: string | null };
+  passed: number;
+  total: number;
+  percent: number;
+  scoreLabel: string;
+  blocking: number;
+  ready: boolean;
+  blockingChecks: Array<{ key: string; title: string; detail: string }>;
+  missingDocuments: number;
+  /** "Close October 2026: 3 checks block · 6 of 9 checks pass" */
+  headline: string;
+  link: TodayLink;
 }
 export type TileId = keyof HomeSummary["tiles"];
 
@@ -261,6 +283,25 @@ export function monthLabel(startsOn: string) {
   const [year, month] = startsOn.split("-").map(Number);
   if (!year || !month) return startsOn;
   return new Intl.DateTimeFormat("en-MY", { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.UTC(year, month - 1, 1));
+}
+
+export interface CloseLineView { headline: string; href: string; tone: "attention" | "clear" | "unavailable"; detail: string }
+
+/**
+ * The Dashboard's one month-end line (audit R1): the close assistant's period, score and blocking checks, linking to
+ * the close page. Without it (older backend, or the check failed) the line says so and still opens the close page.
+ */
+export function closeLineView(summary: HomeSummary, role: TodayRole): CloseLineView {
+  const close = summary.close;
+  const fallback = `/${areaFor(role)}/close`;
+  if (!close || !close.available) {
+    return { headline: "Open the month-end close", href: linkHref(role, close?.link) ?? fallback, tone: "unavailable",
+      detail: close?.reason ?? "The close checks are on the Month-end close page." };
+  }
+  const detail = close.blocking
+    ? `Blocking: ${close.blockingChecks.map((check) => check.title.toLowerCase()).join("; ")}.`
+    : close.period.status === "closed" ? "Signed off and closed." : "Every blocking check passes. A local admin can sign off.";
+  return { headline: close.headline, href: linkHref(role, close.link) ?? fallback, tone: close.blocking ? "attention" : "clear", detail };
 }
 
 export function monthEndView(summary: HomeSummary, role: TodayRole): MonthEndView {
