@@ -300,10 +300,15 @@ export function ConfirmAcceptDialog({ pending, userName, onConfirm, onCancel }: 
       <p>You are about to run this{userName ? ` as ${userName}` : " as yourself"}:</p>
       <p className="ai-confirm-action"><strong>{headline}</strong></p>
       {confirm && <p className="ai-confirm-text">{confirm}</p>}
-      <p className="ai-confirm-call"><span>{calls.length === 1 ? "This calls" : "These calls run in order, and stop at the first one that fails:"}</span></p>
-      <ol className="ai-confirm-calls" aria-label="Calls that will run">{calls.map((call, index) => <li key={`${call}-${index}`}><code>{call}</code></li>)}</ol>
-      {details.length > 0 && <ul className="ai-confirm-details" aria-label="What will be sent">{details.map((line) => <li key={line}>{line}</li>)}</ul>}
-      {followUps > 0 && <p><small>{followUps} follow-up {followUps === 1 ? "call" : "calls"} after the first.</small></p>}
+      {/* Every call is still named before it runs, but behind a disclosure: accountants read the sentence above,
+          not "POST /api/…" (audit 2026-11-29). */}
+      <details className="ai-confirm-technical">
+        <summary>Technical details</summary>
+        <p className="ai-confirm-call"><span>{calls.length === 1 ? "This calls" : "These calls run in order, and stop at the first one that fails:"}</span></p>
+        <ol className="ai-confirm-calls" aria-label="Calls that will run">{calls.map((call, index) => <li key={`${call}-${index}`}><code>{call}</code></li>)}</ol>
+        {details.length > 0 && <ul className="ai-confirm-details" aria-label="What will be sent">{details.map((line) => <li key={line}>{line}</li>)}</ul>}
+        {followUps > 0 && <p><small>{followUps} follow-up {followUps === 1 ? "call" : "calls"} after the first.</small></p>}
+      </details>
       <p><small>For: {pending.item.title}</small></p>
       {pending.error && <div role="alert" className="ai-confirm-error"><strong>That did not work.</strong> {pending.error}</div>}
       <div className="ai-confirm-buttons">
