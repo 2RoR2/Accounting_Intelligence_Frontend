@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, CornerDownRight, RefreshCw, Sparkles, SquarePen, TriangleAlert, X } from "lucide-react";
+import { AssistantMascot } from "@/components/mascot/placements";
 import { AnswerView } from "./answer-view";
 import { composerKeyAction, pageFromPath } from "./assistant-logic";
 import { assistantStore, openAssistant, useAssistantAvailable, useAssistantState } from "./assistant-store";
@@ -31,7 +32,7 @@ export function AskButtonView({ availability, hosted, open, onClick }: { availab
   return (
     <button type="button" className="ask-trigger" aria-haspopup="dialog" aria-expanded={open} aria-controls={ASSISTANT_PANEL_ID}
       title="Ask AccordAI (Ctrl+/)" onClick={onClick}>
-      <Sparkles size={15} aria-hidden="true" />
+      <span className="ask-pup" aria-hidden="true"><AssistantMascot size={26} greet="once" /></span>
       <span>Ask AccordAI</span>
     </button>
   );
@@ -83,6 +84,8 @@ export function AssistantHost({ user, pathname }: { user: { id: string }; pathna
 let unsentDraft = "";
 
 const WORKING_NOTES = ["Reading your reports…", "Checking the figures…", "Putting the answer together…"];
+/** Answered by the server with the topics card (no AI model call). */
+const CAPABILITIES_QUESTION = "What can you do?";
 
 function TypingIndicator() {
   const [step, setStep] = useState(0);
@@ -209,7 +212,7 @@ export function AssistantPanel() {
       <div className="ask-backdrop" onClick={() => assistantStore.close()} aria-hidden="true" />
       <aside ref={panelRef} id={ASSISTANT_PANEL_ID} className="ask-panel" role="dialog" aria-modal={sheet} aria-labelledby={titleId}>
         <header className="ask-head">
-          <span className="ask-mark" aria-hidden="true"><Sparkles size={18} /></span>
+          <span className="ask-mark ask-mark-pup" aria-hidden="true"><AssistantMascot size={38} greet="always" /></span>
           <div className="ask-head-text">
             <h2 id={titleId}>Ask AccordAI</h2>
             <p>Answers come from your books.</p>
@@ -248,6 +251,9 @@ export function AssistantPanel() {
                   ))}
                 </ul>
               )}
+              <button type="button" className="ask-more" onClick={() => submit(CAPABILITIES_QUESTION)} disabled={pending}>
+                See everything I can answer
+              </button>
             </div>
           ) : (
             <ol className="ask-turns">

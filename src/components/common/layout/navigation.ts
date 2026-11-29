@@ -22,6 +22,8 @@ const leaf = (label: string, page: string, query?: string, extra: Partial<NavIte
 const SECTIONS: NavSection[] = [
   { label: "", items: [
     { label: "Dashboard", page: "dashboard", icon: "today" },
+    // Month-end close assistant (works with AI_ASSIST off; its AI checks then show as off).
+    { label: "Month-end close", page: "close", icon: "approve" },
     // Plan M3: what KNT receives is captured here; what it issues is typed under Sales.
     { label: "Inbox", page: "upload", icon: "upload", children: [
       leaf("Upload & capture", "upload"),
@@ -38,6 +40,8 @@ const SECTIONS: NavSection[] = [
       leaf("Credit notes", "sales", "type=credit-note"),
       leaf("Debit notes", "sales", "type=debit-note"),
       leaf("Payments received", "sales", "type=payment"),
+      // Collections assistant: overdue customers, reminder drafts to copy, promises to pay, batch statements.
+      leaf("Collections", "collections"),
     ] },
     { label: "Purchases", page: "purchases", icon: "bill", children: [
       leaf("Bills", "purchases", "type=bill"),
@@ -61,6 +65,7 @@ const SECTIONS: NavSection[] = [
       leaf("Periods & month-end", "ledger", "section=periods"),
     ] },
     { label: "Reports", page: "reports", icon: "reports", children: [
+      leaf("All reports", "reports", "view=catalog"),
       leaf("Business summary", "reports", "view=business-summary"),
       leaf("Financial reports", "reports"),
       leaf("Monthly Accounting Pack", "reports", "view=month-pack"),
@@ -121,6 +126,10 @@ export function activeNavItem(sections: NavSection[], page: string, search: URLS
     if (lane === "needs-fixing") return leaves.find((item) => item.page === "exceptions");
     if (lane) return leaves.find((item) => item.query === "lane=to-review");
     return items.find((item) => item.query && matches(item)) ?? items.find((item) => !item.query);
+  }
+  // A report opened from the catalog (`view=trial-balance`, ...) belongs to All reports, not Financial reports.
+  if (page === "reports" && params.get("view") && !items.some((item) => item.query && matches(item))) {
+    return items.find((item) => item.query === "view=catalog");
   }
   const exact = items.find((item) => item.query && matches(item)) ?? items.find((item) => !item.query);
   if (exact) return exact;

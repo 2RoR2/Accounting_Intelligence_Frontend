@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Modal } from "@/components/common/ui";
+import { useMascotAlert } from "@/components/mascot/use-mascot";
 import { AiAssistOffError, getDocumentFraud } from "@/lib/api/inbox.service";
 import {
   APPROVE_ANYWAY_MAX, APPROVE_ANYWAY_MIN, approveAnywayReady, resolveEvidenceHref, shieldLabel, shieldTone,
@@ -34,6 +35,8 @@ export const hasFraudWarnings = (shield: Pick<ShieldState, "status" | "flags">) 
 const SEVERITY_TEXT = { high: "High", medium: "Medium", low: "Low" } as const;
 
 export function ShieldChip({ shield, onOpen }: { shield: ShieldState; onOpen: () => void }) {
+  // A high warning on screen perks up the AccordAI puppy (launcher button) until the chip goes away.
+  useMascotAlert(shield.status === "on" && shieldTone(shield.flags) === "red");
   if (shield.status === "loading" || shield.status === "off") return null;
   if (shield.status === "error") {
     return <button type="button" className="shield-chip is-unknown" onClick={onOpen} title="The fraud check could not run. Select to see why.">

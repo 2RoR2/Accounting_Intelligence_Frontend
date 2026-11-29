@@ -1,4 +1,5 @@
 /* AI Inbox page and Fraud Shield chip, panel and approve-anyway form. */
+@import "./anomaly-cards.css"; /* senior review cards */
 
 /* ------------------------------------------------------------------ AI Inbox tokens (light, then dark) */
 .ai-inbox {

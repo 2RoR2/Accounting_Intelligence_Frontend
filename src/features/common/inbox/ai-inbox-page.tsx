@@ -17,6 +17,10 @@ import {
 } from "./inbox-cards";
 import type { BatchEntry, InboxState, PendingAccept, PendingBatch } from "./inbox-flow";
 import { inboxFlow, useInbox } from "./use-inbox";
+import { MascotCaughtUp } from "@/components/mascot/placements";
+import { AnomalyCard, SeniorReviewIcon } from "./anomaly-cards";
+import { CloseInboxCard } from "./close-cards";
+import { PROMISE_ICON, PromiseVisual } from "./collections-cards";
 // Styles: src/styles/ai-inbox.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
 export function copyToClipboard(text: string): Promise<boolean> {
@@ -70,7 +74,8 @@ export function DraftBlock({ draft, copy = copyToClipboard }: { draft: InboxDraf
 
 const SEVERITY_TEXT: Record<Severity, string> = { high: "High", medium: "Medium", low: "Low" };
 const KIND_ICON: Record<InboxKind, typeof Sparkles> = {
-  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, other: Sparkles,
+  fraud: ShieldAlert, "supplier-email": Mail, exceptions: ListChecks, "bank-match": Landmark, "close-blocker": CalendarCheck, close: CalendarCheck,
+  "senior-review": SeniorReviewIcon, "collections-promise": PROMISE_ICON, other: Sparkles,
 };
 
 function SeverityPill({ severity }: { severity: Severity }) {
@@ -212,6 +217,9 @@ function Visual({ card, prefix }: { card: CardModel; prefix: string }) {
         {missing.length > 0 && <div className="ib-missing"><FactList facts={missing} prefix={prefix} /></div>}
       </div>;
     }
+    case "senior-review": return null; // drawn by AnomalyCard
+    case "collections-promise":
+      return <PromiseVisual card={card} />;
     case "plain":
       return <>
         <FactList facts={card.facts} prefix={prefix} />
@@ -228,6 +236,7 @@ export interface CardProps {
 }
 
 export function InboxCardView({ card, prefix, busy, onAccept, onDismiss }: CardProps) {
+  if (card.visual.type === "senior-review") return <AnomalyCard card={card} prefix={prefix} busy={busy} onAccept={onAccept} />;
   const Icon = KIND_ICON[card.kind];
   const links = card.links.map((action) => ({ action, href: resolveEvidenceHref(action.path, prefix) })).filter((entry) => entry.href);
   const showFactsInWhy = card.visual.type !== "plain" && card.facts.length > 0;
@@ -408,7 +417,7 @@ export function InboxView({ state, prefix, userName, onRetry, onAccept, onConfir
       {state.notice && <div className="ai-notice" role="status"><Check size={16} aria-hidden="true" /> {state.notice}</div>}
       {state.error && <ErrorState message={state.error} retry={onRetry} />}
       {cards.length === 0
-        ? <Panel><EmptyState message="Nothing to review. The assistant has no suggestions right now." /></Panel>
+        ? <Panel><MascotCaughtUp message="Nothing to review. The assistant has no suggestions right now." /></Panel>
         : <>
           <SummaryStrip cards={cards} onPick={pick} />
           <div className="ib-filters" role="toolbar" aria-label="Filter suggestions">
@@ -432,7 +441,7 @@ export function InboxView({ state, prefix, userName, onRetry, onAccept, onConfir
                     <Zap size={14} aria-hidden="true" /> Confirm {strong.length === 1 ? "the strong match" : `all ${strong.length} strong matches`}
                   </button>}
                 </div>
-                {group.cards.map((card) => <InboxCardView key={card.id} card={card} prefix={prefix}
+                {group.cards.map((card) => group.kind === "close" ? <CloseInboxCard key={card.id} item={card.item} prefix={prefix} busy={state.dismissing.has(card.item.id)} onDismiss={onDismiss} /> : <InboxCardView key={card.id} card={card} prefix={prefix}
                   busy={card.items.some((item) => state.dismissing.has(item.id))} onAccept={onAccept} onDismiss={onDismiss} />)}
               </section>;
             })}

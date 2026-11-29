@@ -1,5 +1,6 @@
 import type { Evidence, InboxAction, InboxDraft, InboxItem, InboxKind, Severity } from "./inbox-contract";
 import { actionIsRunnable, isLink } from "./inbox-contract";
+import { seniorReviewCard, type SeniorReview } from "./anomaly-logic";
 
 /**
  * Turns the backend's proposals (services/insights/inbox.py) into what the page draws: a plain title, the
@@ -196,6 +197,8 @@ export type CardVisual =
   | { type: "bank-match"; line: { date?: string; amount?: string; description?: string; href?: string }; record: { code: string; party?: string; number?: string; outstanding?: string; href?: string }; signals: Signal[]; strong: boolean }
   | { type: "exceptions"; count?: number; rows: ExceptionRow[]; more?: Fact; rule?: string }
   | { type: "close"; period: string; steps: CloseStep[]; progress: { done: number; total: number; percent: number }; missing: Fact[] }
+  | { type: "senior-review"; review: SeniorReview }
+  | { type: "collections-promise" }
   | { type: "plain" };
 
 export interface CardModel {
@@ -383,16 +386,19 @@ export function buildCards(items: readonly InboxItem[], today: Date = new Date()
     if (item.kind === "bank-match") return bankMatchCard(item);
     if (item.kind === "exceptions") return exceptionsCard(item, today);
     if (item.kind === "close-blocker") return closeCard(item);
+    if (item.kind === "senior-review") { const extra = seniorReviewCard(item); if (extra) return base(item, extra); }
+    if (item.kind === "collections-promise") return base(item, { headline: "Broken promise to pay", party: item.promise?.customerName, visual: { type: "collections-promise" } });
     return plainCard(item);
   });
 }
 
 // ---------------------------------------------------------------- summary and filters
 
-export type Filter = "all" | "high" | "fraud" | "exceptions" | "bank" | "close";
+export type Filter = "all" | "high" | "fraud" | "exceptions" | "bank" | "close" | "review";
 export const FILTERS: readonly { key: Filter; label: string }[] = [
   { key: "all", label: "All" }, { key: "high", label: "High" }, { key: "fraud", label: "Fraud" },
   { key: "exceptions", label: "Exceptions" }, { key: "bank", label: "Bank" }, { key: "close", label: "Close" },
+  { key: "review", label: "Senior review" },
 ];
 export function matchesFilter(card: CardModel, filter: Filter): boolean {
   switch (filter) {
@@ -401,7 +407,8 @@ export function matchesFilter(card: CardModel, filter: Filter): boolean {
     case "fraud": return card.kind === "fraud" || card.kind === "supplier-email";
     case "exceptions": return card.kind === "exceptions";
     case "bank": return card.kind === "bank-match";
-    case "close": return card.kind === "close-blocker";
+    case "review": return card.kind === "senior-review";
+    case "close": return card.kind === "close-blocker" || card.kind === "close";
   }
 }
 
