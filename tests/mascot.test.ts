@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 // tsx compiles JSX with the classic runtime; the components rely on Next's automatic one.
 (globalThis as { React?: typeof React }).React = React;
 import { MASCOT_PARTS, Mascot, watchVisibility } from "../src/components/mascot/mascot";
-import { MascotCaughtUp } from "../src/components/mascot/placements";
+import { MascotCaughtUp, MascotChip, TurnMascot } from "../src/components/mascot/placements";
 import {
   CELEBRATE_MS, MASCOT_LABELS, MASCOT_STATES, REACTION_MS, baseMascotState, createMascotBus, pickMascotState, reactionBetween, turnMascotState,
   type MascotAssistantSnapshot, type MascotTurn,
@@ -33,6 +33,13 @@ test("a turn maps to answered, sorry (refused or failed) or offline (rule-based 
   assert.equal(turnMascotState(turn("done", { refused: true, fallback: false })), "sorry");
   assert.equal(turnMascotState(turn("done", { refused: false, fallback: true })), "offline");
   assert.equal(turnMascotState(turn("error")), "sorry");
+  // Answer kinds from the smart Ask contract: "not yet" (unknown) and refused are sorry, small talk waves, guide is happy.
+  assert.equal(turnMascotState(turn("done", { ...ok, kind: "unknown" })), "sorry");
+  assert.equal(turnMascotState(turn("done", { ...ok, kind: "refused" })), "sorry");
+  assert.equal(turnMascotState(turn("done", { ...ok, kind: "smalltalk" })), "hello");
+  assert.equal(turnMascotState(turn("done", { ...ok, kind: "help" })), "answered");
+  assert.equal(turnMascotState(turn("done", { ...ok, kind: "answer" })), "answered");
+  assert.equal(turnMascotState(turn("done")), "idle");
 });
 
 test("reactions: an answer arriving, a refusal, an error, and the panel opening", () => {
@@ -206,6 +213,21 @@ test("placements: the Ask button keeps its text with the puppy beside it; the AI
   assert.match(empty, /mascot is-sleeping/);
   assert.match(empty, /All caught up/);
   assert.match(empty, /Nothing to review\./);
+});
+
+test("reply avatars: posed for the reply, still unless it is the newest reply being worked on; no sparkles left for the assistant", () => {
+  const html = (props: Parameters<typeof TurnMascot>[0]) => renderToStaticMarkup(createElement(TurnMascot, props));
+  assert.match(html({ turn: turn("pending"), live: true }), /^<span class="mascot is-thinking ask-avatar-pup" data-state="thinking"[^>]*aria-hidden="true">/);
+  // Server render: a finished reply starts still; the newest one moves for a few seconds after mount (effect, not run here).
+  assert.match(html({ turn: turn("done", ok), live: true }), /class="mascot is-answered is-still ask-avatar-pup"/);
+  assert.match(html({ turn: turn("done", { ...ok, kind: "unknown" }) }), /class="mascot is-sorry is-still/);
+  assert.match(html({ turn: turn("error") }), /class="mascot is-sorry is-still/);
+  assert.match(html({ turn: turn("pending") }), /class="mascot is-thinking is-still/);
+  assert.match(renderToStaticMarkup(createElement(MascotChip)), /^<span class="mascot-chip" aria-hidden="true"><span class="mascot is-idle is-still"/);
+  const panel = readFileSync(new URL("../src/features/common/assistant/assistant-panel.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(panel, /Sparkles/);
+  assert.equal((panel.match(/<TurnMascot /g) ?? []).length, 3);
+  assert.match(panel, /<span className="ask-orb ask-orb-mascot" aria-hidden="true"><AssistantMascot size=\{88\} greet="always" \/><\/span>/);
 });
 
 test("the mascot source uses no JS animation loop, Lottie, video or WebGL", () => {

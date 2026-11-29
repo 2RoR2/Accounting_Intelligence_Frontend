@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CheckCircle2, TriangleAlert } from "lucide-react";
+import { MascotChip } from "@/components/mascot/placements";
 import { Field, LoadingState, money, PageHeader, Panel } from "@/components/common/ui";
 import { openAssistant, useAssistantAvailable } from "@/features/common/assistant";
 import { isoDateIn } from "@/features/common/erp/currency-rates";
@@ -120,7 +121,7 @@ export function AskButtons({ query, disabled }: { query: PackQuery | ListQuery; 
   if (!canAsk) return null;
   const context = askContext(query);
   return <button type="button" className="btn primary" disabled={disabled} onClick={() => openAssistant({ context, question: "Explain this report" })}>
-    <Sparkles size={15} aria-hidden="true" /> Explain this report
+    <MascotChip /> Explain this report
   </button>;
 }
 

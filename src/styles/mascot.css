@@ -124,6 +124,24 @@
 .ask-mark.ask-mark-pup { background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 65%, #cfe4fd 100%); box-shadow: 0 4px 12px rgba(36, 101, 184, 0.18), inset 0 0 0 1px rgba(60, 146, 247, 0.18); overflow: visible; }
 .app-shell.theme-dark .ask-mark.ask-mark-pup { background: radial-gradient(circle at 35% 30%, #e8f3ff 0%, #b9d9ff 70%, #8fc1ff 100%); }
 
+/* Buttons that open the assistant ("Explain this report"): a still puppy in a small porthole. Icon rules for buttons
+   (stroke, fill, colour) must not reach the drawing, which sets its own. */
+.mascot-chip { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; margin: -3px 0 -3px -4px; border-radius: 999px; vertical-align: middle;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 70%, #d6e8fc 100%); box-shadow: 0 1px 3px rgba(9, 30, 66, 0.16); }
+.app-shell .mascot-chip .mascot svg, .mascot-chip .mascot svg { stroke: none !important; color: inherit !important; }
+
+/* Avatar beside each reply: a small porthole (the error avatar keeps assistant.css's red tint). */
+.ask-avatar.ask-avatar-mascot { width: 34px; height: 34px; margin-top: 0; border-radius: 999px; overflow: visible; }
+.ask-avatar.ask-avatar-mascot:not(.is-error) { background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 70%, #d6e8fc 100%); border-color: rgba(60, 146, 247, 0.22); }
+.app-shell.theme-dark .ask-avatar.ask-avatar-mascot:not(.is-error) { background: radial-gradient(circle at 35% 30%, #e8f3ff 0%, #b9d9ff 70%, #8fc1ff 100%); border-color: transparent; }
+
+/* Empty panel hero: the puppy replaces the sparkle tile (no tile, no extra float: the puppy bobs on its own). */
+.ask-orb.ask-orb-mascot, .app-shell.theme-dark .ask-orb.ask-orb-mascot {
+  width: 104px; height: 104px; border-radius: 999px; margin-bottom: 10px; animation: none;
+  background: radial-gradient(circle at 50% 55%, rgba(103, 173, 255, 0.22) 0%, rgba(103, 173, 255, 0.08) 55%, rgba(103, 173, 255, 0) 72%);
+  box-shadow: none;
+}
+
 /* AI Inbox "All caught up". */
 .mascot-caught-up .mascot { margin: 0 auto 4px; }
 .mascot-caught-up h3 { margin-top: 0; }

@@ -14,6 +14,12 @@ user (`/api/auth/me`) and an empty AI Inbox (`/api/inbox`) were stubbed in the b
 | `panel-sorry-light.png`, `panel-celebrate-light.png` | A refused question ("Pay supplier ABC now"); `celebrate()` |
 | `panel-mobile-{light,dark}.png` | Full-screen sheet on a 390 px phone |
 | `inbox-caught-up-{desktop,mobile}-{light,dark}.png` | AI Inbox empty state: "All caught up" |
+| `panel-empty-{desktop,mobile}-{light,dark}.png` | Empty Ask panel: puppy hero (hello, then idle) instead of the sparkle tile |
+| `conversation-{desktop,mobile}-{light,dark}.png`, `conversation-top-desktop-light.png` | Reply avatars: "Hi" (hello), a bills answer (happy), "Tell me a joke" ("not yet", sorry) |
+| `explain-button-{light,dark}.png` | "Explain this report" with a still puppy chip (buttons disabled: no report data in the stub) |
+
+Taken on 30 Nov 2026 (follow-up): reply avatars are still poses except the newest reply, which moves while being
+worked on and for 3.5 s after it arrives.
 
 No video: Playwright's video capture needs its own ffmpeg download, which is not installed here. Open `/dev/mascot`
 in `npm run dev` to see the motion. It shows every state plus `celebrate()` and `signalMascot("sorry")` buttons.
