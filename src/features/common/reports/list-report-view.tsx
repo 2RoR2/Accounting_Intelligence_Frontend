@@ -3,12 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, FileSpreadsheet, FileText } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Field, LoadingState, PageHeader, Panel } from "@/components/common/ui";
 import { isoDateIn } from "@/features/common/erp/currency-rates";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { downloadListReport, getListReport, listReportPath, type ListQuery, type ListReportKey } from "@/lib/api/list-reports";
 import { defaultListQuery, LIST_REPORTS, periodText, queryIsValid } from "./report-pack-logic";
+import { ExportButtons } from "./export-buttons";
 import { ListReportTable } from "./list-report-table";
 import { AskButtons, Checks, PeriodFields, useDownload } from "./report-pack-view";
 import "@/styles/report-pack.css";
@@ -19,18 +20,12 @@ function ListResult({ query, edited }: { query: ListQuery; edited: boolean }) {
   const { data, error, refresh } = useResource(() => getListReport(query), listReportPath(query));
   const download = useDownload();
   const blocked = !data || edited || download.busy !== null;
-  const save = (format: "xlsx" | "pdf") => void download.save(format, (chosen) => downloadListReport(query, chosen));
 
   return <div className="rp-result">
     <div className="rp-actions" aria-busy={download.busy !== null}>
       <p className="rp-period">{data ? `${data.company} · ${periodText(query)} · ${data.count} ${data.count === 1 ? "item" : "items"} · MYR` : periodText(query)}</p>
       <div className="actions">
-        <button type="button" className="btn" disabled={blocked} onClick={() => save("xlsx")}>
-          <FileSpreadsheet size={15} aria-hidden="true" /> {download.busy === "xlsx" ? "Preparing…" : "Export Excel"}
-        </button>
-        <button type="button" className="btn" disabled={blocked} onClick={() => save("pdf")}>
-          <FileText size={15} aria-hidden="true" /> {download.busy === "pdf" ? "Preparing…" : "Export PDF"}
-        </button>
+        <ExportButtons disabled={blocked} busy={download.busy} onExport={(format) => void download.save(format, (chosen) => downloadListReport(query, chosen))} />
         <AskButtons query={query} disabled={!data || edited} />
       </div>
     </div>

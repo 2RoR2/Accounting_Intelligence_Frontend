@@ -28,7 +28,7 @@ export const MASCOT_LABELS: Record<MascotState, string> = {
 /* ---------- Mapping the Ask AccordAI store to a state ---------- */
 
 /** The slice of the assistant store the puppy reads (structurally the same as AssistantState / Turn). */
-export type MascotTurn = { id: string; state: "pending" | "done" | "error"; answer?: { refused: boolean; fallback: boolean } };
+export type MascotTurn = { id: string; state: "pending" | "done" | "error"; answer?: { refused: boolean; fallback: boolean; kind?: string } };
 export type MascotAssistantSnapshot = { availability: "checking" | "on" | "off"; open: boolean; turns: readonly MascotTurn[] };
 
 /** What the puppy does while nothing has just happened. */
@@ -38,12 +38,18 @@ export function baseMascotState(snapshot: MascotAssistantSnapshot): MascotState 
   return "idle";
 }
 
-/** The pose for one turn: busy, answered, declined, failed, or answered from the books without the AI model. */
+/**
+ * The pose for one turn: busy, answered, declined or "not yet" (kind `unknown`), failed, small talk, or answered from
+ * the books without the AI model.
+ */
 export function turnMascotState(turn: MascotTurn): MascotState {
   if (turn.state === "pending") return "thinking";
   if (turn.state === "error") return "sorry";
-  if (turn.answer?.refused) return "sorry";
-  if (turn.answer?.fallback) return "offline";
+  const answer = turn.answer;
+  if (!answer) return "idle";
+  if (answer.refused || answer.kind === "refused" || answer.kind === "unknown") return "sorry";
+  if (answer.fallback) return "offline";
+  if (answer.kind === "smalltalk") return "hello";
   return "answered";
 }
 

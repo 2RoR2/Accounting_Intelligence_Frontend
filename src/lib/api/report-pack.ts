@@ -28,6 +28,8 @@ export type ReportCheck = {
 
 type Common = { title: string; currency: "MYR"; company: string; passed: boolean; checks: ReportCheck[]; note?: string };
 type Range = { fromDate: string; toDate: string };
+/** A compared period with the server's label ("October 2026, same days (1-29 Oct)"). */
+type LabelledRange = Range & { label?: string };
 
 export type TrialBalance = Common & {
   report: "trial-balance";
@@ -50,7 +52,8 @@ export type ByContactRow = {
 export type ByContact = Common & Range & {
   report: "sales-by-customer" | "purchases-by-supplier";
   partyLabel: string;
-  previous: Range;
+  previous: LabelledRange;
+  periodLabel?: string;
   rows: ByContactRow[];
   totals: { amount: string; count: number; previousAmount: string; change: string; changePercent: number | null; parties: number };
 };
@@ -74,8 +77,9 @@ export type Compared = {
 
 export type ComparativeProfitAndLoss = Common & Range & {
   report: "comparative-profit-and-loss";
-  previous: Range;
-  lastYear: Range;
+  previous: LabelledRange;
+  lastYear: LabelledRange;
+  periodLabel?: string;
   sections: Array<{ key: string; label: string; kind: "income" | "expense"; total: Compared; accounts: Array<Compared & { accountId: string; code: string; name: string }> }>;
   totals: { income: Compared; expenses: Compared; netProfit: Compared };
 };

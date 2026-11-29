@@ -8,7 +8,9 @@ import { periodFromMonth } from "@/features/common/ledger/period-month";
 import { financialReportPath, type FinancialReportQuery, type ReportFormat } from "@/lib/api/financial-report-query";
 import { getAccountingPeriods } from "@/lib/api/ledger.service";
 import { downloadFinancialReport, downloadMonthPack, getFinancialReport } from "@/lib/api/reports.service";
+import { ExportButtons } from "./export-buttons";
 import { FinancialReportTable } from "./financial-report-tables";
+import "@/styles/report-pack.css";
 
 const malaysiaTime = "Asia/Kuala_Lumpur";
 const dateInput = { type: "date", required: true, min: "0001-01-01", max: "9999-12-31" };
@@ -50,16 +52,19 @@ function ReportNotice({ message, retry }: { message: string; retry?: () => void 
 function ReportResult({ query, datesEdited }: { query: FinancialReportQuery; datesEdited: boolean }) {
   const { data, error, refresh } = useResource(() => getFinancialReport(query), financialReportPath(query));
   const { downloading, downloadError, save } = useReportDownload();
-  const download = (format: ReportFormat) => save(() => downloadFinancialReport(query, format));
+  const [format, setFormat] = useState<ReportFormat | null>(null);
+  const download = (chosen: ReportFormat) => {
+    setFormat(chosen);
+    return save(() => downloadFinancialReport(query, chosen)).finally(() => setFormat(null));
+  };
 
   const dates = data?.data ?? query;
   const cannotDownload = downloading || datesEdited || !data;
   return <>
     <div className="report-toolbar report-result-toolbar">
       <p>{"asOf" in dates ? `As of ${formatDate(dates.asOf)}` : `${formatDate(dates.fromDate)} – ${formatDate(dates.toDate)}`}</p>
-      <div className="actions" aria-busy={downloading}>
-        <button type="button" className="btn" disabled={cannotDownload} onClick={() => void download("csv")}>Download CSV</button>
-        <button type="button" className="btn" disabled={cannotDownload} onClick={() => void download("xlsx")}>Download Excel</button>
+      <div className="actions rp-export-actions" aria-busy={downloading}>
+        <ExportButtons disabled={cannotDownload} busy={downloading ? format : null} onExport={(chosen) => void download(chosen)} />
       </div>
     </div>
     {downloadError && <ReportNotice message={downloadError} />}

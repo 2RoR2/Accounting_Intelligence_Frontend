@@ -82,7 +82,7 @@ function TrialBalanceTable({ report }: { report: TrialBalance }) {
 function ByContactReport({ report }: { report: ByContact }) {
   const noun = report.report === "sales-by-customer" ? "sales" : "purchases or expenses";
   if (report.rows.length === 0) return <EmptyState message={`No posted ${noun} for these dates or the period before.`} />;
-  const previous = `${formatDate(report.previous.fromDate)} – ${formatDate(report.previous.toDate)}`;
+  const previous = report.previous.label ?? `${formatDate(report.previous.fromDate)} – ${formatDate(report.previous.toDate)}`;
   const top = report.rows.filter((row) => Number(row.amount) !== 0).slice(0, 8);
   return <>
     <BarList label={`Top ${report.partyLabel.toLowerCase()}s`} rows={top.map((row) => ({
@@ -152,7 +152,8 @@ function ComparedCells({ value }: { value: Compared }) {
 }
 
 function ComparativeTable({ report }: { report: ComparativeProfitAndLoss }) {
-  const range = (dates: { fromDate: string; toDate: string }) => `${formatDate(dates.fromDate)} – ${formatDate(dates.toDate)}`;
+  const range = (dates: { fromDate: string; toDate: string; label?: string; periodLabel?: string }) =>
+    dates.label ?? dates.periodLabel ?? `${formatDate(dates.fromDate)} – ${formatDate(dates.toDate)}`;
   const net = report.totals.netProfit;
   const chart = <BarList label="Net profit" rows={[
     { key: "current", name: `This period (${range(report)})`, amount: net.current },
