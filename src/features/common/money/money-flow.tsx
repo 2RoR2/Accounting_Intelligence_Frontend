@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { BankAnomalyChart } from "@/features/common/money/bank-anomaly-chart";
-import { BankAnomalyOverview } from "@/features/common/money/bank-anomaly-overview";
 import { BankLineActions, BankLineDocumentLink, bankLineMoney } from "./bank-line-actions";
 import { TracePanel } from "@/features/common/trace/trace-panel";
 import { BANK_MATCH_LABELS, bankLineStatusLabel, bankMatchStatus, canReviewBankCandidate, initialBankCandidateId, isUnallocated } from "./allocation-logic";
 import type { User } from "@/types";
 import type {
   BankMoneyTransactionDetail,
+  BankTransactionAnomalyStatus,
   MatchStatus,
   MoneyDirection,
 } from "@/types/money";
@@ -69,6 +69,15 @@ function addDecimalValues(values: Array<string | null | undefined>): string {
   return `${negative ? "-" : ""}${absolute / 100n}.${String(absolute % 100n).padStart(2, "0")}`;
 }
 
+type AmountReviewFilter = BankTransactionAnomalyStatus | "not_checked" | "";
+
+function amountReviewLabel(status: BankTransactionAnomalyStatus | null | undefined): string {
+  if (status === "anomaly") return "Flagged for review";
+  if (status === "normal") return "No amount alert";
+  if (status === "insufficient_baseline") return "Needs more history";
+  return "Not assessed";
+}
+
 export function MoneyFlowPage({
   user,
   direction,
@@ -81,6 +90,7 @@ export function MoneyFlowPage({
   const [search, setSearch] = useState("");
   const [month, setMonth] = useState("");
   const [statusFilter, setStatusFilter] = useState<MatchStatus | "">("");
+  const [amountReviewFilter, setAmountReviewFilter] = useState<AmountReviewFilter>("");
   const [statusOpen, setStatusOpen] = useState(false);
   const [detail, setDetail] = useState<BankMoneyTransactionDetail | null>(null);
   const [selectedCandidateId, setSelectedCandidateId] = useState("");
@@ -307,7 +317,7 @@ export function MoneyFlowPage({
   if (error || !rows) return <ErrorState message={error} retry={refresh} />;
 
   const q = search.toLowerCase();
-  const filtered = rows.filter((r) => {
+  const matchingRows = rows.filter((r) => {
     const searchable = [
       r.description,
       r.reference ?? "",
@@ -325,7 +335,14 @@ export function MoneyFlowPage({
     if (month && !r.postedDate.startsWith(month)) return false;
     return true;
   });
+  const filtered = matchingRows.filter((r) => {
+    if (amountReviewFilter === "not_checked") return !r.anomaly;
+    return !amountReviewFilter || r.anomaly?.status === amountReviewFilter;
+  });
   const matched = filtered.filter((r) => bankMatchStatus(r) === "matched").length;
+  const anomalyCount = matchingRows.filter((r) => r.anomaly?.status === "anomaly").length;
+  const insufficientBaselineCount = matchingRows.filter((r) => r.anomaly?.status === "insufficient_baseline").length;
+  const notCheckedCount = matchingRows.filter((r) => !r.anomaly).length;
   const pageTotals = Array.from(new Set(filtered.map((row) => row.currency ?? ""))).map((currency) => ({
     currency: currency || "MYR",
     amount: addDecimalValues(filtered.filter((row) => (row.currency ?? "") === currency).map((row) => row.amount)),
@@ -385,8 +402,6 @@ export function MoneyFlowPage({
           </div> : <p className="cash-summary-empty">{rows.length ? "Cash summary is unavailable for the bank rows shown." : "No imported bank transactions yet."}</p>}
         </div>
       </Panel>
-
-      {rows && <BankAnomalyOverview rows={rows} direction={direction} />}
 
       <div
         className={`stats-row money-flow-stats money-flow-stats-${direction}`}
@@ -502,7 +517,24 @@ export function MoneyFlowPage({
                 </div>
               )}
             </div>
-            {(search || month || statusFilter) && (
+            <div>
+              <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>
+                Amount review
+              </label>
+              <select
+                aria-label="Amount review"
+                value={amountReviewFilter}
+                onChange={(event) => setAmountReviewFilter(event.target.value as AmountReviewFilter)}
+                style={{ minWidth: 190 }}
+              >
+                <option value="">All amount checks</option>
+                <option value="anomaly">Flagged for review</option>
+                <option value="normal">No amount alert</option>
+                <option value="insufficient_baseline">Needs more history</option>
+                <option value="not_checked">Not assessed</option>
+              </select>
+            </div>
+            {(search || month || statusFilter || amountReviewFilter) && (
               <button
                 className="btn small"
                 type="button"
@@ -510,6 +542,7 @@ export function MoneyFlowPage({
                   setSearch("");
                   setMonth("");
                   setStatusFilter("");
+                  setAmountReviewFilter("");
                 }}
                 style={{ marginBottom: 2 }}
               >
@@ -517,8 +550,22 @@ export function MoneyFlowPage({
               </button>
             )}
           </div>
-          <div style={{ fontSize: 12, color: "var(--muted)", margin: "8px 0 12px" }}>
-            Month filter uses the bank row Date column. Showing {filtered.length} of {rows.length} rows.
+          <div className="money-flow-review-summary" role="status" aria-label="Amount review summary">
+            <span className="money-flow-review-summary-count">
+              Showing <strong>{filtered.length}</strong> of <strong>{rows.length}</strong> bank rows
+            </span>
+            <span className={`money-flow-review-chip${anomalyCount > 0 ? " money-flow-review-chip-flagged" : ""}`}>
+              <strong>{anomalyCount}</strong> flagged for review
+            </span>
+            <span className={`money-flow-review-chip${insufficientBaselineCount > 0 ? " money-flow-review-chip-history" : ""}`}>
+              <strong>{insufficientBaselineCount}</strong> need more history
+            </span>
+            {notCheckedCount > 0 && (
+              <span className="money-flow-review-chip">
+                <strong>{notCheckedCount}</strong> not assessed
+              </span>
+            )}
+            {month && <span className="money-flow-review-summary-note">Month uses bank row date</span>}
           </div>
         </div>
         <DataTable
@@ -547,8 +594,12 @@ export function MoneyFlowPage({
               </>,
             },
             {
-              label: "Anomaly",
-              render: (r) => <Badge>{r.anomaly?.label ?? "Not checked"}</Badge>,
+              label: "Amount review",
+              render: (r) => (
+                <span title={r.anomaly?.reason || "No amount assessment is available for this row."}>
+                  <Badge>{amountReviewLabel(r.anomaly?.status)}</Badge>
+                </span>
+              ),
             },
             {
               label: "Accounting",

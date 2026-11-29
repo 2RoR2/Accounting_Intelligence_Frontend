@@ -85,14 +85,6 @@
 .app-shell.theme-dark .kpi-invoice { background: linear-gradient(110deg, #0a6aa8, #07568f) !important; }
 .app-shell.theme-dark .kpi-bill { background: linear-gradient(110deg, #1e5db2, #12418f) !important; }
 
-/* Bank anomaly banner and other pale alert surfaces. */
-.app-shell.theme-dark .bank-anomaly-overview { background: #0c2a52 !important; border-color: rgba(157, 202, 255, 0.34) !important; color: #ecf5ff !important; box-shadow: none !important; }
-.app-shell.theme-dark .bank-anomaly-overview :is(h2, strong, span, li, small) { color: #ecf5ff !important; }
-.app-shell.theme-dark .bank-anomaly-overview p { color: #b9d5f2 !important; }
-.app-shell.theme-dark .bank-anomaly-overview-kicker { color: #9dcaff !important; }
-.app-shell.theme-dark .bank-anomaly-overview-count { background: #4a2430 !important; border-color: #ff9daa !important; }
-.app-shell.theme-dark .bank-anomaly-overview-count :is(strong, span) { color: #ffe8ec !important; }
-
 /* Upload tile and progress tracks. */
 .app-shell.theme-dark .upload-icon { background: #163f70 !important; border-color: #67adff !important; color: #67adff !important; box-shadow: none !important; }
 .app-shell.theme-dark .upload-icon svg { color: #9dcaff !important; stroke: #9dcaff !important; }
