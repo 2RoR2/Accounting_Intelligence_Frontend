@@ -40,9 +40,12 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
     auditId: `a${Math.abs(hash(question + (context.page ?? ""))).toString(16).padStart(8, "0")}${"c0de".repeat(2)}`,
     kind: "answer" as AssistantAnswer["kind"], capabilities: [] as AssistantTopic[], help: null, closest: [] as string[],
     visual: null as AssistantAnswer["visual"], memory: null as AssistantAnswer["memory"],
+    sections: null as AssistantAnswer["sections"], general: null as AssistantAnswer["general"],
   };
 
   if (q.includes("simulate error")) throw new ApiError("boom", 500);
+  const v3 = mockV3(q, base);
+  if (v3) return v3;
   if (/^(hi|hello|hey|good morning|who are you|what can you do)\b/.test(q.trim())) {
     return {
       ...base, kind: "smalltalk", toolsUsed: [], model: null, facts: [], citations: [], capabilities: TOPICS, suggestions: [],
@@ -58,7 +61,7 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
       suggestions: ["What is a debit note?", "How does approval work?"],
     };
   }
-  if (q.includes("joke") || q.includes("weather") || q.includes("forecast")) {
+  if (q.includes("forecast")) {
     const closest = ["How much did we sell this month?", "Show sales by customer this month", "Which invoices are overdue?"];
     return { ...base, kind: "unknown", toolsUsed: [], model: null, facts: [], citations: [], closest, suggestions: closest,
       answer: "I can't answer that yet. These are the closest questions I can answer:" };
@@ -107,7 +110,7 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
   }
   if (q.includes("due") || q.includes("bill")) {
     // due_soon, as services/assistant/tools.py labels it; the text is filled by the server, as it is live.
-    const ageing = "/workspace/reports?report=ageing&type=payables&asOf=2026-11-27";
+    const ageing = "/workspace/reports?tab=payables-ageing&asOf=2026-11-27";
     return {
       ...base, fallback: q.includes("fallback"),
       answer: "You have 4 bills due in the next 7 days, together RM 18,420.00. The largest is from Meranti Paints Trading, at RM 6,120.00.",
@@ -126,8 +129,8 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
   if (q.includes("explain this report") || (!context.recordId && (context.page === "insights" || context.page === "reports") && q.includes("explain"))) {
     // compare_periods: only the facts the model used come back. The text is the live wording before the backend
     // fix ("fell by -RM ..."), so the panel's own sign handling is exercised too.
-    const october = "/workspace/reports?report=profit-and-loss&fromDate=2026-10-01&toDate=2026-10-31";
-    const november = "/workspace/reports?report=profit-and-loss&fromDate=2026-11-01&toDate=2026-11-30";
+    const october = "/workspace/reports?tab=profit-and-loss&fromDate=2026-10-01&toDate=2026-10-31";
+    const november = "/workspace/reports?tab=profit-and-loss&fromDate=2026-11-01&toDate=2026-11-30";
     return {
       ...base, toolsUsed: ["compare_periods"],
       answer: "Income fell by -RM 2,200.70 from October to November and expenses rose by RM 3,160.00, so net profit fell by -RM 5,360.70. Purchases rose the most, up RM 2,006.00.",
@@ -145,8 +148,8 @@ export async function mockAsk(question: string, context: AssistantContext, mode:
     return {
       ...base, toolsUsed: ["profit_and_loss"],
       answer: "Net profit so far this year is RM 96,240.00, before recorded tax.",
-      facts: [{ id: "f5", label: "Net profit (recorded tax excluded)", value: "96240.00", unit: "MYR", href: "/workspace/reports?report=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
-      citations: [{ label: "Profit and loss, 2026-01-01 to 2026-11-27", href: "/workspace/reports?report=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
+      facts: [{ id: "f5", label: "Net profit (recorded tax excluded)", value: "96240.00", unit: "MYR", href: "/workspace/reports?tab=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
+      citations: [{ label: "Profit and loss, 2026-01-01 to 2026-11-27", href: "/workspace/reports?tab=profit-and-loss&fromDate=2026-01-01&toDate=2026-11-27" }],
       suggestions: ["Why were expenses higher in November than October?"],
     };
   }
@@ -191,4 +194,87 @@ function hash(value: string): number {
   let h = 0;
   for (let i = 0; i < value.length; i += 1) h = (h * 31 + value.charCodeAt(i)) | 0;
   return h;
+}
+
+const GENERAL = { label: "General guidance, not from your books", source: "General accounting knowledge" };
+const GENERAL_CITATION = { label: "General accounting knowledge (AI), not from your books", href: null };
+const OFF_TOPIC = "That's outside what I can help with: I'm here for this company's books and how AccordAI works. Try asking what is due this week, how profit compares with last month, or what an accounting term means.";
+
+type Base = Pick<AssistantAnswer, "refused" | "fallback" | "toolsUsed" | "model" | "auditId" | "kind" | "capabilities" | "help" | "closest" | "visual" | "memory" | "sections" | "general">;
+
+/** Ask v3 shapes (general guidance, ratios, several parts, off topic), as the backend sends them. Sample values. */
+function mockV3(q: string, base: Base): AssistantAnswer | null {
+  if (/\b(joke|weather|football|movie|song|recipe)\b/.test(q)) {
+    return { ...base, kind: "smalltalk", toolsUsed: [], model: null, facts: [], citations: [], answer: OFF_TOPIC,
+      suggestions: ["Which invoices are overdue?", "How much did we sell this month?", "What is our current ratio?"] };
+  }
+  const ratioHref = "/workspace/reports?tab=balance-sheet&asOf=2026-11-27";
+  const ratioVisual = { kind: "ratio" as const, title: "Current ratio", totalFactId: "f3", formula: "Current ratio = Current assets ÷ Current liabilities",
+    items: [{ factId: "f1", label: "Current assets" }, { factId: "f2", label: "Current liabilities" }, { factId: "f3", label: "Current ratio", sub: "result" }] };
+  const ratio = {
+    ...base, toolsUsed: ["financial_ratio"], memory: { tool: "financial_ratio", args: { ratio: "current_ratio" } },
+    facts: [
+      { id: "f3", label: "Current ratio", value: "1.84 : 1", unit: "ratio", href: ratioHref },
+      { id: "f1", label: "Current assets", value: "84210.40", unit: "MYR", href: ratioHref },
+      { id: "f2", label: "Current liabilities", value: "45760.15", unit: "MYR", href: ratioHref },
+    ],
+    citations: [{ label: "Balance sheet, as of 2026-11-27", href: ratioHref }],
+  };
+  if (/our current ratio/.test(q) && !/\band\b/.test(q)) {
+    return { ...ratio, visual: ratioVisual, answer: "Your current ratio is {{f3}}: current assets of {{f1}} against current liabilities of {{f2}}.",
+      suggestions: ["What does that mean?", "What is our working capital?", "What are our debtor days?"] };
+  }
+  if (/what is our current ratio and/.test(q)) {
+    return {
+      ...ratio, model: "openai/gpt-oss-20b",
+      answer: "Your current ratio is 1.84 : 1.",
+      citations: [...ratio.citations, GENERAL_CITATION],
+      sections: [
+        { title: "What is our current ratio", kind: "answer", text: "Your current ratio is {{f3}}, from current assets of {{f1}} and current liabilities of {{f2}}.",
+          factIds: ["f3", "f1", "f2"], visual: ratioVisual, label: null, help: null, citations: [] },
+        { title: "Is that good?", kind: "general", label: GENERAL.label, help: null, factIds: [], visual: null, citations: [GENERAL_CITATION],
+          text: "The current ratio compares what a business owns that turns into cash within 12 months with what it must pay in that time. Above about 1:1 means short-term assets cover short-term debts; a much higher figure can mean cash or stock is sitting idle. What is healthy depends on the industry, so compare it with your own trend." },
+      ],
+      suggestions: ["What is our working capital?", "What are our debtor days?"],
+    };
+  }
+  if (/how much did we sell this month and/.test(q)) {
+    const pnl = "/workspace/reports?tab=profit-and-loss";
+    const ageing = "/workspace/reports?tab=payables-ageing";
+    return {
+      ...base, toolsUsed: ["profit_and_loss", "due_soon"],
+      answer: "Income this month is RM 42,506.30. Three bills are due next week, totalling RM 4,210.00.",
+      facts: [
+        { id: "f3", label: "Total income", value: "42506.30", unit: "MYR", href: pnl },
+        { id: "f5", label: "Net profit (recorded tax excluded)", value: "12269.30", unit: "MYR", href: pnl },
+        { id: "f9", label: "Bills due in the next 7 days", value: "3", unit: "count", href: ageing },
+        { id: "f10", label: "Total of bills due in the next 7 days", value: "4210.00", unit: "MYR", href: ageing },
+        { id: "f11", label: "Seladah Utilities SU-2291, due 2026-12-01", value: "2410.00", unit: "MYR", href: "/workspace/records" },
+        { id: "f12", label: "Pauh Builders Supply PB-118, due 2026-12-03", value: "1800.00", unit: "MYR", href: "/workspace/records" },
+      ],
+      citations: [{ label: "Profit and loss, 2026-11-01 to 2026-11-30", href: pnl }, { label: "Ageing of payables, as of 2026-11-27", href: ageing }],
+      sections: [
+        { title: "How much did we sell this month", kind: "answer", text: "Income this month is {{f3}}, leaving a net profit of {{f5}} so far.", factIds: ["f3", "f5"], visual: null, label: null, help: null, citations: [] },
+        { title: "Which bills are due next week?", kind: "answer", text: "{{f9}} bills are due next week, totalling {{f10}}. The largest is Seladah Utilities at {{f11}}.", factIds: ["f9", "f10", "f11", "f12"],
+          visual: { kind: "table", title: "Bills due next week", columns: ["Bill", "Amount"], totalFactId: "f10",
+            items: [{ factId: "f11", label: "Seladah Utilities", sub: "SU-2291 · due 1 Dec" }, { factId: "f12", label: "Pauh Builders Supply", sub: "PB-118 · due 3 Dec" }] },
+          label: null, help: null, citations: [] },
+      ],
+      suggestions: ["Which invoices are overdue?", "What should I do next?"],
+    };
+  }
+  const generals: [RegExp, string][] = [
+    [/^what is working capital/, "Working capital is current assets minus current liabilities: what a business owns that turns into cash within about 12 months, less what it must pay in that time. Positive working capital means short-term bills can be paid from short-term resources. Watching it monthly shows whether customers are paying faster than suppliers are being paid."],
+    [/prepayment/, "A prepayment is money paid now for something you receive later, such as a year of insurance. Record it as an asset when paid, then move a share to expenses each month as the cover is used. This matches the cost to the months it benefits instead of the month it was paid."],
+    [/audit/, "Keep the documents that prove each entry: sales invoices, supplier bills, receipts, bank statements, credit notes, payroll records, contracts and the general ledger. Auditors also ask for bank reconciliations and fixed asset records. In Malaysia, accounting records are generally kept for 7 years."],
+    [/myinvois|e-invoic/, "MyInvois is the e-invoicing system run by the Malaysian tax authority. Businesses send invoices through it in a set electronic format and each one is validated and given a unique reference. For what applies to your business and when, ask your tax adviser."],
+  ];
+  for (const [pattern, text] of generals) {
+    if (pattern.test(q) && !/\b(our|we)\b/.test(q)) {
+      return { ...base, kind: "general", general: GENERAL, toolsUsed: [], model: "openai/gpt-oss-20b", facts: [], answer: text,
+        citations: [GENERAL_CITATION, { label: "AccordAI guide: Accrual basis", href: "/help#accrual-basis" }],
+        suggestions: /working capital/.test(q) ? ["What is our working capital?", "What is our current ratio?"] : ["How does approval work?", "What is the trial balance?"] };
+    }
+  }
+  return null;
 }

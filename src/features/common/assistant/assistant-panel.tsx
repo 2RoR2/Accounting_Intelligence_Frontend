@@ -1,9 +1,9 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, CornerDownRight, RefreshCw, SquarePen, X } from "lucide-react";
+import { ArrowUp, CornerDownRight, Maximize2, Minimize2, RefreshCw, SquarePen, X } from "lucide-react";
 import { AssistantMascot, MascotChip, TurnMascot } from "@/components/mascot/placements";
 import { AnswerView } from "./answer-view";
-import { composerKeyAction, pageFromPath } from "./assistant-logic";
+import { RAIL_TOPICS, composerKeyAction, fullScreenKey, isAskHash, pageFromPath } from "./assistant-logic";
 import { assistantStore, openAssistant, useAssistantAvailable, useAssistantState } from "./assistant-store";
 import { MAX_QUESTION_LENGTH, type Availability, type OpenAssistantOptions, type Turn } from "./types";
 
@@ -67,14 +67,32 @@ export function AssistantHost({ user, pathname }: { user: { id: string }; pathna
   useEffect(() => { assistantStore.setPage(pageFromPath(pathname)); }, [pathname]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "/" && (event.ctrlKey || event.metaKey) && !event.altKey && assistantStore.getState().availability === "on") {
+      if (assistantStore.getState().availability !== "on") return;
+      if (event.key === "/" && (event.ctrlKey || event.metaKey) && !event.altKey) {
         event.preventDefault();
         assistantStore.toggle();
+      } else if (fullScreenKey(event)) {
+        event.preventDefault();
+        assistantStore.setExpanded(!assistantStore.getState().expanded);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
+  // Deep link: any page with #ask opens the full-screen chat (for example /workspace/today#ask).
+  useEffect(() => {
+    if (state.availability === "on" && isAskHash(window.location.hash)) assistantStore.open({ fullScreen: true });
+  }, [state.availability]);
+  // The address bar follows the full-screen chat, so the link can be copied or bookmarked.
+  // Only leaving full screen removes the hash: on first load it must stay until the availability check opens the chat.
+  const expanded = state.open && state.expanded;
+  const wasExpanded = useRef(false);
+  useEffect(() => {
+    const { pathname: path, search, hash } = window.location;
+    if (expanded && !isAskHash(hash)) window.history.replaceState(window.history.state, "", `${path}${search}#ask`);
+    if (!expanded && wasExpanded.current && isAskHash(hash)) window.history.replaceState(window.history.state, "", `${path}${search}`);
+    wasExpanded.current = expanded;
+  }, [expanded]);
   if (state.availability !== "on" || !state.open) return null;
   return <AssistantPanel />;
 }
@@ -109,7 +127,7 @@ function TurnView({ turn, last, onNavigate, onAsk, onRetry, busy }: {
   turn: Turn; last: boolean; onNavigate: () => void; onAsk: (question: string) => void; onRetry: () => void; busy: boolean;
 }) {
   return (
-    <li className="ask-turn">
+    <li className="ask-turn" id={`ask-turn-${turn.id}`}>
       <div className="ask-user">
         <p>{turn.question}</p>
         {turn.label && <small>About: {turn.label}</small>}
@@ -134,9 +152,53 @@ function TurnView({ turn, last, onNavigate, onAsk, onRetry, busy }: {
   );
 }
 
+/** The full-screen chat's left rail: this conversation's questions, then questions to try. */
+export function AskRail({ turns, suggestions, onAsk, disabled }: {
+  turns: readonly Turn[]; suggestions: string[]; onAsk: (question: string) => void; disabled: boolean;
+}) {
+  const jump = (id: string) => {
+    const element = document.getElementById(`ask-turn-${id}`);
+    element?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  const groups = [...(suggestions.length ? [{ id: "page", title: "For this page", questions: suggestions }] : []), ...RAIL_TOPICS];
+  return (
+    <nav className="ask-rail" aria-label="Conversation and questions to try">
+      <div className="ask-rail-pup" aria-hidden="true"><AssistantMascot size={64} greet="once" /></div>
+      {turns.length > 0 && (
+        <section className="ask-rail-convo">
+          <h3>This conversation</h3>
+          <ol>
+            {turns.map((turn) => (
+              <li key={turn.id}>
+                <button type="button" onClick={() => jump(turn.id)} title={turn.question}>{turn.question}</button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {groups.map((group) => (
+        <section key={group.id} className="ask-rail-group">
+          <h3>{group.title}</h3>
+          <ul>
+            {group.questions.map((question) => (
+              <li key={question}>
+                <button type="button" onClick={() => onAsk(question)} disabled={disabled}>
+                  <CornerDownRight size={13} aria-hidden="true" /> <span>{question}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </nav>
+  );
+}
+
 export function AssistantPanel() {
   const state = useAssistantState();
   const sheet = useSheetMode();
+  const expanded = state.expanded;
+  const covering = sheet || expanded;
   const titleId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -155,14 +217,16 @@ export function AssistantPanel() {
     return () => { if (previous?.isConnected) previous.focus(); };
   }, []);
 
-  // Escape closes. On a phone the panel is a full-screen sheet, so Tab stays inside it.
+  // Escape returns from full screen to the panel, then closes. Full screen and the phone sheet cover the page, so Tab
+  // stays inside them.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) {
-        assistantStore.close();
+        if (assistantStore.getState().expanded) assistantStore.setExpanded(false);
+        else assistantStore.close();
         return;
       }
-      if (event.key !== "Tab" || !sheet || !panelRef.current) return;
+      if (event.key !== "Tab" || !covering || !panelRef.current) return;
       const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), textarea:not([disabled])"))
         .filter((element) => element.getClientRects().length > 0);
       if (!focusable.length) return;
@@ -173,15 +237,15 @@ export function AssistantPanel() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [sheet]);
+  }, [covering]);
 
-  // A sheet covers the page, so it holds the page still.
+  // A sheet or the full-screen chat covers the page, so it holds the page still.
   useEffect(() => {
-    if (!sheet) return;
+    if (!covering) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
-  }, [sheet]);
+  }, [covering]);
 
   // Keep the newest message in view.
   useEffect(() => {
@@ -196,7 +260,11 @@ export function AssistantPanel() {
     input.style.height = `${Math.min(input.scrollHeight, 132)}px`;
   }, [draft]);
 
-  const closeSheet = useCallback(() => { if (sheet) assistantStore.close(); }, [sheet]);
+  // Opening a source from a phone sheet or the full-screen chat shows the page: the chat steps aside.
+  const closeSheet = useCallback(() => {
+    if (sheet) assistantStore.close();
+    else if (expanded) assistantStore.setExpanded(false);
+  }, [sheet, expanded]);
 
   const submit = (text: string) => {
     if (assistantStore.send(text)) {
@@ -210,19 +278,26 @@ export function AssistantPanel() {
   return (
     <>
       <div className="ask-backdrop" onClick={() => assistantStore.close()} aria-hidden="true" />
-      <aside ref={panelRef} id={ASSISTANT_PANEL_ID} className="ask-panel" role="dialog" aria-modal={sheet} aria-labelledby={titleId}>
+      <aside ref={panelRef} id={ASSISTANT_PANEL_ID} className={`ask-panel${expanded ? " is-full" : ""}`} role="dialog" aria-modal={covering} aria-labelledby={titleId}>
+        {expanded && <AskRail turns={state.turns} suggestions={suggestions} onAsk={submit} disabled={pending} />}
+        <div className="ask-main">
         <header className="ask-head">
-          <span className="ask-mark ask-mark-pup" aria-hidden="true"><AssistantMascot size={38} greet="always" /></span>
+          <span className="ask-mark ask-mark-pup" aria-hidden="true"><AssistantMascot size={expanded ? 44 : 38} greet="always" /></span>
           <div className="ask-head-text">
             <h2 id={titleId}>Ask AccordAI</h2>
-            <p>Answers come from your books.</p>
+            <p>{expanded ? "Figures come from your books. General guidance is labelled." : "Answers come from your books."}</p>
           </div>
           {!empty && (
             <button type="button" className="ask-icon" onClick={() => { assistantStore.newChat(); inputRef.current?.focus(); }} title="Start a new chat" aria-label="Start a new chat">
               <SquarePen size={16} aria-hidden="true" />
             </button>
           )}
-          <button type="button" className="ask-icon" onClick={() => assistantStore.close()} title="Close (Esc)" aria-label="Close Ask AccordAI">
+          <button type="button" className="ask-icon ask-expand" onClick={() => { assistantStore.setExpanded(!expanded); inputRef.current?.focus(); }}
+            title={expanded ? "Back to the side panel (Ctrl+Shift+F or Esc)" : "Open full screen (Ctrl+Shift+F)"}
+            aria-label={expanded ? "Back to the side panel" : "Open Ask AccordAI full screen"} aria-pressed={expanded}>
+            {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+          </button>
+          <button type="button" className="ask-icon" onClick={() => assistantStore.close()} title={expanded ? "Close" : "Close (Esc)"} aria-label="Close Ask AccordAI">
             <X size={17} aria-hidden="true" />
           </button>
         </header>
@@ -239,7 +314,7 @@ export function AssistantPanel() {
             <div className="ask-empty">
               <span className="ask-orb ask-orb-mascot" aria-hidden="true"><AssistantMascot size={88} greet="always" /></span>
               <h3>What would you like to know?</h3>
-              <p>Ask about reports, bills, cash or month end. Every figure links to its source.</p>
+              <p>Ask about reports, bills, cash or month end, or what an accounting term means. Every figure links to its source.</p>
               {suggestions.length > 0 && (
                 <ul className="ask-suggest" aria-label="Suggested questions">
                   {suggestions.map((suggestion) => (
@@ -286,6 +361,7 @@ export function AssistantPanel() {
               : "Read-only: it can't post, pay or send. Enter sends; Shift+Enter adds a line."}
           </p>
         </form>
+        </div>
       </aside>
     </>
   );
