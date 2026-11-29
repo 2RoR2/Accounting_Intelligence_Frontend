@@ -114,8 +114,12 @@ test("fact values use the backend's wording, else read from their unit", () => {
 });
 
 test("only in-app paths the signed-in role can open become links", () => {
-  assert.equal(resolveHref("/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27", "/workspace"), "/workspace/reports");
-  assert.equal(resolveHref("/reports/ageing?type=payables&asOf=2026-11-27", "/company"), "/company/reports");
+  // Audit 2026-11-29: a figure opens the report tab behind it, not the plain Reports page.
+  assert.equal(resolveHref("/reports/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-27", "/workspace"), "/workspace/reports?tab=profit-and-loss");
+  assert.equal(resolveHref("/reports/balance-sheet?asOf=2026-11-27", "/workspace"), "/workspace/reports?tab=balance-sheet");
+  assert.equal(resolveHref("/reports/ageing?type=payables&asOf=2026-11-27", "/company"), "/company/reports?tab=payables-ageing");
+  assert.equal(resolveHref("/reports/ageing?type=receivables&asOf=2026-11-27", "/company"), "/company/reports?tab=receivables-ageing");
+  assert.equal(resolveHref("/reports/unknown", "/company"), "/company/reports");
   assert.equal(resolveHref("/records", "/company"), "/company/records");
   assert.equal(resolveHref("/contacts/abc", "/workspace"), "/workspace/contacts/abc");
   assert.equal(resolveHref("/workspace/records", "/workspace"), "/workspace/records");
@@ -259,12 +263,12 @@ test("the commentary shows trend tiles, short inline figure pills and every figu
   const markup = html(createElement(CommentaryBody, { commentary: commentary(), base: BASE, onExplain: noop }));
   // Tiles: Sales, Expenses, Net result, Cash, each linking to its report.
   assert.equal((markup.match(/class="ins-tile is-/g) ?? []).length, 4);
-  assert.match(markup, /<li class="ins-tile is-good"><a aria-label="Sales RM 46,900\.00, up RM 3,750\.00 · 8\.7% on October 2026 \(same days\), better for the business\. Open the source\."[^>]*href="\/workspace\/reports">/);
+  assert.match(markup, /<li class="ins-tile is-good"><a aria-label="Sales RM 46,900\.00, up RM 3,750\.00 · 8\.7% on October 2026 \(same days\), better for the business\. Open the source\."[^>]*href="\/workspace\/reports\?tab=profit-and-loss">/);
   assert.match(markup, /<strong class="ins-tile-value">RM 46,900<\/strong><span class="ins-tile-change is-good">[^<]*(<svg[\s\S]*?<\/svg>)?RM 3,750 · 8\.7%<\/span>/);
   assert.match(markup, /<li class="ins-tile is-bad"><a [^>]*aria-label="Expenses RM 38,420\.00, up RM 3,160\.00/);
   assert.match(markup, /<li class="ins-tile is-bad"><a [^>]*aria-label="Cash RM 38,250\.00, down RM 2,200\.70/);
   // Inline pills: a short value, with the full label and exact value on hover and focus.
-  assert.match(markup, /<a class="fig-pill" data-tip="Sales this period: RM 46,900\.00" aria-label="Sales this period: RM 46,900\.00\. Open the source\." href="\/workspace\/reports">RM 46,900<\/a>/);
+  assert.match(markup, /<a class="fig-pill" data-tip="Sales this period: RM 46,900\.00" aria-label="Sales this period: RM 46,900\.00\. Open the source\." href="\/workspace\/reports\?tab=profit-and-loss">RM 46,900<\/a>/);
   assert.match(markup, /data-tip="Change in expense account 1 on last month: up RM 2,006\.00"[^>]*>RM 2,006<\/a>/, "a change says which way in its label");
   assert.doesNotMatch(markup, /ins-chip/, "no rows of long chips after each sentence");
   // Every figure, in a compact table behind one toggle.
