@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { dismissInboxItem, getInbox, runInboxAction } from "@/lib/api/inbox.service";
+import { buildCards } from "./inbox-cards";
 import { InboxFlow, type InboxState } from "./inbox-flow";
 
 /** One inbox for the whole tab: the menu badge and the page read the same list, so Accept updates both. */
@@ -19,5 +20,8 @@ export function useInbox(): InboxState {
 export function useAiNav(enabled: boolean): { available: boolean; count: number } {
   const state = useInbox();
   useEffect(() => { if (enabled) void inboxFlow.ensureLoaded(); }, [enabled]);
-  return { available: enabled && state.phase === "ready", count: state.items.length };
+  // The badge counts the page's cards, not raw items: a supplier email draft joins its bank-change warning on the page
+  // (audit 2026-11-29: the menu said 16 while the page said "All 15").
+  const count = useMemo(() => buildCards(state.items).length, [state.items]);
+  return { available: enabled && state.phase === "ready", count };
 }
