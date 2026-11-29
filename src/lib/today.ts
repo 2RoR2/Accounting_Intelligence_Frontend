@@ -61,7 +61,7 @@ export interface CloseLine {
   scoreLabel: string;
   blocking: number;
   ready: boolean;
-  blockingChecks: Array<{ key: string; title: string; detail: string }>;
+  blockingChecks: Array<{ key: string; title: string; detail: string; fix?: { label?: string; path?: string | null } | null }>;
   missingDocuments: number;
   /** "Close October 2026: 3 checks block · 6 of 9 checks pass" */
   headline: string;
@@ -285,23 +285,43 @@ export function monthLabel(startsOn: string) {
   return new Intl.DateTimeFormat("en-MY", { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.UTC(year, month - 1, 1));
 }
 
-export interface CloseLineView { headline: string; href: string; tone: "attention" | "clear" | "unavailable"; detail: string }
+export interface CloseCheckView { key: string; title: string; detail: string; href: string; action: string }
+export interface CloseLineView {
+  headline: string; href: string; tone: "attention" | "clear" | "unavailable"; detail: string;
+  /** The close assistant's own score: the same numbers as the close page and the AI Inbox tile, never recomputed. */
+  score: { passed: number; total: number; percent: number; label: string } | null;
+  /** Each blocking check with the page that fixes it (or the close page when it has no fix link). */
+  checks: CloseCheckView[];
+  /** "1 document to ask the client for", when the close assistant found any. */
+  missing: string | null;
+}
 
 /**
- * The Dashboard's one month-end line (audit R1): the close assistant's period, score and blocking checks, linking to
- * the close page. Without it (older backend, or the check failed) the line says so and still opens the close page.
+ * The Dashboard's month-end card (audit R1): the close assistant's period, score and blocking checks, linking to
+ * the close page and to each fix. Without it (older backend, or the check failed) it says so and still opens the
+ * close page. Nothing here is counted again: every number comes from the close assistant's status.
  */
 export function closeLineView(summary: HomeSummary, role: TodayRole): CloseLineView {
   const close = summary.close;
   const fallback = `/${areaFor(role)}/close`;
   if (!close || !close.available) {
     return { headline: "Open the month-end close", href: linkHref(role, close?.link) ?? fallback, tone: "unavailable",
-      detail: close?.reason ?? "The close checks are on the Month-end close page." };
+      detail: close?.reason ?? "The close checks are on the Month-end close page.", score: null, checks: [], missing: null };
   }
+  const href = linkHref(role, close.link) ?? fallback;
+  const label = close.period.label || close.period.code;
   const detail = close.blocking
-    ? `Blocking: ${close.blockingChecks.map((check) => check.title.toLowerCase()).join("; ")}.`
+    ? `${close.blocking === 1 ? "This check stops" : "These checks stop"} ${label} from being signed off.`
     : close.period.status === "closed" ? "Signed off and closed." : "Every blocking check passes. A local admin can sign off.";
-  return { headline: close.headline, href: linkHref(role, close.link) ?? fallback, tone: close.blocking ? "attention" : "clear", detail };
+  const checks = close.blockingChecks.map((check): CloseCheckView => {
+    const path = check.fix?.path?.replace(/^\/+/, "");
+    return { key: check.key, title: check.title, detail: check.detail,
+      href: path ? `/${areaFor(role)}/${path}` : href, action: path ? check.fix?.label || "Fix" : "Open" };
+  });
+  const missing = close.missingDocuments > 0
+    ? `${close.missingDocuments} ${close.missingDocuments === 1 ? "document" : "documents"} to ask the client for` : null;
+  return { headline: close.headline, href, tone: close.blocking ? "attention" : "clear", detail,
+    score: { passed: close.passed, total: close.total, percent: close.percent, label: close.scoreLabel }, checks, missing };
 }
 
 export function monthEndView(summary: HomeSummary, role: TodayRole): MonthEndView {

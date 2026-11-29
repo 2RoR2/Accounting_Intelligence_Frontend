@@ -214,6 +214,24 @@ export function DashboardPage({ user }: { user: User }) {
             <span className="dash-row-text"><strong>{closeLine.headline}</strong><small>{closeLine.detail}</small></span>
             <ArrowRight size={18} aria-hidden className="dash-row-arrow" />
           </Link>
+          {closeLine.score && <div className="dash-close-score">
+            <div className="dash-month-row"><span>Checks passing</span><strong>{closeLine.score.label}</strong></div>
+            <div className="dash-progress" role="progressbar" aria-label={`Close checks: ${closeLine.score.label}`}
+              aria-valuemin={0} aria-valuemax={closeLine.score.total} aria-valuenow={closeLine.score.passed}>
+              <span style={{ width: `${closeLine.score.percent}%` }} />
+            </div>
+          </div>}
+          {closeLine.checks.length > 0 && <ul className="dash-close-checks" aria-label="Checks that block the close">
+            {closeLine.checks.map((check) => <li key={check.key}>
+              <AlertTriangle size={15} aria-hidden className="dash-close-check-icon" />
+              <span><strong>{check.title}</strong><small>{check.detail}</small></span>
+              <Link className="btn small" href={check.href}>{check.action}</Link>
+            </li>)}
+          </ul>}
+          {(closeLine.missing || closeLine.score) && <p className="dash-close-foot">
+            {closeLine.missing && <><Files size={14} aria-hidden /> {closeLine.missing} · </>}
+            <Link href={closeLine.href}>Open the close page for every check <ArrowRight size={13} aria-hidden /></Link>
+          </p>}
         </section>
         ),
         monthlySummary: (

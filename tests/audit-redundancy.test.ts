@@ -64,18 +64,31 @@ test("R1: the Dashboard's month-end line is the close assistant's headline, link
   const view = closeLineView(summary({
     available: true, period: { code: "2026-10", label: "October 2026", startsOn: "2026-10-01", endsOn: "2026-10-31", status: "open" },
     passed: 6, total: 9, percent: 67, scoreLabel: "6 of 9 checks pass", blocking: 3, ready: false, missingDocuments: 1,
-    blockingChecks: [{ key: "posted", title: "Nothing approved but unposted", detail: "" }, { key: "matched", title: "Every bank line matched", detail: "" }, { key: "reconciled", title: "Bank reconciliation completed", detail: "" }],
+    blockingChecks: [
+      { key: "posted", title: "Nothing approved but unposted", detail: "2 approved records not posted.", fix: { label: "Post records", path: "records?posting=to-post" } },
+      { key: "matched", title: "Every bank line matched", detail: "1 bank line in October 2026 still to match.", fix: { label: "Match bank lines", path: "reconciliation?status=unmatched&period=2026-10" } },
+      { key: "reconciled", title: "Bank reconciliation completed", detail: "Account …9901 is not completed.", fix: null },
+    ],
     headline: "Close October 2026: 3 checks block · 6 of 9 checks pass", link: { page: "close", query: "period=2026-10" },
   }), "ACCOUNTANT");
   assert.equal(view.headline, "Close October 2026: 3 checks block · 6 of 9 checks pass");
   assert.equal(view.href, "/workspace/close?period=2026-10");
   assert.equal(view.tone, "attention");
-  assert.match(view.detail, /^Blocking: nothing approved but unposted; every bank line matched; bank reconciliation completed\.$/);
+  assert.equal(view.detail, "These checks stop October 2026 from being signed off.");
+  // The card lists the close assistant's own score and checks (no empty card, no recount).
+  assert.deepEqual(view.score, { passed: 6, total: 9, percent: 67, label: "6 of 9 checks pass" });
+  assert.deepEqual(view.checks.map((check) => [check.title, check.action, check.href]), [
+    ["Nothing approved but unposted", "Post records", "/workspace/records?posting=to-post"],
+    ["Every bank line matched", "Match bank lines", "/workspace/reconciliation?status=unmatched&period=2026-10"],
+    ["Bank reconciliation completed", "Open", "/workspace/close?period=2026-10"],
+  ]);
+  assert.equal(view.missing, "1 document to ask the client for");
   assert.doesNotMatch(view.headline, /%/, "no percentage that could disagree with another page");
   // Older backend, or the check failed: still opens the close page, and says so.
   const older = closeLineView(summary(undefined), "LOCAL_ADMIN");
   assert.equal(older.href, "/company/close");
   assert.equal(older.tone, "unavailable");
+  assert.deepEqual([older.score, older.checks, older.missing], [null, [], null]);
 });
 
 test("R4, R5, R7: overlapping pages say which list they are and link to the other", () => {
