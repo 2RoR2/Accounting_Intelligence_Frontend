@@ -30,6 +30,7 @@ import {
   PAYMENT_NOT_POSTED, PAYMENT_WAITING_FOR_ADMIN,
 } from "./allocation-logic";
 import { autoMapColumns, headerMatchesField, IMPORT_COLUMNS, importMappingForPreview, type ImportColumn } from "./import-mapping";
+import { matchReasonText } from "./match-reasons";
 function csvHeaders(text: string): string[] {
   const firstLine = text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] ?? "";
   const headers: string[] = [];
@@ -64,6 +65,9 @@ function detectDateFormat(text: string, dateHeader: string): "iso" | "dmy" | "md
 
 type MatchPreview = { candidateId: string; preview?: BankPaymentPreview; error?: string };
 
+/** A month from a link (?period=2026-10); anything else is ignored. */
+export const linkedPeriod = (value: string | null) => (value && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : "");
+
 export function ReconciliationPage({ user }: { user: User }) {
   const admin = user.role === "LOCAL_ADMIN";
   const base = admin ? "/company" : "/workspace";
@@ -92,8 +96,9 @@ export function ReconciliationPage({ user }: { user: User }) {
   const [transactionSearch, setTransactionSearch] = useState("");
   const [transactionView, setTransactionView] = useState<"all" | "money_in" | "money_out">("all");
   const [accountFilter, setAccountFilter] = useState("");
-  const [periodFilter, setPeriodFilter] = useState("");
-  const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
+  // ?period=YYYY-MM and ?line=<id> come from the close assistant's "Match bank lines" / "Open bank line" (audit 2026-11-29).
+  const [periodFilter, setPeriodFilter] = useState(() => linkedPeriod(searchParams.get("period")));
+  const [selectedRowId, setSelectedRowId] = useState<string | null>(() => searchParams.get("line"));
   const [reviewRow, setReviewRow] = useState<BankMoneyTransactionDetail | null>(null);
   const [openingReview, setOpeningReview] = useState(false);
   // The journal "Confirm and post payment" would write for the proposed match (local admins only).
@@ -381,7 +386,7 @@ export function ReconciliationPage({ user }: { user: User }) {
               <div><span>Party</span><strong>{reviewCandidate.party || "—"}</strong></div>
               <div><span>Record amount</span><strong>{money(reviewCandidate.amount, reviewCandidate.currency)}</strong></div>
               <div><span>Difference</span><strong>{money(reviewCandidate.amountDelta, reviewCandidate.currency)}</strong></div>
-              <div className="reconciliation-match-record-wide"><span>Match evidence</span><strong>{reviewCandidate.reasons.join(", ") || "Suggested match"}</strong></div>
+              <div className="reconciliation-match-record-wide"><span>Match evidence</span><strong>{matchReasonText(reviewCandidate.reasons, "Suggested match")}</strong></div>
             </div>
             <div className="reconciliation-review-links">
               <Link className="btn small" href={`${base}/records/${reviewCandidate.recordId}`}>View standardised record</Link>

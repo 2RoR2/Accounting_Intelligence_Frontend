@@ -48,8 +48,20 @@ export function resolveHref(href: string | null | undefined, base: string): stri
   if (["workspace", "company", "admin"].includes(first)) {
     return first === area && WORKSPACE_PAGES[area]?.has(second ?? "") ? path : null;
   }
-  if (first === "reports") return `${base}/reports`;
+  if (first === "reports") return reportTabHref(base, second, href);
   return WORKSPACE_PAGES[area]?.has(first) ? `${base}/${path.split("/").filter(Boolean).slice(0, 2).join("/")}` : null;
+}
+
+/**
+ * The Reports tab an API report path names (audit 2026-11-29: every Insights figure opened the plain Reports page, so a
+ * reader landed on whatever tab was first instead of the report behind the figure). The tabs keep their own dates.
+ */
+function reportTabHref(base: string, report: string | undefined, href: string): string {
+  const query = new URLSearchParams(href.split("?")[1]?.split("#")[0] ?? "");
+  const ageing = query.get("type") === "payables" ? "payables-ageing" : "receivables-ageing";
+  const tab = report === "profit-and-loss" || report === "balance-sheet" || report === "general-ledger" || report === "tax-summary"
+    ? report : report === "ageing" ? ageing : null;
+  return tab ? `${base}/reports?tab=${tab}` : `${base}/reports`;
 }
 
 export type Scale = { min: number; max: number; ticks: number[] };

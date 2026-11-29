@@ -27,7 +27,7 @@ const sections = [
 type Section = (typeof sections)[number][0];
 /** Page title follows the sidebar entry that opened the section. */
 const LEDGER_TITLES: Partial<Record<Section, string>> = {
-  accounts: "Chart of accounts", journals: "Journals", general: "General ledger", periods: "Periods & month-end",
+  accounts: "Chart of accounts", journals: "Journals", general: "General ledger", periods: "Periods",
   monthly: "Monthly ledger", trial: "Trial balance", allocations: "Settlement allocations",
 };
 

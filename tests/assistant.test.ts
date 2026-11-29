@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 (globalThis as { React?: typeof React }).React = React;
 import { AnswerView, SourcesList } from "../src/features/common/assistant/answer-view";
 import { FigurePill } from "../src/features/common/figures/figure-pill";
-import { assistantStatus, composerKeyAction, dropListedFacts, formatFactValue, normaliseAnswer, pageFromPath, safeHref, splitAnswer, wireContext } from "../src/features/common/assistant/assistant-logic";
+import { GENERAL_LABEL, RAIL_TOPICS, assistantStatus, composerKeyAction, dropListedFacts, formatFactValue, fullScreenKey, isAskHash, normaliseAnswer, pageFromPath, safeHref, splitAnswer, wireContext } from "../src/features/common/assistant/assistant-logic";
 import { AskButtonView, ExplainThisButton } from "../src/features/common/assistant/assistant-panel";
 import { createAssistantStore, friendlyError, type AssistantClient, type TextStorage } from "../src/features/common/assistant/assistant-store";
 import { mockAsk, mockSuggestions, mockTiming } from "../src/features/common/assistant/mock";
@@ -27,7 +27,7 @@ const answer = (patch: Partial<AssistantAnswer> = {}): AssistantAnswer => ({
   citations: [{ label: "Profit and loss, November 2026", href: "/workspace/reports/profit-and-loss" }, { label: "Supplier bills", href: null }],
   refused: false, fallback: false, suggestions: ["Which bills are due next week?"], auditId: "9f3a1c2e77aa",
   toolsUsed: ["compare_periods"], model: "gpt-oss-20b",
-  kind: "answer", capabilities: [], help: null, closest: [], visual: null, memory: null,
+  kind: "answer", capabilities: [], help: null, closest: [], visual: null, memory: null, sections: null, general: null,
   ...patch,
 });
 
@@ -73,7 +73,7 @@ test("a response is trimmed to the contract: unknown fields, bad hrefs and dupli
   assert.deepEqual(parsed.citations, [{ label: "R", href: null }, { label: "S", href: "/s" }]);
   assert.deepEqual(parsed.suggestions, ["Q1", "Q2", "Q3", "Q4"]);
   assert.deepEqual(normaliseAnswer(null), { answer: "", facts: [], citations: [], refused: false, fallback: false, suggestions: [], auditId: null, toolsUsed: [], model: null,
-    kind: "answer", capabilities: [], help: null, closest: [], visual: null, memory: null });
+    kind: "answer", capabilities: [], help: null, closest: [], visual: null, memory: null, sections: null, general: null });
   const extras = normaliseAnswer({ toolsUsed: ["compare_periods", "x; DROP", 5, "ageing"], model: "gpt-oss-20b" });
   assert.deepEqual(extras.toolsUsed, ["compare_periods", "ageing"]);
   assert.equal(extras.model, "gpt-oss-20b");
@@ -644,11 +644,124 @@ test("the mock plays every answer kind in the contract's shape", async () => {
   mockTiming.scale = 0;
   assert.equal(normaliseAnswer(await mockAsk("hi", {}, "1")).capabilities.length, 4);
   assert.equal(normaliseAnswer(await mockAsk("What is a credit note?", {}, "1")).help?.source, "AccordAI guide");
-  assert.equal(normaliseAnswer(await mockAsk("Tell me a joke", {}, "1")).closest.length, 3);
+  assert.equal(normaliseAnswer(await mockAsk("Forecast our sales", {}, "1")).closest.length, 3);
+  assert.equal(normaliseAnswer(await mockAsk("Tell me a joke", {}, "1")).kind, "smalltalk");
+  assert.equal(normaliseAnswer(await mockAsk("What is working capital?", {}, "1")).kind, "general");
+  assert.equal(normaliseAnswer(await mockAsk("What is our current ratio?", {}, "1")).visual?.kind, "ratio");
+  assert.equal(normaliseAnswer(await mockAsk("How much did we sell this month and which bills are due next week?", {}, "1")).sections?.length, 2);
   assert.equal(normaliseAnswer(await mockAsk("Show sales by customer this month", {}, "1")).visual?.kind, "ranking");
   assert.equal(normaliseAnswer(await mockAsk("Show cash in and out by month", {}, "1")).visual?.kind, "trend");
 });
 
 test("the empty panel offers the full list of what it can answer", () => {
   assert.match(source("features/common/assistant/assistant-panel.tsx"), /See everything I can answer/);
+});
+
+/* ---------- Ask v3: general guidance, ratios, several parts, full screen ---------- */
+
+test("general guidance is labelled as not from the books, whatever label the server sent", () => {
+  const parsed = normaliseAnswer({ kind: "general", answer: "Working capital is current assets minus current liabilities.",
+    general: { label: "From your books!", source: "General accounting knowledge" }, facts: [], citations: [{ label: "General accounting knowledge (AI), not from your books", href: null }] });
+  assert.equal(parsed.kind, "general");
+  assert.deepEqual(parsed.general, { label: GENERAL_LABEL, source: "General accounting knowledge" });
+  const html = renderToStaticMarkup(createElement(AnswerView, { answer: parsed }));
+  assert.match(html, /General guidance, not from your books/);
+  assert.match(html, /ask-general-label/);
+  assert.doesNotMatch(html, /From your books!/);
+  assert.match(html, /saw only your\s+question, never your books/);
+});
+
+test("a general answer's text is never markup", () => {
+  const parsed = normaliseAnswer({ kind: "general", answer: "<img src=x onerror=alert(1)> **bold**", general: {} });
+  const html = renderToStaticMarkup(createElement(AnswerView, { answer: parsed }));
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /&lt;img/);
+});
+
+test("a ratio shows the server's result, its formula and the figures it used", () => {
+  const parsed = normaliseAnswer({
+    kind: "answer", answer: "Your current ratio is {{f3}}.",
+    facts: [
+      { id: "f1", label: "Current assets", value: "84210.40", unit: "MYR", href: "/workspace/reports" },
+      { id: "f2", label: "Current liabilities", value: "45760.15", unit: "MYR", href: "/workspace/reports" },
+      { id: "f3", label: "Current ratio", value: "1.84 : 1", unit: "ratio", href: "/workspace/reports" },
+    ],
+    visual: { kind: "ratio", title: "Current ratio", totalFactId: "f3", formula: "Current ratio = Current assets ÷ Current liabilities",
+      items: [{ factId: "f1", label: "Current assets" }, { factId: "f2", label: "Current liabilities" }, { factId: "f3", label: "Current ratio" }] },
+  });
+  assert.equal(parsed.visual?.formula, "Current ratio = Current assets ÷ Current liabilities");
+  assert.equal(formatFactValue({ value: "1.84 : 1", unit: "ratio" }), "1.84 : 1");
+  assert.equal(formatFactValue({ value: "60.0%", unit: "ratio" }), "60.0%");
+  const html = renderToStaticMarkup(createElement(AnswerView, { answer: parsed }));
+  assert.match(html, /ask-ratio-formula/);
+  assert.match(html, /Current ratio = Current assets ÷ Current liabilities/);
+  assert.match(html, /RM 84,210.40/);
+  assert.match(html, /Worked out by AccordAI from these figures, not by the AI model/);
+});
+
+test("a multi-part answer is drawn as numbered sections, each with its own figures only", () => {
+  const parsed = normaliseAnswer({
+    kind: "answer", answer: "Income is RM 10.00.\n\nWorking capital is ...",
+    facts: [{ id: "f1", label: "Total income", value: "10.00", unit: "MYR", href: "/workspace/reports" }],
+    sections: [
+      { title: "How much did we sell", kind: "answer", text: "Income is {{f1}}.", factIds: ["f1", "f99"], visual: null },
+      { title: "what does it mean?", kind: "general", text: "Working capital is what a business owns short term minus what it owes.", factIds: ["f1"] },
+      { title: "", kind: "answer", text: "" },
+    ],
+  });
+  assert.equal(parsed.sections?.length, 2);
+  assert.deepEqual(parsed.sections?.[0].factIds, ["f1"]); // an unknown fact id is dropped
+  assert.equal(parsed.sections?.[1].label, GENERAL_LABEL);
+  const html = renderToStaticMarkup(createElement(AnswerView, { answer: parsed }));
+  assert.equal((html.match(/class="ask-section /g) ?? []).length, 2);
+  assert.match(html, /ask-section-num[^>]*>1</);
+  assert.match(html, /How much did we sell/);
+  assert.match(html, /General guidance, not from your books/);
+  assert.match(html, /RM 10.00/);
+});
+
+test("sections are ignored on answers that are not from the books", () => {
+  const parsed = normaliseAnswer({ kind: "help", answer: "A bill ...", sections: [{ title: "x", kind: "answer", text: "y" }] });
+  assert.equal(parsed.sections, null);
+});
+
+test("full screen: Ctrl+Shift+F and the #ask deep link", () => {
+  assert.equal(fullScreenKey({ key: "F", ctrlKey: true, shiftKey: true }), true);
+  assert.equal(fullScreenKey({ key: "f", metaKey: true, shiftKey: true }), true);
+  assert.equal(fullScreenKey({ key: "f", ctrlKey: true }), false);
+  assert.equal(fullScreenKey({ key: "f", ctrlKey: true, shiftKey: true, altKey: true }), false);
+  assert.equal(isAskHash("#ask"), true);
+  assert.equal(isAskHash("#ask-full"), true);
+  assert.equal(isAskHash("#asking"), false);
+  assert.equal(isAskHash(""), false);
+});
+
+test("the full-screen chat keeps the conversation; closing returns to the panel next time", async () => {
+  const { client } = fakeClient();
+  const store = createAssistantStore(client, () => memoryStorage());
+  store.mount("u1", "dashboard");
+  await store.settled();
+  assert.equal(store.setExpanded(true), true); // opens straight into full screen
+  assert.equal(store.getState().open, true);
+  assert.equal(store.getState().expanded, true);
+  store.send("Which bills are due?");
+  await store.settled();
+  store.setExpanded(false);
+  assert.equal(store.getState().open, true);
+  assert.equal(store.getState().expanded, false);
+  assert.equal(store.getState().turns.length, 1); // the same turns in both views
+  store.setExpanded(true);
+  store.close();
+  assert.equal(store.getState().expanded, false);
+  assert.equal(store.open({ fullScreen: true }), true);
+  assert.equal(store.getState().expanded, true);
+});
+
+test("the panel has the full-screen button, the rail and Esc back to the panel", () => {
+  const panel = source("features/common/assistant/assistant-panel.tsx");
+  assert.match(panel, /aria-pressed=\{expanded\}/);
+  assert.match(panel, /Open Ask AccordAI full screen/);
+  assert.match(panel, /<AskRail /);
+  assert.match(panel, /if \(assistantStore\.getState\(\)\.expanded\) assistantStore\.setExpanded\(false\);/);
+  for (const topic of RAIL_TOPICS) assert.ok(topic.questions.length >= 2, topic.id);
 });

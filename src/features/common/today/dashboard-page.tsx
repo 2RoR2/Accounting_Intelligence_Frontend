@@ -23,6 +23,7 @@ import {
   DASH_PERIODS, agingFigures, periodRange, periodRows, postedTotals, rm, type DashPeriod, type MoneyFigure,
 } from "@/lib/template-dashboard";
 import type { User } from "@/types";
+import { moneyKpiHref } from "@/lib/dashboard-links";
 
 const ICONS: Record<TileId, LucideIcon> = {
   toReview: FileSearch, needsFixing: ShieldAlert, readyToApprove: ClipboardCheck, waitingApproval: Send,
@@ -141,8 +142,8 @@ export function DashboardPage({ user }: { user: User }) {
   const docs = (recent.data ?? []).slice(0, 6);
   const periodLabel = (value: string) => (range.granularity === "month" ? value.slice(0, 7) : value);
   const outstanding = [
-    { id: "invoicesOutstanding", title: "Outstanding invoices", receivable: true, href: `${base}/records?category=ACCOUNTS_RECEIVABLE` },
-    { id: "billsOutstanding", title: "Outstanding bills", receivable: false, href: `${base}/records?category=ACCOUNTS_PAYABLE` },
+    { id: "invoicesOutstanding", title: "Outstanding invoices", receivable: true, href: moneyKpiHref(base, "invoice", "Outstanding") },
+    { id: "billsOutstanding", title: "Outstanding bills", receivable: false, href: moneyKpiHref(base, "bill", "Outstanding") },
   ];
 
   return (
@@ -245,10 +246,10 @@ export function DashboardPage({ user }: { user: User }) {
         ),
         moneyKpis: (
         <div className="dashboard-reference-kpis" role="group" aria-label="Invoice and bill totals">
-          <MoneyKpi kind="invoice" label="Outstanding" figure={aging.invoicesOutstanding} currency={currency} href={`${base}/records?category=ACCOUNTS_RECEIVABLE`} hint={reportHint} />
-          <MoneyKpi kind="invoice" label="Overdue" figure={aging.invoicesOverdue} currency={currency} href={`${base}/records?category=ACCOUNTS_RECEIVABLE&due=overdue`} hint={reportHint} />
-          <MoneyKpi kind="bill" label="Outstanding" figure={aging.billsOutstanding} currency={currency} href={`${base}/records?category=ACCOUNTS_PAYABLE`} hint={reportHint} />
-          <MoneyKpi kind="bill" label="Overdue" figure={aging.billsOverdue} currency={currency} href={`${base}/records?category=ACCOUNTS_PAYABLE&due=overdue`} hint={reportHint} />
+          <MoneyKpi kind="invoice" label="Outstanding" figure={aging.invoicesOutstanding} currency={currency} href={moneyKpiHref(base, "invoice", "Outstanding")} hint={reportHint} />
+          <MoneyKpi kind="invoice" label="Overdue" figure={aging.invoicesOverdue} currency={currency} href={moneyKpiHref(base, "invoice", "Overdue")} hint={reportHint} />
+          <MoneyKpi kind="bill" label="Outstanding" figure={aging.billsOutstanding} currency={currency} href={moneyKpiHref(base, "bill", "Outstanding")} hint={reportHint} />
+          <MoneyKpi kind="bill" label="Overdue" figure={aging.billsOverdue} currency={currency} href={moneyKpiHref(base, "bill", "Overdue")} hint={reportHint} />
         </div>
         ),
         ...(Object.fromEntries(outstanding.map((panel) => {

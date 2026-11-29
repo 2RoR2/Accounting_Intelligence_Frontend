@@ -42,7 +42,7 @@ export function emptyListHint(type: DocumentType) {
   if (type === "purchase-payment") return `No ${noun} yet. Record one against a bill with New.`;
   if ((SALES_TYPES as readonly string[]).includes(type)) return `No ${noun} yet. Create one with New: what you issue is typed here, not uploaded.`;
   if (type === "bank-transfer") return "No transfers yet. Record a move between your own bank accounts with New.";
-  if (SCANNED_LIST_TYPES.has(type)) return `No ${noun} yet. Captured documents appear here after you approve them in the Inbox, or create one with New.`;
+  if (SCANNED_LIST_TYPES.has(type)) return `No ${noun} yet. Captured documents appear here after you approve them in Documents, or create one with New.`;
   return `No ${noun} yet. Create one with New, or turn an earlier document into one.`;
 }
 

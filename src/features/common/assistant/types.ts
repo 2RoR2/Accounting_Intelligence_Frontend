@@ -39,9 +39,32 @@ export type AssistantAnswer = {
   visual: AssistantVisual | null;
   /** What the answer was built from; sent back with the next question so follow-ups resolve. */
   memory: AssistantMemory | null;
+  /** A question with several parts: one section per part, in order (null for a one-part question). */
+  sections: AssistantSection[] | null;
+  /** Set for general guidance: answered from general accounting knowledge, not from this company's books. */
+  general: AssistantGeneral | null;
 };
 
-export type AnswerKind = "answer" | "help" | "smalltalk" | "unknown" | "refused";
+/**
+ * answer (from the books), help (the AccordAI guide), general (general accounting knowledge, not from the books),
+ * smalltalk (including the off-topic redirect), unknown ("not yet" + closest), refused.
+ */
+export type AnswerKind = "answer" | "help" | "general" | "smalltalk" | "unknown" | "refused";
+
+export type AssistantGeneral = { label: string; source: string };
+
+/** One part of a multi-part answer. `factIds` name facts of the whole answer; `visual` draws only those. */
+export type AssistantSection = {
+  title: string;
+  kind: "answer" | "general" | "help";
+  text: string;
+  factIds: string[];
+  visual: AssistantVisual | null;
+  /** "General guidance, not from your books" on a general section. */
+  label: string | null;
+  help: AssistantHelp | null;
+  citations: AssistantCitation[];
+};
 
 export type AssistantTopic = { id: string; title: string; description: string; examples: string[] };
 
@@ -50,7 +73,7 @@ export type AssistantHelp = { id: string; title: string; source: string; href: s
 export type VisualItem = { factId: string; label: string; sub?: string };
 
 export type AssistantVisual = {
-  kind: "ranking" | "trend" | "table" | "figure";
+  kind: "ranking" | "trend" | "table" | "figure" | "ratio";
   title: string;
   items: VisualItem[];
   totalFactId?: string;
@@ -59,6 +82,8 @@ export type AssistantVisual = {
   months?: string[];
   /** One fact id per month in `months` (trend only). */
   series?: { name: string; factIds: string[] }[];
+  /** Ratio only: how the server worked the result out ("Current ratio = Current assets ÷ Current liabilities"). */
+  formula?: string;
 };
 
 export type AssistantMemory = { tool: string; args: Record<string, string | number | boolean | null> };
@@ -85,6 +110,8 @@ export type OpenAssistantOptions = {
   context?: AssistantContextInput;
   /** When set, the question is sent as soon as the panel opens. */
   question?: string;
+  /** Open as the full-screen chat instead of the side panel. */
+  fullScreen?: boolean;
 };
 
 /** The assistant is off, or not offered to this role: `AI_ASSIST` is off on the backend (403). */

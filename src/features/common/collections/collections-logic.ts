@@ -41,6 +41,20 @@ export interface Overview { asOf: string; stages: StageRange[]; summary: Summary
 export interface OpenInvoice {
   id: string | null; source: string; number: string; date: string; dueDate: string | null; total: string; paid: string;
   outstanding: string; daysOverdue: number; overdue: boolean; bucket: Bucket;
+  /** Typed items only: "invoice" or "debit-note" (older backends leave it out). */
+  documentType?: string | null;
+}
+
+/**
+ * Where an open item opens (audit 2026-11-29: the drawer listed invoice numbers without links). A typed invoice or debit
+ * note opens under Sales, a scanned invoice opens its approved record, an opening balance has no page.
+ */
+export function openInvoiceHref(base: string, invoice: Pick<OpenInvoice, "id" | "source" | "documentType">): string | null {
+  if (!invoice.id) return null;
+  const id = encodeURIComponent(invoice.id);
+  if (invoice.source === "typed") return `${base}/sales/${id}?type=${encodeURIComponent(invoice.documentType || "invoice")}`;
+  if (invoice.source === "scanned") return `${base}/records/${id}`;
+  return null;
 }
 export interface Note {
   id: string; type: NoteType; amount: string | null; promisedDate: string | null; channel: string | null; text: string;
@@ -125,7 +139,7 @@ export function normaliseDetail(raw: unknown): CustomerDetail {
     invoices: (Array.isArray(d.invoices) ? d.invoices : []).map((entry) => {
       const i = record(entry);
       const bucket = (BUCKETS as readonly string[]).includes(text(i.bucket)) ? text(i.bucket) as Bucket : "current";
-      return { id: maybe(i.id), source: text(i.source), number: text(i.number), date: text(i.date), dueDate: maybe(i.dueDate),
+      return { id: maybe(i.id), source: text(i.source), documentType: maybe(i.documentType), number: text(i.number), date: text(i.date), dueDate: maybe(i.dueDate),
         total: amount(i.total), paid: amount(i.paid), outstanding: amount(i.outstanding), daysOverdue: num(i.daysOverdue),
         overdue: i.overdue === true, bucket };
     }),

@@ -22,6 +22,8 @@ export type TextStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export type AssistantState = {
   availability: Availability;
   open: boolean;
+  /** The full-screen chat instead of the side panel (same conversation). */
+  expanded: boolean;
   /** The Ask button / panel host is on screen for an allowed role. */
   hosted: boolean;
   page: string;
@@ -57,7 +59,7 @@ function browserStorage(): TextStorage | null {
 }
 
 export function createAssistantStore(client: AssistantClient = defaultClient, getStorage: () => TextStorage | null = browserStorage) {
-  let state: AssistantState = { availability: "checking", open: false, hosted: false, page: "", pinned: null, turns: [], suggestions: {} };
+  let state: AssistantState = { availability: "checking", open: false, expanded: false, hosted: false, page: "", pinned: null, turns: [], suggestions: {} };
   let storageKey: string | null = null;
   let queued: OpenAssistantOptions | null = null;
   let counter = 0;
@@ -119,7 +121,7 @@ export function createAssistantStore(client: AssistantClient = defaultClient, ge
     try {
       if (storageKey) getStorage()?.removeItem(storageKey);
     } catch { /* optional */ }
-    set({ availability: "off", open: false, turns: [], pinned: null });
+    set({ availability: "off", open: false, expanded: false, turns: [], pinned: null });
   }
 
   async function run(turnId: string) {
@@ -192,6 +194,7 @@ export function createAssistantStore(client: AssistantClient = defaultClient, ge
       return true;
     }
     const patch: Partial<AssistantState> = { open: true };
+    if (options.fullScreen) patch.expanded = true;
     if (options.context) patch.pinned = options.context;
     set(patch);
     void ensureSuggestions(state.page);
@@ -224,9 +227,15 @@ export function createAssistantStore(client: AssistantClient = defaultClient, ge
       if (state.availability === "on") void ensureSuggestions(page);
     },
     open,
-    close: () => set({ open: false }),
+    close: () => set({ open: false, expanded: false }),
     toggle() {
-      return state.open ? (set({ open: false }), false) : open();
+      return state.open ? (set({ open: false, expanded: false }), false) : open();
+    },
+    /** Switch between the side panel and the full-screen chat; the conversation carries over. */
+    setExpanded(expanded: boolean) {
+      if (!state.open) return expanded ? open({ fullScreen: true }) : false;
+      set({ expanded });
+      return true;
     },
     send,
     retry(id: string): boolean {
@@ -256,7 +265,7 @@ export type AssistantStore = ReturnType<typeof createAssistantStore>;
 /** The store the app uses. */
 export const assistantStore = createAssistantStore();
 
-const SERVER_STATE: AssistantState = { availability: "checking", open: false, hosted: false, page: "", pinned: null, turns: [], suggestions: {} };
+const SERVER_STATE: AssistantState = { availability: "checking", open: false, expanded: false, hosted: false, page: "", pinned: null, turns: [], suggestions: {} };
 
 export function useAssistantState(store: AssistantStore = assistantStore): AssistantState {
   return useSyncExternalStore(store.subscribe, store.getState, () => SERVER_STATE);

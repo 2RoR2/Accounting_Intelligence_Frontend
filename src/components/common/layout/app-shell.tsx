@@ -1,40 +1,45 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
 import {
   Activity,
   ArrowLeft,
-  ArrowDownToLine,
-  ArrowUpFromLine,
+  ArrowLeftRight,
   ArrowUp,
   ArrowUpRight,
   Bell,
-  Building2,
-  ChartNoAxesCombined,
   BookOpen,
+  Building2,
+  CalendarCheck,
+  ChartNoAxesCombined,
   ChevronDown,
   CircleHelp,
   ClipboardCheck,
+  FileBarChart,
   FileCheck2,
-  Files,
+  FileScan,
+  Inbox,
+  Landmark,
   LayoutDashboard,
+  LineChart,
   LogOut,
   Menu,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Receipt,
   ScanLine,
   Settings2,
   ShieldCheck,
+  ShoppingCart,
   Sun,
-  Upload,
   Users,
   UserRound,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { activeNavItem, jobNavigation, navHref, navParent, type NavIcon, type NavSection } from "./navigation";
+import { activeNavItem, jobNavigation, navHref, navParent, type NavIcon, type NavItem, type NavSection } from "./navigation";
 import { useAiNav } from "@/features/common/inbox/use-inbox";
 import { ruleSentence } from "@/lib/glossary";
 import { GlobalSearch } from "./global-search";
@@ -73,18 +78,36 @@ const adminNav = [
 ] as const;
 
 // Accountant and local-admin menu by accounting job; the entries live in ./navigation.
-const NAV_ICONS: Record<NavIcon, LucideIcon> = {
-  today: LayoutDashboard, upload: Upload, review: Files, fix: ShieldCheck, approve: ClipboardCheck,
-  bill: ArrowUpFromLine, receipt: FileCheck2, invoice: ArrowDownToLine, records: FileCheck2,
-  "money-in": ArrowDownToLine, "money-out": ArrowUpFromLine, reconcile: ClipboardCheck, contacts: Users,
-  accounts: BookOpen, reports: ChartNoAxesCombined, settings: Settings2, users: Users, rules: ClipboardCheck,
-  audit: Activity, system: ScanLine, profile: UserRound, bank: Building2,
+// One icon per meaning, and no icon used twice at the top level (the collapsed rail shows icons only).
+export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
+  dashboard: LayoutDashboard, // overview of the business
+  "ai-inbox": Inbox, // things the AI wants you to look at (count badge)
+  documents: FileScan, // capture and review what the client sends
+  sales: Receipt, // what the business issues to customers
+  purchases: ShoppingCart, // what the business buys from suppliers
+  bank: Landmark, // bank accounts, money in/out, reconciliation
+  accounting: BookOpen, // the books: chart of accounts, journals, ledger
+  "month-end": CalendarCheck, // close the month, lock periods
+  reports: FileBarChart, // the report catalog and packs
+  insights: LineChart, // AI trends and commentary
+  contacts: Users, // customers and suppliers
+  admin: ShieldCheck, // company admin: approvals, users, rules, audit
+  settings: Settings2,
 };
 // Pages reachable from inside other pages, not from the menu: their breadcrumb title.
 const PAGE_TITLES: Record<string, string> = {
   records: "Approved records", "validation-overview": "Checks overview", evaluation: "Reading accuracy",
-  performance: "Processing performance", help: "Help", ledger: "Accounting",
+  performance: "Processing performance", help: "Help", ledger: "Accounting", catalog: "Catalog & products",
+  myinvois: "MyInvois preparation", profile: "My profile",
 };
+/** Ledger views without a menu entry (the dashboard links to them): breadcrumb "Accounting / <view>". */
+const LEDGER_VIEW_TITLES: Record<string, string> = {
+  monthly: "Monthly ledger", trial: "Trial balance", allocations: "Settlement allocations",
+};
+/** Pop-up labels on the collapsed rail only show on wide screens (below 761px the menu opens full width). */
+const RAIL_MEDIA = "(min-width: 761px)";
+/** Accessible name of a menu link: its label, plus the badge count when there is one. */
+const navName = (label: string, count?: number) => (count !== undefined ? `${label} (${count})` : label);
 
 const navScrollPositions = new Map<string, number>();
 const navMenus = new Map<string, Record<string, boolean>>();
@@ -120,7 +143,8 @@ export function AppShell({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(true);
-  const [peek, setPeek] = useState(false);
+  // The label shown beside a collapsed-rail icon on hover or keyboard focus.
+  const [railTip, setRailTip] = useState<{ label: string; top: number; left: number } | null>(null);
   const [profile, setProfile] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -131,12 +155,49 @@ export function AppShell({
   const [themePreference, setThemePreference] = useState<"light" | "dark" | "system">("system");
   const [darkMode, setDarkMode] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
-  const rail = !pinned && !peek;
+  // Collapsed: icons only, with a label on hover/focus and the sub-pages of a group in a fly-out
+  // (this replaces the old hover "peek" that widened the whole menu, so the labels can be read in place).
+  const rail = !pinned;
   const navScrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const navKey = `accia-nav-scroll:${user.id}`;
 
+  const onRail = () => rail && window.matchMedia(RAIL_MEDIA).matches;
+  const showRailTip = (element: HTMLElement, label: string) => {
+    if (!onRail()) return;
+    const box = element.getBoundingClientRect();
+    setRailTip({ label, top: box.top + box.height / 2, left: box.right + 10 });
+  };
+  /** Hover and focus handlers for one rail icon (plain links and the Help / Switch account buttons). */
+  const railTipProps = (label: string) => ({
+    onMouseEnter: (event: MouseEvent<HTMLElement>) => showRailTip(event.currentTarget, label),
+    onMouseLeave: () => setRailTip(null),
+    onFocus: (event: FocusEvent<HTMLElement>) => showRailTip(event.currentTarget, label),
+    onBlur: () => setRailTip(null),
+  });
+  /** Places a group's fly-out next to its icon, kept inside the window. */
+  const placeFlyout = (element: HTMLElement, item: NavItem) => {
+    if (!onRail()) return;
+    const box = element.getBoundingClientRect();
+    const height = (item.children?.length ?? 0) * 36 + 52;
+    element.style.setProperty("--nav-flyout-top", `${Math.max(8, Math.min(box.top - 6, window.innerHeight - height - 8))}px`);
+    element.style.setProperty("--nav-flyout-left", `${box.right + 6}px`);
+  };
+
+  useEffect(() => {
+    if (!rail) setRailTip(null);
+  }, [rail]);
+
+  useEffect(() => {
+    if (!railTip) return;
+    // A pop-up label can be dismissed without moving focus (WCAG 1.4.13).
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setRailTip(null); };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [railTip]);
+
   function handleNavScroll() {
+    setRailTip(null);
     if (user.role !== "SUPER_ADMIN" && !rail && navRef.current) {
       rememberNavScroll(navKey, navRef.current.scrollTop);
     }
@@ -188,7 +249,6 @@ export function AppShell({
 
   const setSidebarPinned = (next: boolean) => {
     setPinned(next);
-    setPeek(false);
     window.localStorage.setItem("accia-sidebar-pinned", next ? "1" : "0");
   };
 
@@ -280,8 +340,8 @@ export function AppShell({
   // Super admin keeps the platform menu; accountants and local admins get the menu by accounting job.
   const sections: NavSection[] = isAdmin
     ? [
-        { label: "Overview", items: [{ label: "Dashboard", page: "dashboard", icon: "today" }] },
-        { label: "Workspace", items: adminNav.filter((item) => item[1] !== "dashboard").map(([label, page]) => ({ label, page, icon: "today" as const })) },
+        { label: "Overview", items: [{ label: "Dashboard", page: "dashboard" }] },
+        { label: "Workspace", items: adminNav.filter((item) => item[1] !== "dashboard").map(([label, page]) => ({ label, page })) },
       ]
     : jobNavigation(user.role, aiNav.available);
   const adminIcon = (page: string) => adminNav.find((item) => item[1] === page)?.[2] ?? LayoutDashboard;
@@ -295,6 +355,7 @@ export function AppShell({
   const activeItem = activeNavItem(sections, currentPage, searchParams?.toString() ?? "");
   const activeParent = navParent(sections, activeItem);
   const activeHref = activeItem ? navHref(prefix, activeItem) : "";
+  const ledgerView = currentPage === "ledger" && !activeItem ? LEDGER_VIEW_TITLES[searchParams?.get("section") ?? ""] : undefined;
 
   const restoredNav = useRef("");
   useLayoutEffect(() => {
@@ -331,9 +392,15 @@ export function AppShell({
         href: notificationHref,
         time: entry.timestamp,
       }));
+  const unreadNotifications = apiNotifications.filter((notification) => !notification.read).length;
   const alertCount = isAccountant || isCompanyAdmin
-    ? apiNotifications.filter((notification) => !notification.read).length + openExceptions.length
+    ? unreadNotifications + openExceptions.length
     : alerts.length;
+  // What the bell's number is made of, shown in the panel and read by screen readers.
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const alertBreakdown = isAccountant || isCompanyAdmin
+    ? `${plural(unreadNotifications, "unread notification")} · ${plural(openExceptions.length, "open exception")}`
+    : undefined;
 
   return (
     <div
@@ -354,11 +421,7 @@ export function AppShell({
         ref={sidebarRef}
         id="workspace-navigation"
         aria-label="Workspace navigation"
-        className={`sidebar ${open ? "open" : ""} ${rail ? "rail" : ""} ${!pinned && peek ? "peek" : ""}`}
-        onMouseEnter={() => {
-          if (!pinned) setPeek(true);
-        }}
-        onMouseLeave={() => setPeek(false)}
+        className={`sidebar ${open ? "open" : ""} ${rail ? "rail" : ""}`}
       >
         <div className="sidebar-head">
           <Link href="/" className="brand-link" aria-label="Accounting Intelligence">
@@ -395,10 +458,11 @@ export function AppShell({
           </div>
         </button>
         <nav ref={navRef} className={navScrolling ? "is-scrolling" : ""} onScroll={handleNavScroll}>
-          {sections.map((section) => <div className="nav-group" key={section.label || "menu"}>
-            {section.label && section.items.length > 1 && <div className="nav-group-heading">{section.label}</div>}
+          {sections.map((section) => <div className="nav-group" key={section.label || "menu"} role="group" aria-label={section.label || undefined}>
+            {/* The platform menu keeps its headings; the job menu separates its sections with a line. */}
+            {isAdmin && section.label && section.items.length > 1 && <div className="nav-group-heading">{section.label}</div>}
             {section.items.map((item) => {
-              const Icon = isAdmin ? adminIcon(item.page) : NAV_ICONS[item.icon];
+              const Icon = isAdmin || !item.icon ? adminIcon(item.page) : NAV_ICONS[item.icon];
               const countFor = (entry: typeof item) => entry.count === "ai-inbox"
                 ? (aiNav.count > 0 ? aiNav.count : undefined)
                 : entry.count === "exceptions" || (isAdmin && entry.page === "exceptions")
@@ -411,11 +475,18 @@ export function AppShell({
                 const holdsActive = activeParent === item;
                 const expanded = holdsActive || expandedMenus[item.label] !== false;
                 const submenuId = `nav-sub-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+                // On the rail the badge sits on the group icon (e.g. open exceptions on Documents).
+                const groupCount = item.children.reduce((sum, child) => sum + (countFor(child) ?? 0), 0) || undefined;
                 // The group name opens its first page; the chevron opens or closes the group (the team's layout).
-                return <div className="nav-tree-item" key={`${section.label}-${item.label}`}>
+                // On the collapsed rail, hover or focus shows the group's pages in a fly-out instead.
+                return <div className="nav-tree-item" key={`${section.label}-${item.label}`}
+                  onMouseEnter={(event) => placeFlyout(event.currentTarget, item)}
+                  onFocus={(event) => placeFlyout(event.currentTarget, item)}>
                   <div className={`nav-item-row ${holdsActive ? "active" : ""}`}>
-                    <Link href={navHref(prefix, item.children[0])} onClick={() => setOpen(false)} className={`nav-item ${holdsActive ? "active" : ""}`} title={item.label}>
-                      <Icon size={18} /><span>{item.label}</span>
+                    <Link href={navHref(prefix, item.children[0])} onClick={() => setOpen(false)} className={`nav-item ${holdsActive ? "active" : ""}`}
+                      aria-label={rail ? navName(item.label, groupCount) : undefined}>
+                      <Icon size={18} aria-hidden="true" /><span>{item.label}</span>
+                      {groupCount !== undefined && <span className="nav-count nav-rail-count" aria-hidden="true">{groupCount}</span>}
                     </Link>
                     <button type="button" className="nav-chevron-button" aria-expanded={expanded} aria-controls={submenuId} aria-label={`${expanded ? "Collapse" : "Expand"} ${item.label}`}
                       onClick={() => {
@@ -426,12 +497,14 @@ export function AppShell({
                       <ChevronDown size={15} className={`nav-chevron ${expanded ? "expanded" : ""}`} aria-hidden="true" />
                     </button>
                   </div>
-                  {expanded && <div className="nav-submenu" id={submenuId} aria-label={`${item.label} submenu`}>
+                  {/* `rail-only`: a closed group still renders on the rail for its fly-out (hidden on phones, where the menu is full width). */}
+                  {(expanded || rail) && <div className={`nav-submenu${expanded ? "" : " rail-only"}`} id={submenuId} role="group" aria-label={item.label}>
                     {item.children.map((child) => {
                       const active = activeItem === child;
                       const count = countFor(child);
-                      return <Link key={child.label} href={navHref(prefix, child)} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)} className={`nav-subitem ${active ? "active" : ""}`}>
-                        <span>{child.label}</span>{count !== undefined && <span className="nav-count">{count}</span>}
+                      return <Link key={child.label} href={navHref(prefix, child)} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)} className={`nav-subitem ${active ? "active" : ""}`}
+                        aria-label={count !== undefined ? navName(child.label, count) : undefined}>
+                        <span>{child.label}</span>{count !== undefined && <span className="nav-count" aria-hidden="true">{count}</span>}
                       </Link>;
                     })}
                   </div>}
@@ -439,8 +512,9 @@ export function AppShell({
               }
               const active = activeItem === item;
               const count = countFor(item);
-              return <Link key={`${section.label}-${item.label}`} href={navHref(prefix, item)} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)} className={`nav-item ${active ? "active" : ""}`} title={item.label}>
-                <Icon size={18} /><span>{item.label}</span>{count !== undefined && <span className="nav-count">{count}</span>}
+              return <Link key={`${section.label}-${item.label}`} href={navHref(prefix, item)} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)} className={`nav-item ${active ? "active" : ""}`}
+                aria-label={navName(item.label, count)} {...railTipProps(navName(item.label, count))}>
+                <Icon size={18} aria-hidden="true" /><span>{item.label}</span>{count !== undefined && <span className="nav-count" aria-hidden="true">{count}</span>}
               </Link>;
             })}
           </div>)}
@@ -449,24 +523,45 @@ export function AppShell({
           <button
             type="button"
             className="nav-item"
+            aria-label={isAdmin ? "Help & tutorial" : "Help"}
+            {...railTipProps(isAdmin ? "Help & tutorial" : "Help")}
             onClick={() => {
+              setRailTip(null);
               setOpen(false);
               setHelpOpen(true);
             }}
           >
-            <CircleHelp size={18} />
+            <CircleHelp size={18} aria-hidden="true" />
             <span>{isAdmin ? "Help & tutorial" : "Help"}</span>
           </button>
-          <Link href="/login" className="nav-item">
-            <LogOut size={18} />
+          {/* Signs out first (the same logout as the account menu), then opens the sign-in page for the other account.
+              It used to only open /login, which left the current session signed in. */}
+          <button
+            type="button"
+            className="nav-item"
+            aria-label="Switch account"
+            title="Signs you out, then opens the sign-in page"
+            {...railTipProps("Switch account (signs you out)")}
+            onClick={async () => {
+              setRailTip(null);
+              setOpen(false);
+              try { await logout(); } finally { router.push("/login"); }
+            }}
+          >
+            <ArrowLeftRight size={18} aria-hidden="true" />
             <span>Switch account</span>
-          </Link>
+          </button>
           <div className="sidebar-version">
             <span>AccordAI · Accounting Intelligence</span>
             <span>v1.0</span>
           </div>
         </div>
       </aside>
+      {rail && railTip && (
+        <div className="nav-rail-tip" role="tooltip" style={{ top: railTip.top, left: railTip.left }}>
+          {railTip.label}
+        </div>
+      )}
       <div className="app-main">
         <header className="topbar">
           <div className="topbar-left">
@@ -496,13 +591,15 @@ export function AppShell({
                 <ArrowLeft size={17} />
               </button>
             )}
-            <Link className="breadcrumb-home" href={homeHref}>
-              {isAdmin ? "AccordAI Platform" : (user.tenantName || tenant?.name)}
+            {/* The company's short name (the office is in the sidebar), on one line; the full name is the tooltip. */}
+            <Link className="breadcrumb-home" href={homeHref} title={isAdmin ? undefined : (user.tenantName || tenant?.name)}>
+              {isAdmin ? "AccordAI Platform" : workspaceName}
             </Link>
             <span className="crumb-divider">/</span>
             {activeParent && <><span>{activeParent.label}</span><span className="crumb-divider">/</span></>}
+            {!activeParent && ledgerView && <><span>Accounting</span><span className="crumb-divider">/</span></>}
             <strong>
-              {activeItem?.label ?? PAGE_TITLES[currentPage] ?? (isAdmin ? "Overview" : "Dashboard")}
+              {activeItem?.label ?? ledgerView ?? PAGE_TITLES[currentPage] ?? (isAdmin ? "Overview" : "Dashboard")}
             </strong>
           </div>
           {!isAdmin && <GlobalSearch base={`/${prefix}`} />}
@@ -537,7 +634,7 @@ export function AppShell({
             >
               <Bell size={19} />
               {alertCount > 0 && (
-                <span className="notification-badge" aria-label={`${alertCount} unread notifications`}>{alertCount > 99 ? "99+" : alertCount}</span>
+                <span className="notification-badge" aria-label={alertBreakdown ?? `${alertCount} unread notifications`}>{alertCount > 99 ? "99+" : alertCount}</span>
               )}
             </button>
             {notifications && (
@@ -549,10 +646,9 @@ export function AppShell({
                 <div className="notification-heading">
                   <div>
                     <strong>{isAccountant ? "Needs attention" : "Latest activity"}</strong>
+                    {/* The bell's number, split so it matches what it counts (the list shows the newest few). */}
                     <span>
-                      {isAccountant
-                        ? "Open exceptions that need review"
-                        : "Newest workspace updates"}
+                      {alertBreakdown ?? "Newest workspace updates"}
                     </span>
                   </div>
                 </div>

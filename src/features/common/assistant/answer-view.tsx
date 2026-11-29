@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Compass, CornerDownRight, FileText, Info, ShieldAlert } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Calculator, Compass, CornerDownRight, FileText, Info, Lightbulb, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { FigurePill, FigureTable } from "@/features/common/figures/figure-pill";
 import { shortDayLabel, shortFigure, shortMonthLabel, unsigned } from "@/features/common/figures/figures";
 import {
-  FALLBACK_NOTE, REFUSAL_LINE, answerPieces, answerVisual, assistantFigure, dropListedFacts, formatFactValue, resolveVisual, safeHref, totalLabel,
-  type ChangeChart, type RecordTable, type ResolvedVisual,
+  FALLBACK_NOTE, GENERAL_LABEL, REFUSAL_LINE, answerPieces, answerVisual, assistantFigure, dropListedFacts, formatFactValue, resolveVisual, safeHref,
+  sectionAnswer, totalLabel, type ChangeChart, type RecordTable, type ResolvedVisual,
 } from "./assistant-logic";
 import type { AssistantAnswer, AssistantFact, AssistantHelp, AssistantTopic } from "./types";
 
@@ -173,7 +173,41 @@ function ListTable({ visual, onNavigate }: { visual: Extract<Drawn, { kind: "tab
   );
 }
 
-/* ---------- Small talk, the guide and "not yet" ---------- */
+/** A ratio the server worked out: the result, the formula and the figures it used (each linked to its report). */
+function RatioView({ visual, onNavigate }: { visual: Extract<Drawn, { kind: "ratio" }>; onNavigate?: () => void }) {
+  return (
+    <figure className="ask-visual ask-ratio">
+      <figcaption>{visual.title}</figcaption>
+      {visual.result && <p className="ask-ratio-result"><Amount fact={visual.result} onNavigate={onNavigate} /></p>}
+      {visual.formula && (
+        <p className="ask-ratio-formula"><Calculator size={13} aria-hidden="true" /><span>{visual.formula}</span></p>
+      )}
+      {visual.inputs.length > 0 && (
+        <dl className="ask-ratio-inputs">
+          {visual.inputs.map((input) => (
+            <div key={input.fact.id}>
+              <dt>{input.label}</dt>
+              <dd><Amount fact={input.fact} onNavigate={onNavigate} /></dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <p className="ask-ratio-note">Worked out by AccordAI from these figures, not by the AI model.</p>
+    </figure>
+  );
+}
+
+/* ---------- Small talk, the guide, general guidance and "not yet" ---------- */
+
+/** "General guidance, not from your books": the answer comes from general accounting knowledge, not this company. */
+export function GeneralLabel() {
+  return (
+    <p className="ask-general-label">
+      <Lightbulb size={14} aria-hidden="true" />
+      <span>{GENERAL_LABEL}</span>
+    </p>
+  );
+}
 
 /** What the assistant can answer, as topics with example questions to try. */
 export function CapabilitiesCard({ topics, onAsk, disabled }: { topics: AssistantTopic[]; onAsk?: (question: string) => void; disabled?: boolean }) {
@@ -268,7 +302,8 @@ export function SourcesList({ citations, onNavigate }: { citations: AssistantAns
 /** Sources, how it was answered and the audit ref, folded into one line. */
 function AnswerFooter({ answer, onNavigate }: { answer: AssistantAnswer; onNavigate?: () => void }) {
   const sources = answer.citations.length;
-  const how = answer.toolsUsed.length > 0;
+  const general = answer.kind === "general" || Boolean(answer.sections?.some((section) => section.kind === "general"));
+  const how = answer.toolsUsed.length > 0 || general;
   const ref = answer.auditId ? `ref ${answer.auditId.slice(0, 8)}` : null;
   const fallback = answer.fallback && (
     <span className="ask-badge" title="The AI model was unavailable or busy, so this answer was put together from your reports by fixed rules.">
@@ -286,15 +321,66 @@ function AnswerFooter({ answer, onNavigate }: { answer: AssistantAnswer; onNavig
       <details className="ask-how">
         <summary>{summary}</summary>
         <SourcesList citations={answer.citations} onNavigate={onNavigate} />
-        {how && (
+        {answer.toolsUsed.length > 0 && (
           <p>
             Read from your books with {answer.toolsUsed.map((tool) => tool.replaceAll("_", " ")).join(", then ")}.
             {answer.model ? ` Worded by ${answer.model}; every figure is the database's, not the model's.` : " No AI model was used; every figure is the database's."}
           </p>
         )}
+        {general && (
+          <p>
+            The general guidance comes from {answer.model ?? "the AI model"}&apos;s accounting knowledge. It saw only your
+            question, never your books, and it holds no figures of this company.
+          </p>
+        )}
         {ref && <p className="ask-audit">Logged with the figures it used ({ref}).</p>}
       </details>
     </footer>
+  );
+}
+
+/** The body of an answer from the books, the guide or general guidance: label, visual, then the text with figures. */
+function AnswerBody({ answer, onNavigate }: { answer: AssistantAnswer; onNavigate?: () => void }) {
+  const pieces = answerPieces(dropListedFacts(answer.answer, answer.facts), answer.facts);
+  // The server's hint first (ranking, trend, table, ratio); otherwise the shapes read from the fact labels.
+  const drawn = resolveVisual(answer);
+  const visual = drawn ? null : answerVisual(answer);
+  return (
+    <>
+      {answer.kind === "general" && <GeneralLabel />}
+      {answer.kind === "help" && answer.help && <GuideSource help={answer.help} onNavigate={onNavigate} />}
+      {drawn?.kind === "ranking" && <RankingView visual={drawn} onNavigate={onNavigate} />}
+      {drawn?.kind === "trend" && <TrendView visual={drawn} onNavigate={onNavigate} />}
+      {drawn?.kind === "table" && <ListTable visual={drawn} onNavigate={onNavigate} />}
+      {drawn?.kind === "ratio" && <RatioView visual={drawn} onNavigate={onNavigate} />}
+      {drawn?.kind === "figure" && <BigFigure fact={drawn.fact} onNavigate={onNavigate} />}
+      {visual?.kind === "table" && <RecordsView table={visual.table} onNavigate={onNavigate} />}
+      {visual?.kind === "bars" && <BarsView chart={visual.chart} onNavigate={onNavigate} />}
+      {visual?.kind === "figure" && <BigFigure fact={visual.fact} onNavigate={onNavigate} />}
+      {pieces.length > 0 && (
+        <p className="ask-text">
+          {pieces.map((piece, index) => piece.type === "text"
+            ? <span key={index}>{piece.text}</span>
+            : <FigurePill key={index} figure={assistantFigure(piece.fact)} shown={piece.shown} onNavigate={onNavigate} />)}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** A question with several parts: one numbered section per part, each drawn from its own figures only. */
+function SectionsView({ answer, onNavigate }: { answer: AssistantAnswer; onNavigate?: () => void }) {
+  return (
+    <div className="ask-sections">
+      {(answer.sections ?? []).map((section, index) => (
+        <section key={index} className={`ask-section is-${section.kind}`} aria-label={section.title || `Part ${index + 1}`}>
+          {section.title && (
+            <h4 className="ask-section-title"><span className="ask-section-num" aria-hidden="true">{index + 1}</span><span>{section.title}</span></h4>
+          )}
+          <AnswerBody answer={sectionAnswer(answer, section)} onNavigate={onNavigate} />
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -308,10 +394,6 @@ export function AnswerView({ answer, onNavigate, onAsk, disabled }: {
   const refused = answer.refused;
   const kind = refused ? "refused" : answer.kind;
   const unknown = kind === "unknown";
-  const pieces = answerPieces(dropListedFacts(answer.answer, answer.facts), answer.facts);
-  // The server's hint first (ranking, trend, table); otherwise the shapes read from the fact labels.
-  const drawn = resolveVisual(answer);
-  const visual = drawn ? null : answerVisual(answer);
   const reason = answer.answer.trim();
   const followUps = unknown ? answer.suggestions.filter((item) => !answer.closest.includes(item)) : answer.suggestions;
   const label = refused ? "AccordAI cannot help with this" : unknown ? "AccordAI cannot answer this yet" : "AccordAI answer";
@@ -329,21 +411,7 @@ export function AnswerView({ answer, onNavigate, onAsk, disabled }: {
         <NotYet answer={answer} onAsk={onAsk} disabled={disabled} />
       ) : (
         <>
-          {answer.kind === "help" && answer.help && <GuideSource help={answer.help} onNavigate={onNavigate} />}
-          {drawn?.kind === "ranking" && <RankingView visual={drawn} onNavigate={onNavigate} />}
-          {drawn?.kind === "trend" && <TrendView visual={drawn} onNavigate={onNavigate} />}
-          {drawn?.kind === "table" && <ListTable visual={drawn} onNavigate={onNavigate} />}
-          {drawn?.kind === "figure" && <BigFigure fact={drawn.fact} onNavigate={onNavigate} />}
-          {visual?.kind === "table" && <RecordsView table={visual.table} onNavigate={onNavigate} />}
-          {visual?.kind === "bars" && <BarsView chart={visual.chart} onNavigate={onNavigate} />}
-          {visual?.kind === "figure" && <BigFigure fact={visual.fact} onNavigate={onNavigate} />}
-          {pieces.length > 0 && (
-            <p className="ask-text">
-              {pieces.map((piece, index) => piece.type === "text"
-                ? <span key={index}>{piece.text}</span>
-                : <FigurePill key={index} figure={assistantFigure(piece.fact)} shown={piece.shown} onNavigate={onNavigate} />)}
-            </p>
-          )}
+          {answer.sections?.length ? <SectionsView answer={answer} onNavigate={onNavigate} /> : <AnswerBody answer={answer} onNavigate={onNavigate} />}
           {answer.facts.length > 0 && (
             <details className="ask-figs">
               <summary>{answer.facts.length} figure{answer.facts.length === 1 ? "" : "s"} · view</summary>

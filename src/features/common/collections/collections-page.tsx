@@ -14,7 +14,7 @@ import {
 } from "./collections-api";
 import {
   BUCKET_LABEL, PROMISE_LABEL, STAGE_LABEL, ageingSegments, ago, day, describeNote, draftClipboard, isMonth, monthOf,
-  noteBody, plural, reminderBody, rm, wordingText,
+  noteBody, openInvoiceHref, plural, reminderBody, rm, wordingText,
   type Channel, type CustomerDetail, type CustomerRow, type Language, type NoteForm, type Overview, type Stage,
   type StatementsFormat,
 } from "./collections-logic";
@@ -119,14 +119,15 @@ function StatementsControl({ asOf }: { asOf: string }) {
 
 // ---------------------------------------------------------------- the detail drawer
 
-function InvoiceTable({ detail }: { detail: CustomerDetail }) {
+function InvoiceTable({ detail, base }: { detail: CustomerDetail; base: string }) {
   if (detail.invoices.length === 0) return <p className="col-muted">No open invoices.</p>;
   return <div className="col-table-wrap"><table className="col-table">
     <caption className="col-sr">Open invoices of {detail.name}</caption>
     <thead><tr><th scope="col">Invoice</th><th scope="col">Due</th><th scope="col" className="num">Total</th>
       <th scope="col" className="num">Paid or credited</th><th scope="col" className="num">Outstanding</th><th scope="col" className="num">Late</th></tr></thead>
     <tbody>{detail.invoices.map((invoice) => <tr key={`${invoice.source}-${invoice.id ?? invoice.number}`} className={invoice.overdue ? "is-overdue" : ""}>
-      <th scope="row">{invoice.number}<small>{day(invoice.date)}</small></th>
+      <th scope="row">{(() => { const href = openInvoiceHref(base, invoice);
+        return href ? <Link href={href}>{invoice.number}</Link> : invoice.number; })()}<small>{day(invoice.date)}</small></th>
       <td>{day(invoice.dueDate ?? invoice.date)}</td>
       <td className="num">{rm(invoice.total)}</td>
       <td className="num">{Number(invoice.paid) > 0 ? rm(invoice.paid) : "—"}</td>
@@ -287,7 +288,7 @@ function CustomerDrawer({ customerId, asOf, base, onClose, onChanged }: {
         {d.promise && <p className={`col-promise is-${d.promise.status}`}>{PROMISE_LABEL[d.promise.status]}: {rm(d.promise.amount)} by {day(d.promise.promisedDate)}
           {" "}(recorded {day(d.promise.madeOn)} by {d.promise.by}); received since {rm(d.promise.received)}.</p>}
         {d.dispute && <p className="col-promise is-broken">Disputed since {day(d.dispute.since)}: {d.dispute.reason}</p>}
-        <section aria-labelledby={`${titleId}-inv`}><h3 id={`${titleId}-inv`}>Open invoices</h3><InvoiceTable detail={d} /></section>
+        <section aria-labelledby={`${titleId}-inv`}><h3 id={`${titleId}-inv`}>Open invoices</h3><InvoiceTable detail={d} base={base} /></section>
         <section aria-labelledby={`${titleId}-rem`}><h3 id={`${titleId}-rem`}><MessageCircle size={16} aria-hidden="true" /> Reminder draft</h3>
           <ReminderSection detail={d} asOf={asOf} onLogged={changed} /></section>
         <section aria-labelledby={`${titleId}-log`}><h3 id={`${titleId}-log`}>Follow-up log</h3>

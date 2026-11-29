@@ -25,3 +25,9 @@ export function financialReportPath(query: FinancialReportQuery, format?: Report
 export function monthPackPath(period: string) {
   return `/api/reports/month-pack?${new URLSearchParams({ period })}`;
 }
+
+/** The download's file name with its dates, like the other reports (audit 2026-11-29: "balance-sheet.xlsx"). */
+export function financialReportFileName(query: FinancialReportQuery, format: ReportFormat) {
+  const dates = "asOf" in query ? query.asOf : `${query.fromDate}-to-${query.toDate}`;
+  return `${query.report}-${dates}.${format}`;
+}

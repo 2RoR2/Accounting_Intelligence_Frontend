@@ -43,6 +43,7 @@ import {
   Panel,
   SearchInput,
 } from "@/components/common/ui";
+import { matchReasonText } from "./match-reasons";
 
 type ImportColumn = "posted_date" | "value_date" | "description" | "reference" | "debit" | "credit" | "currency";
 const IMPORT_COLUMNS: Array<{ key: ImportColumn; label: string; required: boolean }> = [
@@ -711,7 +712,7 @@ export function MoneyFlowPage({
                 <div><span>Party</span><strong>{selectedCandidate.party ?? "—"}</strong></div>
                 <div><span>Candidate amount</span><strong>{money(selectedCandidate.amount, selectedCandidate.currency)}</strong></div>
                 <div><span>Amount difference</span><strong>{money(selectedCandidate.amountDelta, selectedCandidate.currency)}</strong></div>
-                <div><span>Match evidence</span><strong>{selectedCandidate.reasons.join(", ") || "No reason supplied"}</strong></div>
+                <div><span>Match evidence</span><strong>{matchReasonText(selectedCandidate.reasons, "No reason supplied")}</strong></div>
                 {selectedCandidate.dateDeltaDays !== null && <div><span>Date difference</span><strong>{selectedCandidate.dateDeltaDays} days</strong></div>}
               </div>}
             </div>}

@@ -1,8 +1,8 @@
 /** Pure rules behind the Ask AccordAI panel: link safety, answer parsing, fact formatting, keyboard. */
 import { figureInContext, segmentFigures, type FigureRef } from "@/features/common/figures/figures";
 import type {
-  AnswerKind, AssistantAnswer, AssistantCitation, AssistantContext, AssistantFact, AssistantHelp, AssistantMemory, AssistantStatus,
-  AssistantTopic, AssistantVisual, HistoryTurn, Turn, VisualItem,
+  AnswerKind, AssistantAnswer, AssistantCitation, AssistantContext, AssistantFact, AssistantGeneral, AssistantHelp, AssistantMemory,
+  AssistantSection, AssistantStatus, AssistantTopic, AssistantVisual, HistoryTurn, Turn, VisualItem,
 } from "./types";
 import { MAX_QUESTION_LENGTH } from "./types";
 
@@ -36,19 +36,7 @@ export function normaliseAnswer(raw: unknown): AssistantAnswer {
     seen.add(id);
     facts.push({ id, label: label || "Figure", value, unit: text(fact.unit, 24) || null, href: safeHref(fact.href) });
   }
-  const citations: AssistantCitation[] = [];
-  const citationKeys = new Set<string>();
-  for (const item of Array.isArray(data.citations) ? data.citations : []) {
-    if (!item || typeof item !== "object") continue;
-    const citation = item as Record<string, unknown>;
-    const label = text(citation.label, 160);
-    if (!label) continue;
-    const href = safeHref(citation.href);
-    const key = `${label}|${href ?? ""}`;
-    if (citationKeys.has(key)) continue;
-    citationKeys.add(key);
-    citations.push({ label, href });
-  }
+  const citations = normaliseCitations(data.citations);
   const suggestions = (Array.isArray(data.suggestions) ? data.suggestions : [])
     .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
     .map((item) => item.trim().slice(0, MAX_QUESTION_LENGTH))
@@ -74,10 +62,79 @@ export function normaliseAnswer(raw: unknown): AssistantAnswer {
     closest: questions(data.closest, 3),
     visual: kind === "answer" ? normaliseVisual(data.visual, new Set(facts.map((fact) => fact.id))) : null,
     memory: normaliseMemory(data.memory),
+    sections: kind === "answer" ? normaliseSections(data.sections, new Set(facts.map((fact) => fact.id))) : null,
+    general: kind === "general" ? normaliseGeneral(data.general) : null,
   };
 }
 
-const ANSWER_KINDS = ["answer", "help", "smalltalk", "unknown", "refused"] as const;
+/** The label every general-guidance answer carries, whatever the server sent. */
+export const GENERAL_LABEL = "General guidance, not from your books";
+
+const ANSWER_KINDS = ["answer", "help", "general", "smalltalk", "unknown", "refused"] as const;
+
+function normaliseCitations(value: unknown): AssistantCitation[] {
+  const citations: AssistantCitation[] = [];
+  const keys = new Set<string>();
+  for (const item of Array.isArray(value) ? value : []) {
+    if (!item || typeof item !== "object") continue;
+    const citation = item as Record<string, unknown>;
+    const label = text(citation.label, 160);
+    if (!label) continue;
+    const href = safeHref(citation.href);
+    const key = `${label}|${href ?? ""}`;
+    if (keys.has(key)) continue;
+    keys.add(key);
+    citations.push({ label, href });
+  }
+  return citations;
+}
+
+function normaliseGeneral(value: unknown): AssistantGeneral {
+  const general = record(value);
+  return { label: GENERAL_LABEL, source: text(general?.source, 80) || "General accounting knowledge" };
+}
+
+/** Sections of a multi-part answer. A section may only name facts the answer carries; others are dropped. */
+function normaliseSections(value: unknown, known: Set<string>): AssistantSection[] | null {
+  if (!Array.isArray(value)) return null;
+  const sections = value.flatMap((entry): AssistantSection[] => {
+    const section = record(entry);
+    const body = text(section?.text, 4000);
+    if (!section || !body) return [];
+    const kind = (["answer", "general", "help"] as const).find((item) => item === section.kind) ?? "answer";
+    const factIds = (Array.isArray(section.factIds) ? section.factIds : []).map((id) => text(id, 40)).filter((id) => known.has(id));
+    return [{
+      title: text(section.title, 200),
+      kind,
+      text: body,
+      factIds,
+      visual: kind === "answer" ? normaliseVisual(section.visual, new Set(factIds)) : null,
+      label: kind === "general" ? GENERAL_LABEL : null,
+      help: kind === "help" ? normaliseHelp(section.help) : null,
+      citations: normaliseCitations(section.citations),
+    }];
+  }).slice(0, 3);
+  return sections.length ? sections : null;
+}
+
+/** A section as an answer of its own (its facts and visual only), so it is drawn with the same pieces. */
+export function sectionAnswer(answer: AssistantAnswer, section: AssistantSection): AssistantAnswer {
+  const ids = new Set(section.factIds);
+  return {
+    ...answer,
+    answer: section.text,
+    facts: answer.facts.filter((fact) => ids.has(fact.id)),
+    citations: section.citations,
+    kind: section.kind === "answer" ? "answer" : section.kind,
+    visual: section.visual,
+    help: section.help,
+    general: section.kind === "general" ? { label: GENERAL_LABEL, source: "General accounting knowledge" } : null,
+    sections: null,
+    suggestions: [],
+    capabilities: [],
+    closest: [],
+  };
+}
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
@@ -108,7 +165,7 @@ function normaliseHelp(value: unknown): AssistantHelp | null {
 /** A visual is kept only when every fact it names came back, so a drawn number is always a fact's own value. */
 function normaliseVisual(value: unknown, known: Set<string>): AssistantVisual | null {
   const visual = record(value);
-  if (!visual || !["ranking", "trend", "table", "figure"].includes(visual.kind as string)) return null;
+  if (!visual || !["ranking", "trend", "table", "figure", "ratio"].includes(visual.kind as string)) return null;
   const items = (Array.isArray(visual.items) ? visual.items : []).flatMap((entry): VisualItem[] => {
     const item = record(entry);
     const factId = text(item?.factId, 40);
@@ -129,6 +186,8 @@ function normaliseVisual(value: unknown, known: Set<string>): AssistantVisual | 
   const columns = questions(visual.columns, 4);
   if (columns.length) out.columns = columns;
   if (series.length) { out.months = months; out.series = series; }
+  const formula = text(visual.formula, 160);
+  if (out.kind === "ratio" && formula) out.formula = formula;
   if (out.kind === "trend" ? !series.length : !items.length) return null;
   return out;
 }
@@ -225,7 +284,8 @@ function groupThousands(value: string): string {
  */
 export function formatFactValue(fact: Pick<AssistantFact, "value" | "unit">): string {
   const unit = fact.unit?.trim();
-  if (!unit || /^(count|date|text)$/i.test(unit)) return fact.value;
+  // "ratio" is a result the server worked out ("60.0%", "2.00 : 1"): shown exactly as sent.
+  if (!unit || /^(count|date|text|ratio)$/i.test(unit)) return fact.value;
   const lower = fact.value.toLowerCase();
   if (lower.startsWith(unit.toLowerCase()) || lower.endsWith(unit.toLowerCase())) return fact.value;
   if (unit === "%") return `${fact.value}%`;
@@ -293,7 +353,7 @@ export const REFUSAL_LINE = "I can't post, pay, send or calculate tax. I can ans
 /** Units that are figures (pills, the big number). Dates and names stay words. */
 export function isFigureFact(fact: Pick<AssistantFact, "unit">): boolean {
   const unit = fact.unit?.trim() ?? "";
-  return /^(count|%|percent)$/i.test(unit) || CURRENCY_UNIT.test(unit);
+  return /^(count|%|percent|ratio)$/i.test(unit) || CURRENCY_UNIT.test(unit);
 }
 
 /** A fact as a pill or table figure, printed exactly as the server prints it into the text, with a safe link only. */
@@ -424,7 +484,8 @@ export type ResolvedVisual =
   | { kind: "ranking"; title: string; rows: RankRow[]; total: AssistantFact | null }
   | { kind: "table"; title: string; rows: RankRow[]; total: AssistantFact | null; columns: string[] }
   | { kind: "trend"; title: string; months: TrendMonth[]; names: string[] }
-  | { kind: "figure"; title: string; fact: AssistantFact };
+  | { kind: "figure"; title: string; fact: AssistantFact }
+  | { kind: "ratio"; title: string; formula: string; inputs: { fact: AssistantFact; label: string }[]; result: AssistantFact | null };
 
 const amountOf = (fact: AssistantFact) => {
   const value = Number(fact.value);
@@ -459,6 +520,10 @@ export function resolveVisual(answer: Pick<AssistantAnswer, "facts" | "visual" |
   });
   if (!rows.length) return null;
   if (visual.kind === "figure") return { kind: "figure", title: visual.title, fact: rows[0].fact };
+  if (visual.kind === "ratio") {
+    const inputs = rows.filter((row) => row.fact.id !== total?.id).map((row) => ({ fact: row.fact, label: row.label }));
+    return { kind: "ratio", title: visual.title, formula: visual.formula ?? "", inputs, result: total };
+  }
   const largest = Math.max(0, ...rows.map((row) => amountOf(row.fact)));
   const sized = rows.map((row) => ({ ...row, width: largest > 0 ? amountOf(row.fact) / largest : 0 }));
   if (visual.kind === "table") return { kind: "table", title: visual.title, rows: sized, total, columns: visual.columns ?? [] };
@@ -475,3 +540,23 @@ export function answerVisual(answer: Pick<AssistantAnswer, "facts" | "refused">)
   const figures = answer.facts.filter(isFigureFact);
   return figures.length === 1 ? { kind: "figure", fact: figures[0] } : null;
 }
+
+/* ---------- Full-screen chat ---------- */
+
+/** Ctrl+Shift+F (Cmd+Shift+F on a Mac) switches between the side panel and the full-screen chat. */
+export function fullScreenKey(event: { key: string; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean }): boolean {
+  return Boolean((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "f");
+}
+
+/** The deep link to the full-screen chat: any page with `#ask` (for example `/workspace/today#ask`). */
+export function isAskHash(hash: string): boolean {
+  return /^#ask(?:-full)?$/i.test(hash.trim());
+}
+
+/** Questions to try in the full-screen rail. Each is answered from the books, the guide or general guidance. */
+export const RAIL_TOPICS: { id: string; title: string; questions: string[] }[] = [
+  { id: "health", title: "Ratios and health", questions: ["What is our current ratio?", "What is our gross margin this year?", "What are our debtor days?", "What is our working capital?"] },
+  { id: "next", title: "What to do next", questions: ["What should I do next?", "Who should we chase first?", "Can we close the month?", "Why did profit drop this month?"] },
+  { id: "explain", title: "Accounting explained", questions: ["What is working capital?", "How do I treat a prepayment?", "What documents should I keep for an audit?", "What is MyInvois?"] },
+  { id: "multi", title: "Several at once", questions: ["How much did we sell this month and which bills are due next week?", "What is our working capital and what does it mean?"] },
+];

@@ -38,6 +38,10 @@ import {
 } from "@/components/common/ui";
 import { isDueWindow, lockedCategory, recordFilterLabel } from "@/lib/today";
 
+/** The category filter in the table's words ("AR"/"AP" in the rows), not "ACCOUNTS RECEIVABLE". */
+export const categoryLabel = (category: string) =>
+  category === "ACCOUNTS_RECEIVABLE" ? "Receivables (AR)" : category === "ACCOUNTS_PAYABLE" ? "Payables (AP)" : category.replaceAll("_", " ");
+
 export function RecordDetail({
   record,
   support = false,
@@ -138,8 +142,6 @@ export function RecordsPage({
     if (requestedCategory === "ACCOUNTS_PAYABLE" || requestedCategory === "ACCOUNTS_RECEIVABLE") setCategory(requestedCategory);
   }, [requestedCategory]);
   const [date, setDate] = useState("");
-  const [validation, setValidation] = useState("");
-  const [status, setStatus] = useState("");
   const [detail, setDetail] = useState<StandardisedRecord | SupportViewRecord>();
   const [support, setSupport] = useState("");
   const [reason, setReason] = useState("");
@@ -180,13 +182,11 @@ export function RecordsPage({
         .includes(search.toLowerCase()) &&
       (!supplier || (r.extraction.fields.supplier?.value ?? "") === supplier) &&
       (fixedCategory !== null || !category || r.category === category) &&
-      (!date || (r.extraction.fields.date?.value ?? "") === date) &&
-      (!validation || r.validation === validation) &&
-      (!status || r.status === status),
+      (!date || (r.extraction.fields.date?.value ?? "") === date),
   );
   const currentList = data?.queryKey === queryKey;
   const eligible = canPost && currentList ? records : [];
-  const selection = useBulkSelection(eligible.map((record) => record.id), JSON.stringify([queryKey, search, supplier, category, date, validation, status]));
+  const selection = useBulkSelection(eligible.map((record) => record.id), JSON.stringify([queryKey, search, supplier, category, date]));
   const confirmTotals = postingSelectionTotals(confirmRecords.map((record) => ({
     amount: record.totalAmount ?? record.extraction.fields.total?.value,
     currency: record.currency ?? record.extraction.fields.currency?.value,
@@ -388,6 +388,7 @@ export function RecordsPage({
               value={fixedCategory ?? category}
               onChange={setCategory}
               options={["ACCOUNTS_RECEIVABLE", "ACCOUNTS_PAYABLE"]}
+              format={categoryLabel}
               disabled={fixedCategory !== null}
               title={fixedCategory ? "Fixed by the link you opened. Use \"Show all approved records\" to change it." : undefined}
             />
@@ -407,18 +408,8 @@ export function RecordsPage({
               value={date}
               onChange={(e) => setDate(e.target.value)}
             />
-            <Filter
-              label="Validation"
-              value={validation}
-              onChange={setValidation}
-              options={["PASSED"]}
-            />
-            <Filter
-              label="Statuses"
-              value={status}
-              onChange={setStatus}
-              options={["COMPLETED"]}
-            />
+            {/* Audit 2026-11-29: "Validation: PASSED" and "Statuses: COMPLETED" were removed: every approved record
+                passed and is completed, so the two filters could not narrow the list. */}
           </div>
           {canPost && <BulkControls selection={selection} eligibleCount={eligible.length} busy={posting}>
             <button className="btn primary" type="button" disabled={posting || !selection.ids.length} onClick={() => {

@@ -15,6 +15,10 @@ import { DocumentTabBar } from "@/features/common/documents/document-tab-bar";
 import { reviewTabs } from "@/features/common/documents/document-tabs";
 import { bulkResultSummary, saveApprovedToRecords, savedToRecordsSummary } from "@/features/common/bulk-selection";
 import { standardiseDocument } from "@/lib/api/record.service";
+import { acknowledgeFraud, getDocumentFraud } from "@/lib/api/inbox.service";
+import { approveAnywayCodes, type FraudResult } from "@/features/common/inbox/inbox-contract";
+import { ApproveAnywayDialog, ShieldFlagList, hasFraudWarnings } from "@/features/common/inbox/shield";
+import { fraudWarningsOf } from "./approval-fraud";
 import {
   Badge,
   ErrorState,
@@ -42,16 +46,21 @@ export function ApprovalQueuePage({ user }: { user: User }) {
   const [bulkSummary, setBulkSummary] = useState("");
   const [bulkError, setBulkError] = useState("");
   const [confirm, setConfirm] = useState<Array<{ documentId: string; expectedContentRevision: number; number: string }>>([]);
+  // Audit 2026-11-29: a document Fraud Shield flags (e.g. a possible duplicate) was approved here in one click, with no
+  // warning. The queue now shows the flags and asks for the same "approve anyway" reason as the document page.
+  const [anyway, setAnyway] = useState<{ documentId: string; revision: number } | null>(null);
 
   const { data, error, loading, refresh } = useResource(async () => {
     const docs = await getDocuments(user, { status: "IN_REVIEW" });
     return Promise.all(docs.map(async (doc) => {
-      const [extraction, reviews, validation] = await Promise.all([
+      const [extraction, reviews, validation, fraud] = await Promise.all([
         getExtraction(user, doc.id).catch(() => null),
         getDocumentReviews(doc.id).catch(() => null),
         getValidationReport(user, doc.id).catch(() => null),
+        // Off (AI_ASSIST off) or failed: no flags, as on the document page; approval still works.
+        getDocumentFraud(doc.id).catch((): FraudResult | null => null),
       ]);
-      return { doc, extraction, reviews, validation };
+      return { doc, extraction, reviews, validation, fraud };
     }));
   }, `approval-queue:${user.id}`);
   useEffect(() => {
@@ -59,12 +68,15 @@ export function ApprovalQueuePage({ user }: { user: User }) {
     return () => window.clearInterval(timer);
   }, [refresh]);
 
-  async function decide(documentId: string, decision: "approved" | "rejected" | "returned", revision: number) {
+  async function decide(documentId: string, decision: "approved" | "rejected" | "returned", revision: number,
+    anywayReason?: { codes: string[]; reason: string }) {
     setBusyId(documentId);
     setMessage("");
     setDecisionError("");
     try {
-      await decideDocumentReview(documentId, decision, note.trim() || defaultNote(decision), revision);
+      if (anywayReason) await acknowledgeFraud(documentId, anywayReason.codes, anywayReason.reason);
+      const fallback = anywayReason ? `Approved anyway: ${anywayReason.reason.trim().slice(0, 300)}` : defaultNote(decision);
+      await decideDocumentReview(documentId, decision, note.trim() || fallback, revision);
       if (decision === "approved") {
         // An approved document is saved to records straight away, so it shows in "Approved, not posted yet".
         const saved = await saveApprovedToRecords([documentId], (id) => standardiseDocument(user, id));
@@ -87,17 +99,19 @@ export function ApprovalQueuePage({ user }: { user: User }) {
       .toLowerCase()
       .includes(search.toLowerCase()),
   ).map((row) => {
-    const { doc, extraction, reviews, validation } = row;
+    const { doc, extraction, reviews, validation, fraud } = row;
+    const warnings = fraudWarningsOf(fraud);
     const revision = doc.contentRevision ?? extraction?.contentRevision;
     const canDecide = canDecideReview(user, doc, reviews);
     const canApprove = canDecide && validation?.validationStatus === "PASS" && validation.coverageComplete !== false;
     // Bug b (24 Nov demo): the Approve button was greyed out with no reason.
     const blockers = canApprove ? [] : approvalBlockers({ canDecide, ownSubmission: reviews?.submissions?.[0]?.submittedBy === user.id,
       report: validation, blocking: validationSummary(validation?.results ?? []).blocking });
-    return { ...row, revision, canApprove, blockers, selectionKey: `${doc.id}:${revision}` };
+    return { ...row, revision, canApprove, blockers, warnings, selectionKey: `${doc.id}:${revision}` };
   });
   const canBulkApprove = user.role === "LOCAL_ADMIN";
-  const eligible = canBulkApprove ? rows.filter((row) => row.canApprove && !!row.revision) : [];
+  // A flagged document needs its own reason, so bulk approve leaves it out.
+  const eligible = canBulkApprove ? rows.filter((row) => row.canApprove && !!row.revision && row.warnings.length === 0) : [];
   const selection = useBulkSelection(eligible.map((row) => row.selectionKey), `${user.id}:${search}`);
 
   async function approveSelected() {
@@ -163,7 +177,7 @@ export function ApprovalQueuePage({ user }: { user: User }) {
             : "Nothing is waiting for approval. Documents appear here when an accountant submits them."}</p></div>
         ) : (
           <div className="approval-list">
-            {rows.map(({ doc, extraction, reviews, revision, canApprove, blockers, selectionKey }) => {
+            {rows.map(({ doc, extraction, reviews, revision, canApprove, blockers, warnings, selectionKey }) => {
               const changes = changeList(extraction);
               const submitted = reviews?.submissions?.[0];
               const busy = !!busyId || bulkBusy;
@@ -179,7 +193,7 @@ export function ApprovalQueuePage({ user }: { user: User }) {
                     </div>
                     <Badge>{(doc.kind || doc.type || "DOCUMENT").replaceAll("_", " ")}</Badge>
                     {canBulkApprove && <input type="checkbox" aria-label={`Select ${doc.code || doc.name}`} checked={checked}
-                      disabled={busy || !canApprove || !revision || (selection.atLimit && !checked)}
+                      disabled={busy || !canApprove || !revision || warnings.length > 0 || (selection.atLimit && !checked)}
                       onChange={() => selection.toggle(selectionKey)} />}
                   </header>
                   <dl>
@@ -189,6 +203,10 @@ export function ApprovalQueuePage({ user }: { user: User }) {
                       ? money(amount) : decimalDisplay(amount, currency)}</dd></div>
                     <div><dt>Submitted</dt><dd>{submitted ? `${formatDate(submitted.createdAt)}${submitted.note ? ` · ${submitted.note}` : ""}` : formatDate(doc.createdAt)}</dd></div>
                   </dl>
+                  {warnings.length > 0 && <div className="notice danger approval-fraud" role="note" aria-label={`Fraud Shield warnings for ${doc.code || doc.name}`}>
+                    <strong>Fraud Shield: {warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`}.</strong> Approving asks why it is safe.
+                    <ShieldFlagList flags={warnings} prefix={base.slice(1)} />
+                  </div>}
                   <div className="approval-changes">
                     <h3>Changes made</h3>
                     {changes.length === 0 ? (
@@ -207,7 +225,8 @@ export function ApprovalQueuePage({ user }: { user: User }) {
                     )}
                   </div>
                   <div className="row-actions">
-                    <button type="button" className="btn primary small" disabled={busy || !canApprove} onClick={() => decide(doc.id, "approved", revision ?? 1)}><CheckCircle2 size={14} /> Approve</button>
+                    <button type="button" className="btn primary small" disabled={busy || !canApprove} onClick={() => hasFraudWarnings({ status: "on", flags: warnings })
+                      ? setAnyway({ documentId: doc.id, revision: revision ?? 1 }) : decide(doc.id, "approved", revision ?? 1)}><CheckCircle2 size={14} /> {warnings.length ? "Approve anyway…" : "Approve"}</button>
                     <button type="button" className="btn small" disabled={busy} onClick={() => decide(doc.id, "returned", revision ?? 1)}><RotateCcw size={14} /> Return</button>
                     <button type="button" className="btn small danger" disabled={busy} onClick={() => decide(doc.id, "rejected", revision ?? 1)}><XCircle size={14} /> Reject</button>
                     <Link className="btn small" href={`${base}/documents/${doc.id}`}><ExternalLink size={14} /> Open file</Link>
@@ -220,6 +239,12 @@ export function ApprovalQueuePage({ user }: { user: User }) {
           </div>
         )}
       </Panel>
+      {anyway && (() => {
+        const flags = rows.find((row) => row.doc.id === anyway.documentId)?.warnings ?? [];
+        return <ApproveAnywayDialog flags={flags} prefix={base.slice(1)} busy={!!busyId} onCancel={() => setAnyway(null)}
+          onConfirm={(reason) => { const target = anyway; setAnyway(null);
+            void decide(target.documentId, "approved", target.revision, { codes: approveAnywayCodes(flags), reason }); }} />;
+      })()}
       {confirm.length > 0 && (
         <Modal title="Approve selected documents" onClose={() => setConfirm([])} closeDisabled={bulkBusy}>
           <div className="panel-body">

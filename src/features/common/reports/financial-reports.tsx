@@ -10,6 +10,7 @@ import { getAccountingPeriods } from "@/lib/api/ledger.service";
 import { downloadFinancialReport, downloadMonthPack, getFinancialReport } from "@/lib/api/reports.service";
 import { ExportButtons } from "./export-buttons";
 import { FinancialReportTable } from "./financial-report-tables";
+import { defaultPackPeriod } from "./report-pack-logic";
 import "@/styles/report-pack.css";
 
 const malaysiaTime = "Asia/Kuala_Lumpur";
@@ -107,7 +108,8 @@ export function MonthPack() {
   const { data, error, refresh } = useResource(getAccountingPeriods, "month-pack-periods");
   const [period, setPeriod] = useState("");
   const { downloading, downloadError, save } = useReportDownload();
-  const selected = data?.some(({ periodCode }) => periodCode === period) ? period : "";
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
+  const selected = data?.some(({ periodCode }) => periodCode === period) ? period : defaultPackPeriod(data ?? [], today);
   const periods = [...(data ?? [])].sort((a, b) => b.periodCode.localeCompare(a.periodCode));
 
   function exportPack(event: FormEvent<HTMLFormElement>) {
@@ -121,7 +123,6 @@ export function MonthPack() {
     {data && (periods.length > 0 ? <form className="report-toolbar report-date-filters" onSubmit={exportPack} aria-busy={downloading}>
       <Field label="Accounting period *">
         <select required value={selected} disabled={downloading} onChange={(event) => setPeriod(event.target.value)}>
-          <option value="">Select a period</option>
           {periods.map(({ id, periodCode, startsOn, endsOn }) => <option key={id} value={periodCode}>
             {`${periodCode} (${startsOn} to ${endsOn})`}
           </option>)}

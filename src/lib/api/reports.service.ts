@@ -1,5 +1,5 @@
 import { download, get } from "./client";
-import { financialReportPath, monthPackPath, type FinancialReportQuery, type ReportFormat } from "./financial-report-query";
+import { financialReportFileName, financialReportPath, monthPackPath, type FinancialReportQuery, type ReportFormat } from "./financial-report-query";
 import type { User } from "@/types";
 
 export type AccountingReport = { key: string; title: string; count: number };
@@ -101,7 +101,7 @@ export async function getFinancialReport(query: FinancialReportQuery): Promise<F
 }
 
 export function downloadFinancialReport(query: FinancialReportQuery, format: ReportFormat) {
-  return download(financialReportPath(query, format), `${query.report}.${format}`);
+  return download(financialReportPath(query, format), financialReportFileName(query, format));
 }
 
 export function downloadMonthPack(period: string) {
