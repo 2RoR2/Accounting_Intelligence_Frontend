@@ -328,12 +328,17 @@ export function documentStatusLabel(status: string | null | undefined, ready: bo
   return ready && (key === "EXTRACTED" || key === "CORRECTED") ? readyLabel(role) : statusLabel(status);
 }
 
+/** A badge tone, drawn from the semantic tokens in styles/finance.css: green = matched/paid/posted,
+ *  red = clay (exceptions, overdue, failures), amber = waiting, ai = AI-suggested, neutral = everything else. */
+export type BadgeTone = "green" | "red" | "amber" | "ai" | "neutral";
+
 /** Badge colour from the raw status, so relabelling never changes the meaning of a colour. */
-export function statusTone(status: string | null | undefined): "green" | "red" | "amber" | "neutral" {
+export function statusTone(status: string | null | undefined): BadgeTone {
   const value = String(status ?? "").toUpperCase();
-  if (/ACTIVE|PASS|COMPLETED|APPROVED|VALIDATED|STANDARDISED|RESOLVED|CONFIRMED|MATCHED|SUCCEEDED|^VALID$|^EXTRACTED$/.test(value) && !/UNMATCHED/.test(value)) return "green";
-  if (/FAIL|REJECT|SUSPEND|DISABLED|DEAD_LETTER|HIGH$/.test(value)) return "red";
-  if (/PENDING|INVITED|EXCEPTION|LOW|WARNING|REVIEW|CORRECTED|PROPOSED|RETRY/.test(value)) return "amber";
+  if (/ACTIVE|PASS|COMPLETED|APPROVED|VALIDATED|STANDARDISED|RESOLVED|CONFIRMED|MATCHED|POSTED|PAID|SUCCEEDED|^VALID$|^EXTRACTED$/.test(value) && !/UNMATCHED|UNPAID|UNPOSTED/.test(value)) return "green";
+  if (/FAIL|REJECT|SUSPEND|DISABLED|DEAD_LETTER|EXCEPTION|OVERDUE|HIGH$/.test(value)) return "red";
+  if (/PROPOSED|SUGGESTED/.test(value)) return "ai";
+  if (/PENDING|INVITED|LOW|WARNING|REVIEW|CORRECTED|RETRY/.test(value)) return "amber";
   return "neutral";
 }
 

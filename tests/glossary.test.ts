@@ -79,8 +79,14 @@ test("statuses read as accountant words and keep their colour", () => {
   assert.equal(statusLabel("SOMETHING_ELSE"), "Something else");
   assert.equal(statusLabel(""), "Unknown");
   assert.equal(statusTone("FAILED"), "red");
-  assert.equal(statusTone("EXCEPTION"), "amber");
+  // Exceptions and overdue items are clay ("red" class); AI proposals take the AI accent.
+  assert.equal(statusTone("EXCEPTION"), "red");
+  assert.equal(statusTone("OVERDUE"), "red");
   assert.equal(statusTone("COMPLETED"), "green");
+  assert.equal(statusTone("POSTED"), "green");
+  assert.equal(statusTone("UNPOSTED"), "neutral");
+  assert.equal(statusTone("PROPOSED"), "ai");
+  assert.equal(statusTone("IN_REVIEW"), "amber");
   assert.equal(statusTone("UNMATCHED"), "neutral");
 });
 

@@ -27,7 +27,7 @@ import type { BankReconciliationCandidate, BankMoneyTransactionDetail, User } fr
 import { decimalDisplay as money } from "@/lib/api/document-contract";
 import { BankLineActions, BankLineDocumentLink, PaymentJournalTable } from "./bank-line-actions";
 import {
-  bankLineStatusLabel, bankPaymentNotPosted, canReviewBankCandidate, isUnallocated,
+  bankLineNeedsAttention, bankLineStatusLabel, bankPaymentNotPosted, canReviewBankCandidate, isUnallocated,
   PAYMENT_NOT_POSTED, PAYMENT_WAITING_FOR_ADMIN,
 } from "./allocation-logic";
 import { autoMapColumns, headerMatchesField, IMPORT_COLUMNS, importMappingForPreview, type ImportColumn } from "./import-mapping";
@@ -303,7 +303,7 @@ export function ReconciliationPage({ user }: { user: User }) {
       <div className="bank-transaction-toolbar"><SearchInput value={transactionSearch} onChange={setTransactionSearch} placeholder="Search transactions" /><div className="bank-transaction-filters">{([['all','All'],['money_in','Money In'],['money_out','Money Out']] as const).map(([value,label]) => <button key={value} className={transactionView === value ? "active" : ""} onClick={() => setTransactionView(value)}>{label}</button>)}</div><span className="bank-transaction-count">{visibleRows.length} transactions</span></div>
       <div className="bank-transaction-workspace">
         <div className="bank-transaction-list">
-          {visibleRows.map((row) => <button className={`bank-transaction-row ${selectedRowId === row.id ? "selected" : ""}`}
+          {visibleRows.map((row) => <button className={`bank-transaction-row ${selectedRowId === row.id ? "selected" : ""}${bankLineNeedsAttention(row) ? " is-attention" : ""}`}
             key={row.id} disabled={openingReview} onClick={() => setSelectedRowId(row.id)}>
             <span>{row.postedDate}</span><strong>{row.description || "Bank transaction"}</strong>
             <b className={row.direction === "money_in" ? "in" : "out"}>{row.direction === "money_in" ? "+" : "-"}{money(row.amount, row.currency)}</b>
@@ -338,11 +338,11 @@ export function ReconciliationPage({ user }: { user: User }) {
       {!loading && rows.length > 0 && <div className="reconciliation-list">
         {rows.map((row) => {
           const candidates = (row.candidates ?? []).filter((candidate) => candidate.status === "proposed");
-          if (candidates.length === 0) return <div className="reconciliation-card" key={row.id}>
+          if (candidates.length === 0) return <div className={`reconciliation-card${row.status === "needs_review" ? " is-attention" : ""}`} key={row.id}>
             <div className="reconciliation-card-heading"><div><strong>{row.description || "Bank transaction"}</strong><span>{row.postedDate} · {row.direction === "money_in" ? "Money In" : "Money Out"}</span></div><Badge>{row.status === "needs_review" ? "NEEDS REVIEW" : row.status === "matched" ? "MATCHED" : "UNRECONCILED"}</Badge></div>
             <div className="reconciliation-card-grid"><div><span>Bank amount</span><strong>{row.currency ?? ""} {row.amount ?? "—"}</strong></div><div><span>Reference</span><strong>{row.reference || "—"}</strong></div><div><span>Import status</span><strong>{row.status === "needs_review" ? "Needs review" : "Awaiting transaction decision"}</strong></div></div>
           </div>;
-          return candidates.map((candidate) => <div className="reconciliation-card" key={candidate.id}>
+          return candidates.map((candidate) => <div className="reconciliation-card is-proposal" key={candidate.id}>
           <div className="reconciliation-card-heading"><div><strong>{row.description || "Bank transaction"}</strong><span>{row.postedDate} · {row.direction === "money_in" ? "Money In" : "Money Out"}</span></div><Badge>PROPOSED</Badge></div>
           <div className="reconciliation-card-grid">
             <div><span>Bank amount</span><strong>{row.currency ?? ""} {row.amount ?? "—"}</strong></div>

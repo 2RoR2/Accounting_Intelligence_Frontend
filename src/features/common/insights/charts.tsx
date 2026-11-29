@@ -168,17 +168,17 @@ export function BucketTable({ forecast }: { forecast: InsightsForecast }) {
   return <div className="ins-table-wrap">
     <table className="ins-table">
       <caption>Open items by recorded due date</caption>
-      <thead><tr><th scope="col">Due</th><th scope="col">Receivables</th><th scope="col">Payables</th></tr></thead>
+      <thead><tr><th scope="col">Due</th><th scope="col" className="num">Receivables</th><th scope="col" className="num">Payables</th></tr></thead>
       <tbody>
         {forecast.buckets.map((bucket) => <tr key={bucket.key}>
           <th scope="row">{bucket.label}</th>
-          <td>{bucket.receivables === null ? "Not available" : money(bucket.receivables)}{plural(bucket.receivableCount, "item")}</td>
-          <td>{bucket.payables === null ? "Not available" : money(bucket.payables)}{plural(bucket.payableCount, "item")}</td>
+          <td className="num">{bucket.receivables === null ? "Not available" : money(bucket.receivables)}{plural(bucket.receivableCount, "item")}</td>
+          <td className="num">{bucket.payables === null ? "Not available" : money(bucket.payables)}{plural(bucket.payableCount, "item")}</td>
         </tr>)}
         <tr className="ins-table-extra">
           <th scope="row">No due date</th>
-          <td>{forecast.noDueDate.receivables === null ? "Not available" : money(forecast.noDueDate.receivables)}{plural(forecast.noDueDate.receivableCount, "item")}</td>
-          <td>{forecast.noDueDate.payables === null ? "Not available" : money(forecast.noDueDate.payables)}{plural(forecast.noDueDate.payableCount, "item")}</td>
+          <td className="num">{forecast.noDueDate.receivables === null ? "Not available" : money(forecast.noDueDate.receivables)}{plural(forecast.noDueDate.receivableCount, "item")}</td>
+          <td className="num">{forecast.noDueDate.payables === null ? "Not available" : money(forecast.noDueDate.payables)}{plural(forecast.noDueDate.payableCount, "item")}</td>
         </tr>
       </tbody>
     </table>

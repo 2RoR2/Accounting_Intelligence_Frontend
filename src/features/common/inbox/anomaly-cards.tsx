@@ -143,11 +143,11 @@ export function ComparisonView({ comparison, review, prefix }: { comparison: Com
       return <div className="sr-visual">
         <table className="sr-journal">
           <caption className="ib-sr">Journal lines</caption>
-          <thead><tr><th scope="col">Account</th><th scope="col">Debit</th><th scope="col">Credit</th></tr></thead>
+          <thead><tr><th scope="col">Account</th><th scope="col" className="num">Debit</th><th scope="col" className="num">Credit</th></tr></thead>
           <tbody>{comparison.lines.map((line, index) => <tr key={`${line.code}-${index}`} className={line.flag ? "is-flagged" : undefined}>
             <th scope="row"><span className="sr-code">{line.code}</span> {line.name}{line.flag && <span className="sr-flag">{line.flag === "bank" ? "bank / cash" : "suspense"}</span>}</th>
-            <td>{line.debit ? formatMoney(line.debit, comparison.currency) : ""}</td>
-            <td>{line.credit ? formatMoney(line.credit, comparison.currency) : ""}</td>
+            <td className="num">{line.debit ? formatMoney(line.debit, comparison.currency) : ""}</td>
+            <td className="num">{line.credit ? formatMoney(line.credit, comparison.currency) : ""}</td>
           </tr>)}</tbody>
         </table>
       </div>;

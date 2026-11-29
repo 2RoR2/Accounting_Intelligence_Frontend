@@ -34,27 +34,27 @@ export function StatementTable({ statement }: { statement: ContactStatement }) {
   return <>
     <div className="table-scroll" role="region" aria-label="Statement of account" tabIndex={0}>
       <table>
-        <thead><tr>{["Date", "Transaction", "No.", "Description", "Debit", "Credit", "Balance"].map((column) =>
-          <th key={column} scope="col">{column}</th>)}</tr></thead>
+        <thead><tr>{["Date", "Transaction", "No.", "Description", "Debit", "Credit", "Balance"].map((column, index) =>
+          <th key={column} scope="col" className={index >= 4 ? "num" : undefined}>{column}</th>)}</tr></thead>
         <tbody>
           <tr className="report-total">
             <td>{formatDate(statement.fromDate)}</td><th scope="row" colSpan={5}>Opening balance</th>
-            <td>{money(statement.openingBalance)}</td>
+            <td className="num">{money(statement.openingBalance)}</td>
           </tr>
           {lines.map((line, index) => <tr key={`${line.type}:${line.number}:${index}`}>
             <td>{formatDate(line.date)}</td>
             <td>{line.label}</td>
             <td>{line.number}</td>
             <td>{line.description}</td>
-            <td>{blankZero(line.debit)}</td>
-            <td>{blankZero(line.credit)}</td>
-            <td>{money(line.balance)}</td>
+            <td className="num">{blankZero(line.debit)}</td>
+            <td className="num">{blankZero(line.credit)}</td>
+            <td className="num">{money(line.balance)}</td>
           </tr>)}
           {!lines.length && <tr><td colSpan={7}>No transactions in this period.</td></tr>}
         </tbody>
         <tfoot className="report-total"><tr>
           <td>{formatDate(statement.toDate)}</td><th scope="row" colSpan={3}>Closing balance</th>
-          <td>{money(statement.totalDebit)}</td><td>{money(statement.totalCredit)}</td><td>{money(statement.closingBalance)}</td>
+          <td className="num">{money(statement.totalDebit)}</td><td className="num">{money(statement.totalCredit)}</td><td className="num">{money(statement.closingBalance)}</td>
         </tr></tfoot>
       </table>
     </div>

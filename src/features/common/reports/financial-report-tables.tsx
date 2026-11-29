@@ -6,7 +6,7 @@ import { statementRows, type StatementReport } from "./financial-report-rows";
 function ReportTable({ label, columns, children }: { label: string; columns: string[]; children: ReactNode }) {
   return <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>
     <table>
-      <thead><tr>{columns.map((column) => <th key={column} scope="col">{column}</th>)}</tr></thead>
+      <thead><tr>{columns.map((column, index) => <th key={column} scope="col" className={index > 0 ? "num" : undefined}>{column}</th>)}</tr></thead>
       {children}
     </table>
   </div>;
@@ -26,12 +26,12 @@ function StatementTable({ label, report, sections, totals }: {
       const { rows, subtotal } = statementRows(section, report);
       return <tbody key={section.key}>
         <tr><th scope="rowgroup" colSpan={2}>{section.label}</th></tr>
-        {rows.map((row) => <tr key={row.key}><td>{row.label}</td><td>{money(row.amount)}</td></tr>)}
-        <tr className="report-total"><th scope="row">{subtotal.label}</th><td>{money(subtotal.amount)}</td></tr>
+        {rows.map((row) => <tr key={row.key}><td>{row.label}</td><td className="num">{money(row.amount)}</td></tr>)}
+        <tr className="report-total"><th scope="row">{subtotal.label}</th><td className="num">{money(subtotal.amount)}</td></tr>
       </tbody>;
     })}
     <tfoot className="report-total">
-      {totals.map((total) => <tr key={total.label}><th scope="row">{total.label}</th><td>{money(total.amount)}</td></tr>)}
+      {totals.map((total) => <tr key={total.label}><th scope="row">{total.label}</th><td className="num">{money(total.amount)}</td></tr>)}
     </tfoot>
   </ReportTable>;
 }
@@ -91,8 +91,8 @@ function AgeingTables({ buckets, rows, totals }: Ageing) {
     <ReportTable label="Ageing totals" columns={["", ...buckets.map((bucket) => bucketLabels[bucket]), "Total outstanding"]}>
       <tfoot><tr className="report-total">
         <th scope="row">Totals</th>
-        {buckets.map((bucket) => <td key={bucket}>{money(totals[bucket])}</td>)}
-        <td>{money(totals.total)}</td>
+        {buckets.map((bucket) => <td key={bucket} className="num">{money(totals[bucket])}</td>)}
+        <td className="num">{money(totals.total)}</td>
       </tr></tfoot>
     </ReportTable>
     <DataTable
@@ -118,15 +118,15 @@ function TaxTable({ note, months, totals }: TaxSummary) {
     <ReportTable label="Tax summary" columns={["Month", "Output tax", "Input tax", "Net tax"]}>
       <tbody>{months.map((month) => <tr key={month.month}>
         <th scope="row">{month.month}</th>
-        <td>{money(month.outputTax)}</td>
-        <td>{money(month.inputTax)}</td>
-        <td>{money(month.net)}</td>
+        <td className="num">{money(month.outputTax)}</td>
+        <td className="num">{money(month.inputTax)}</td>
+        <td className="num">{money(month.net)}</td>
       </tr>)}</tbody>
       <tfoot><tr className="report-total">
         <th scope="row">Total</th>
-        <td>{money(totals.outputTax)}</td>
-        <td>{money(totals.inputTax)}</td>
-        <td>{money(totals.net)}</td>
+        <td className="num">{money(totals.outputTax)}</td>
+        <td className="num">{money(totals.inputTax)}</td>
+        <td className="num">{money(totals.net)}</td>
       </tr></tfoot>
     </ReportTable>}
   </>;

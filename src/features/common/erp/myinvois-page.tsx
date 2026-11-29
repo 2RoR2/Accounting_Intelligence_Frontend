@@ -160,7 +160,7 @@ function InvoiceOptions({ range, page, selected, busy, prepared, onSelect, onPag
       <table>
         <thead><tr>
           <th scope="col">Select</th><th scope="col">Invoice</th><th scope="col">Date</th>
-          <th scope="col">Contact</th><th scope="col">Amount</th>
+          <th scope="col">Contact</th><th scope="col" className="num">Amount</th>
         </tr></thead>
         <tbody>{invoices.map((invoice) => {
           const checked = selected.includes(invoice.id);
@@ -171,7 +171,7 @@ function InvoiceOptions({ range, page, selected, busy, prepared, onSelect, onPag
             <th scope="row">{invoice.number}</th>
             <td>{formatDate(invoice.documentDate)}</td>
             <td>{invoice.contactName || "—"}</td>
-            <td>{money(invoice.amount)}</td>
+            <td className="num">{money(invoice.amount)}</td>
           </tr>;
         })}</tbody>
       </table>
