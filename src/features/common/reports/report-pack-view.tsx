@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, FileText, MessageSquareText, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Sparkles, TriangleAlert } from "lucide-react";
 import { Field, LoadingState, money, PageHeader, Panel } from "@/components/common/ui";
 import { openAssistant, useAssistantAvailable } from "@/features/common/assistant";
 import { isoDateIn } from "@/features/common/erp/currency-rates";
@@ -14,6 +14,7 @@ import {
   type PackFormat, type PackQuery, type PackReport, type PackReportKey, type ReportCheck,
 } from "@/lib/api/report-pack";
 import { askContext, defaultPackQuery, failedChecks, monthRange, PACK_REPORTS, periodText, previousMonth, queryIsValid } from "./report-pack-logic";
+import { ExportButtons } from "./export-buttons";
 import { PackReportBody } from "./report-pack-tables";
 import "@/styles/report-pack.css";
 
@@ -43,7 +44,7 @@ export function PeriodFields<Q extends PackQuery | ListQuery>({ draft, setDraft,
       <input {...dateInput} min={draft.fromDate || dateInput.min} value={draft.toDate} onChange={(event) => set({ toDate: event.target.value })} />
     </Field>
     <div className="rp-quick" role="group" aria-label="Quick periods">
-      <button type="button" className="btn ghost" onClick={() => choose(month)}>This month</button>
+      <button type="button" className="btn ghost" onClick={() => choose(month)}>This month to date</button>
       <button type="button" className="btn ghost" onClick={() => choose(previousMonth(month))}>Last month</button>
     </div>
   </>;
@@ -97,7 +98,7 @@ export function Checks({ checks }: { checks: ReportCheck[] }) {
 export function useDownload() {
   const [busy, setBusy] = useState<PackFormat | null>(null);
   const [error, setError] = useState("");
-  async function save(format: PackFormat, exportFile: (format: PackFormat) => Promise<void>) {
+  async function save<F extends PackFormat>(format: F, exportFile: (format: F) => Promise<void>) {
     if (busy) return;
     setBusy(format);
     setError("");
@@ -112,19 +113,15 @@ export function useDownload() {
   return { busy, error, save };
 }
 
-/** Explain and Ask open the existing Ask AccordAI panel pinned to this report; hidden when AI_ASSIST is off. */
+/** "Explain this report" opens the Ask AccordAI panel pinned to this report (the header's Ask button covers other
+ * questions); hidden when AI_ASSIST is off. */
 export function AskButtons({ query, disabled }: { query: PackQuery | ListQuery; disabled: boolean }) {
   const canAsk = useAssistantAvailable();
   if (!canAsk) return null;
   const context = askContext(query);
-  return <>
-    <button type="button" className="btn primary" disabled={disabled} onClick={() => openAssistant({ context, question: "Explain this report" })}>
-      <Sparkles size={15} aria-hidden="true" /> Explain this report
-    </button>
-    <button type="button" className="btn" disabled={disabled} onClick={() => openAssistant({ context })}>
-      <MessageSquareText size={15} aria-hidden="true" /> Ask about this
-    </button>
-  </>;
+  return <button type="button" className="btn primary" disabled={disabled} onClick={() => openAssistant({ context, question: "Explain this report" })}>
+    <Sparkles size={15} aria-hidden="true" /> Explain this report
+  </button>;
 }
 
 export function ReportContent({ report }: { report: PackReport }) {
@@ -142,14 +139,9 @@ function ReportResult({ query, edited }: { query: PackQuery; edited: boolean }) 
 
   return <div className="rp-result">
     <div className="rp-actions" aria-busy={download.busy !== null}>
-      <p className="rp-period">{data ? `${data.company} · ${periodText(query)} · MYR` : periodText(query)}</p>
+      <p className="rp-period">{data ? `${data.company} · ${("periodLabel" in data && data.periodLabel) || periodText(query)} · MYR` : periodText(query)}</p>
       <div className="actions">
-        <button type="button" className="btn" disabled={blocked} onClick={() => void download.save("xlsx", (format) => downloadPackReport(query, format))}>
-          <FileSpreadsheet size={15} aria-hidden="true" /> {download.busy === "xlsx" ? "Preparing…" : "Export Excel"}
-        </button>
-        <button type="button" className="btn" disabled={blocked} onClick={() => void download.save("pdf", (format) => downloadPackReport(query, format))}>
-          <FileText size={15} aria-hidden="true" /> {download.busy === "pdf" ? "Preparing…" : "Export PDF"}
-        </button>
+        <ExportButtons disabled={blocked} busy={download.busy} onExport={(format) => void download.save(format, (chosen) => downloadPackReport(query, chosen))} />
         <AskButtons query={query} disabled={!data || edited} />
       </div>
     </div>

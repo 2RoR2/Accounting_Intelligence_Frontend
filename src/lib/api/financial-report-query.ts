@@ -3,7 +3,7 @@ export type FinancialReportQuery =
   | ({ report: "profit-and-loss" | "tax-summary" } & DateRange)
   | ({ report: "general-ledger"; accountId?: string } & DateRange)
   | { report: "balance-sheet" | "receivables-ageing" | "payables-ageing"; asOf: string };
-export type ReportFormat = "csv" | "xlsx";
+export type ReportFormat = "csv" | "xlsx" | "pdf";
 
 export function financialReportPath(query: FinancialReportQuery, format?: ReportFormat) {
   const { report } = query;

@@ -188,3 +188,34 @@ test("the bank reconciliation lists both kinds of unmatched item and the differe
   assert.match(html, /14 of 17 statement lines are in the books \(2 paired by date and amount\)/);
   assert.match(html, /In the books, not on the statement/);
 });
+
+test("every report offers Excel and PDF, with CSV under More, and no second Ask button", async () => {
+  const { ExportButtons } = await import("../src/features/common/reports/export-buttons");
+  const html = renderToStaticMarkup(createElement(ExportButtons, { disabled: false, busy: null, onExport: () => undefined }));
+  assert.match(html, /Export Excel/);
+  assert.match(html, /Export PDF/);
+  assert.match(html, /<details class="rp-more"><summary[^>]*>More/);
+  assert.match(html, /CSV \(for importing into other software\)/);
+  assert.match(renderToStaticMarkup(createElement(ExportButtons, { disabled: true, busy: "pdf", onExport: () => undefined })), /Preparing…/);
+  const { readFileSync } = await import("node:fs");
+  for (const file of ["report-pack-view.tsx", "list-report-view.tsx", "financial-reports.tsx"]) {
+    const source = readFileSync(`src/features/common/reports/${file}`, "utf8");
+    assert.ok(!source.includes("Ask about this"), file);
+    assert.ok(source.includes("<ExportButtons"), file);
+  }
+  const { financialReportPath } = await import("../src/lib/api/financial-report-query");
+  assert.equal(financialReportPath({ report: "profit-and-loss", fromDate: "2026-11-01", toDate: "2026-11-29" }, "pdf"),
+    "/api/reports/financial/profit-and-loss?fromDate=2026-11-01&toDate=2026-11-29&format=pdf");
+});
+
+test("comparisons show the server's period labels, so month to date reads as the same days", () => {
+  const report: ByContact = {
+    ...common, report: "sales-by-customer", partyLabel: "Customer", fromDate: "2026-11-01", toDate: "2026-11-29",
+    periodLabel: "November 2026 to date (1-29 Nov)",
+    previous: { fromDate: "2026-10-01", toDate: "2026-10-29", label: "October 2026, same days (1-29 Oct)" },
+    rows: [{ name: "Kuini", named: true, amount: "10.00", count: 1, sharePercent: 100, previousAmount: "5.00", change: "5.00", changePercent: 100 }],
+    totals: { amount: "10.00", count: 1, previousAmount: "5.00", change: "5.00", changePercent: 100, parties: 1 },
+  };
+  const html = renderToStaticMarkup(createElement(PackReportBody, { report }));
+  assert.match(html, /Previous period: October 2026, same days \(1-29 Oct\)\./);
+});

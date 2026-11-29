@@ -141,3 +141,18 @@
   .rp-checks ul { display: block; }
   .rp-table { overflow: visible; border: 0; }
 }
+
+/* ---------- export menu (Excel and PDF up front, CSV under More) ---------- */
+.rp-export-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rp-export-actions .btn, .rp-more > summary { display: inline-flex; align-items: center; gap: 6px; }
+.rp-more { position: relative; display: inline-block; }
+.rp-more > summary { list-style: none; cursor: pointer; user-select: none; }
+.rp-more > summary::-webkit-details-marker { display: none; }
+.rp-more > summary:focus-visible { outline: 2px solid var(--rp-accent, #3c92f7); outline-offset: 2px; }
+.rp-more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 270px; padding: 6px;
+  border: 1px solid var(--rp-line, #dfe8f3); border-radius: 10px; background: var(--rp-card, #fff);
+  box-shadow: 0 8px 24px rgba(15, 35, 60, 0.16); }
+.rp-more-menu .btn { width: 100%; justify-content: flex-start; white-space: nowrap; }
+.app-shell.theme-dark .rp-more-menu { background: #10243f; border-color: #2b3a50; }
+@media (max-width: 760px) { .rp-more-menu { right: auto; left: 0; } }
+@media print { .rp-more { display: none !important; } }
