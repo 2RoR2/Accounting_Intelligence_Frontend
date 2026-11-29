@@ -51,7 +51,7 @@ for (const [role, area, file] of [["accountant", "workspace", ACCOUNTANT], ["adm
     test(`${role} (${scheme}): every All documents tab filters the list, has its own URL and works with Back`, async ({ browser }, testInfo) => {
       const { context, page, problems } = await signedIn(browser, file!, scheme);
       await page.goto(`/${area}/exceptions`);
-      // Sidebar entry: Inbox > All documents lands on the plain list with the All tab open.
+      // Sidebar entry: Documents > All documents lands on the plain list with the All tab open.
       await page.locator("#workspace-navigation").getByRole("link", { name: "All documents", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/${area}/documents$`));
       await expect(heading(page)).toHaveText("All documents");

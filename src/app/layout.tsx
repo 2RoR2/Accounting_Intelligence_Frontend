@@ -12,6 +12,7 @@ import "@/styles/dark-surfaces.css";
 import "@/styles/assistant.css";
 import "@/styles/figures.css";
 import "@/styles/mascot.css";
+import "@/styles/navigation.css";
 
 export const metadata: Metadata = {
   title: "AccordAI | Accounting Intelligence",

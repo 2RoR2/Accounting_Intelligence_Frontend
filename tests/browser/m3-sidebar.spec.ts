@@ -7,7 +7,10 @@ import { latestBenchmarkPath } from "../../src/lib/api/benchmark.service";
 // no console errors, no blank page, and the menu keeps its scroll position.
 const LINKS = "aside#workspace-navigation a.nav-item, aside#workspace-navigation a.nav-subitem";
 const IGNORABLE = [/Download the React DevTools/i, /favicon\.ico/i];
-const EXPECTED_MENU = ["Dashboard", "Inbox", "Sales", "Purchases", "Bank", "Contacts", "Accounting", "Reports", "Settings"];
+// 29 Nov nav cleanup. AI Inbox and Insights only show when AI_ASSIST is on, so they are left out of the comparison.
+const EXPECTED_MENU = ["Dashboard", "Documents", "Sales", "Purchases", "Bank", "Accounting", "Month-end", "Reports", "Contacts", "Settings"];
+const expectedMenu = (area: string) => (area === "company" ? [...EXPECTED_MENU.slice(0, -1), "Admin", "Settings"] : EXPECTED_MENU);
+const AI_ENTRIES = new Set(["AI Inbox", "Insights"]);
 const missingBenchmark = (url: string, status: number) => status === 404 && url.endsWith(latestBenchmarkPath);
 
 type Cookie = { name: string; value: string; path?: string };
@@ -51,8 +54,8 @@ test.describe("Plan M3 sidebar", () => {
       const { context, page, w } = await open(browser, baseURL!, file!, area, { width: 1440, height: 640 });
       await expect(page.locator("aside#workspace-navigation")).toBeVisible({ timeout: 60000 });
       const menu = await page.locator("aside#workspace-navigation .nav-item-row a.nav-item, aside#workspace-navigation nav > .nav-group > a.nav-item").allInnerTexts();
-      expect(menu.map((t) => t.trim())).toEqual(EXPECTED_MENU);
-      await expect(page.locator("#nav-sub-inbox a.nav-subitem")).toHaveCount(3);
+      expect(menu.map((t) => t.trim().split("\n")[0].trim()).filter((t) => !AI_ENTRIES.has(t))).toEqual(expectedMenu(area));
+      await expect(page.locator("#nav-sub-documents a.nav-subitem")).toHaveCount(5);
       await page.locator("#workspace-navigation").getByRole("button", { name: "Help", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "Help & support" })).toBeVisible();
       await page.keyboard.press("Escape");

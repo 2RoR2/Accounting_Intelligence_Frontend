@@ -1,0 +1,121 @@
+/* Sidebar navigation cleanup (29 Nov): section separators, and on the collapsed rail a label on hover/focus,
+   fly-outs for groups, badges on the icons and a clear focus ring. Loaded last, so these rules win. */
+
+/* Sections are separated by a thin line (the platform menu keeps its headings). */
+.app-shell .sidebar nav > .nav-group { margin: 0; }
+.app-shell .sidebar nav > .nav-group + .nav-group {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(23, 79, 134, 0.2);
+}
+.app-shell.theme-dark .sidebar nav > .nav-group + .nav-group { border-top-color: rgba(204, 227, 255, 0.22); }
+
+/* The badge for a whole group only shows on the rail (the open menu shows it on the sub-item). */
+.app-shell .sidebar .nav-rail-count { display: none !important; }
+
+/* The rail's pop-up label (rendered outside the menu so the menu's scrolling cannot clip it). */
+.nav-rail-tip {
+  position: fixed;
+  z-index: 90;
+  transform: translateY(-50%);
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #0b2a52;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(3, 22, 48, 0.25);
+}
+.nav-rail-tip::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: translateY(-50%) rotate(45deg);
+}
+.app-shell.theme-dark .nav-rail-tip { background: #eaf3ff; color: #08254a; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4); }
+
+@media (min-width: 761px) {
+  /* Slightly shorter rail rows so the whole menu fits a laptop screen without scrolling. */
+  .app-shell .sidebar.rail nav { gap: 4px; }
+  .app-shell .sidebar.rail nav > .nav-group { gap: 4px; }
+  .app-shell .sidebar.rail nav > .nav-group + .nav-group { margin-top: 3px; padding-top: 6px; }
+  .app-shell .sidebar.rail nav .nav-item { height: 42px; }
+  .app-shell .sidebar.rail nav .nav-item-row { min-height: 42px; }
+
+  /* Groups open in the fly-out on the rail, so the chevron is not needed there. */
+  .app-shell .sidebar.rail .nav-chevron-button { display: none !important; }
+
+  /* Fly-out: fixed beside the icon (placed by the shell), so the menu's own scrolling cannot clip it. */
+  .app-shell .sidebar.rail .nav-tree-item:hover > .nav-submenu,
+  .app-shell .sidebar.rail .nav-tree-item:focus-within > .nav-submenu {
+    position: fixed !important;
+    top: var(--nav-flyout-top, 0) !important;
+    left: var(--nav-flyout-left, 76px) !important;
+    z-index: 90 !important;
+    display: grid !important;
+    min-width: 200px;
+    margin: 0 !important;
+    border-left-width: 1px !important;
+    border-left-color: rgba(103, 173, 255, 0.34) !important;
+  }
+  /* A bridge so the pointer can cross from the icon to the fly-out without closing it. */
+  .app-shell .sidebar.rail .nav-tree-item:hover::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 100%;
+    width: 16px;
+    height: 100%;
+  }
+  .app-shell .sidebar.rail .nav-tree-item:hover > .nav-submenu::before,
+  .app-shell .sidebar.rail .nav-tree-item:focus-within > .nav-submenu::before { color: #0b2a52 !important; font-size: 12.5px !important; }
+  .app-shell.theme-dark .sidebar.rail .nav-tree-item:hover > .nav-submenu,
+  .app-shell.theme-dark .sidebar.rail .nav-tree-item:focus-within > .nav-submenu {
+    background: #0c2a52 !important;
+    border-color: rgba(157, 202, 255, 0.38) !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45) !important;
+  }
+  .app-shell.theme-dark .sidebar.rail .nav-tree-item:hover > .nav-submenu::before,
+  .app-shell.theme-dark .sidebar.rail .nav-tree-item:focus-within > .nav-submenu::before { color: #cce3ff !important; }
+  .app-shell .sidebar.rail .nav-submenu .nav-count { margin-left: auto; }
+
+  /* Badges stay visible on the rail as a small count on the icon's corner. */
+  .app-shell .sidebar.rail .nav-item { position: relative; }
+  .app-shell .sidebar.rail .nav-item > .nav-count,
+  .app-shell .sidebar.rail .nav-item > .nav-count.nav-rail-count {
+    display: grid !important;
+    place-items: center;
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: auto;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    overflow: visible;
+    clip: auto;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  /* A focus ring that shows on both sidebar colours. */
+  .app-shell .sidebar.rail .nav-item:focus-visible {
+    outline: 2px solid #0b5fbc !important;
+    outline-offset: 2px;
+  }
+  .app-shell.theme-dark .sidebar.rail .nav-item:focus-visible { outline-color: #cce3ff !important; }
+}
+
+/* Phones: the menu opens full width, so closed groups stay closed (their fly-out copy is not shown). */
+@media (max-width: 760px) {
+  .app-shell .sidebar .nav-submenu.rail-only { display: none !important; }
+}
