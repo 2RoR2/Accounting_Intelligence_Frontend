@@ -363,7 +363,8 @@ function DocumentReviewPage({
   const [accountVersion, setAccountVersion] = useState(0);
   const [busy, setBusy] = useState(false);
   // Fraud Shield (F2): advisory flags for this document. Off (403) when AI_ASSIST is off, and then nothing below shows.
-  const shield = useFraudShield(documentId, data?.doc.contentRevision);
+  // Audit 2026-11-29: a set-aside document answered 404 "Document not found" here (twice) and showed "Shield unavailable".
+  const shield = useFraudShield(documentId, data?.doc.contentRevision, !!data && !data.doc.excludedAt);
   const [shieldOpen, setShieldOpen] = useState(false);
   const [anywayOpen, setAnywayOpen] = useState(false);
   const [comment, setComment] = useState("");

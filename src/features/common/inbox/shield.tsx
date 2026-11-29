@@ -14,17 +14,19 @@ import {
 /** off: AI_ASSIST is not on (403), so the review page shows nothing. error: the check could not run; approval still works. */
 export interface ShieldState { status: "loading" | "off" | "on" | "error"; flags: FraudFlag[]; acknowledgements?: FraudAcknowledgement[] }
 
-export function useFraudShield(documentId: string, revision?: number): ShieldState & { refresh: () => void } {
+/** `enabled: false` (a set-aside document, which every check leaves out) skips the request and shows nothing. */
+export function useFraudShield(documentId: string, revision?: number, enabled = true): ShieldState & { refresh: () => void } {
   const [state, setState] = useState<ShieldState>({ status: "loading", flags: [] });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
+    if (!enabled) { setState({ status: "off", flags: [] }); return () => { live = false; }; }
     getDocumentFraud(documentId).then(
       (result) => { if (live) setState({ status: "on", flags: result.flags, acknowledgements: result.acknowledgements }); },
       (error) => { if (live) setState({ status: error instanceof AiAssistOffError ? "off" : "error", flags: [] }); },
     );
     return () => { live = false; };
-  }, [documentId, revision, tick]);
+  }, [documentId, revision, tick, enabled]);
   const refresh = useCallback(() => setTick((value) => value + 1), []);
   return { ...state, refresh };
 }
