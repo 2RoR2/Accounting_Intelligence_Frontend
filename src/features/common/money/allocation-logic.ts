@@ -44,6 +44,11 @@ export function bankLineStatusLabel(line: Pick<BankMoneyTransaction, "status" | 
   return bankPaymentNotPosted(line) ? PAYMENT_NOT_POSTED : BANK_MATCH_LABELS[bankMatchStatus(line)];
 }
 
+/** A bank line someone still has to act on (needs review, or not matched yet): shown with the exception edge. */
+export function bankLineNeedsAttention(line: Pick<BankMoneyTransaction, "status" | "matchStatus">) {
+  return line.status === "needs_review" || bankMatchStatus(line) === "unmatched";
+}
+
 export function bankMatchStatus(line: Pick<BankMoneyTransaction, "status" | "matchStatus">): MatchStatus {
   return line.status === "partially_matched" ? line.status : line.matchStatus;
 }

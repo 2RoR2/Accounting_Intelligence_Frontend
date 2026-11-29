@@ -1,0 +1,328 @@
+/* Finance-grade polish (loaded last in src/app/layout.tsx).
+ *
+ * 1. Figures: tabular, lining digits everywhere in the app, so amounts, counts and dates line up.
+ * 2. Alignment: money and number cells right-aligned (`.num`), labels left.
+ * 3. Semantic colour tokens, used only for meaning:
+ *      --fin-success  matched, positive change, paid / posted
+ *      --fin-clay     overdue, variance, exceptions, debits shown as negative (muted clay, not alarm red)
+ *      --fin-ai       AI-suggested items (drafts, suggested account, bank-match proposals, inbox suggestions, general guidance)
+ *      --fin-warn     waiting / pending
+ *      --fin-danger   Fraud Shield high severity only
+ *    Every text/background pair below meets WCAG AA (4.5:1) in both themes; see docs/screenshots/finance-polish/README.md.
+ * 4. Calm cards (hairline border, light shadow, one radius, one header) and tables (hairline rules, quiet header,
+ *    sticky header in scrolling tables, no zebra).
+ * 5. Exception-first emphasis: attention items carry a clay rule on the left.
+ *
+ * Brand blue, sidebar, glass header, mascot and layouts are unchanged. The older layers use !important heavily, so
+ * the rules here do too, scoped to `.app-shell` so the public pages are untouched.
+ */
+
+/* ------------------------------------------------------------------ tokens */
+:root {
+  --fin-ink: #172337;
+  --fin-muted: #526176;
+  --fin-hairline: #e3e9f1;
+  --fin-hairline-strong: #cfd9e6;
+  --fin-head-bg: #f5f8fc;
+  --fin-head-ink: #4a5b72;
+  --fin-row-hover: #f3f7fc;
+  --fin-radius: 14px;
+  --fin-radius-sm: 10px;
+  --fin-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --fin-shadow-hover: 0 2px 8px rgba(15, 23, 42, 0.06);
+
+  --fin-success: #1d7348;
+  --fin-success-bg: #e9f6ef;
+  --fin-success-line: #b5dcc6;
+  --fin-clay: #a3452e;
+  --fin-clay-bg: #fbefea;
+  --fin-clay-line: #ecc4b7;
+  --fin-ai: #4b45c6;
+  --fin-ai-bg: #efeefd;
+  --fin-ai-line: #cdcaf6;
+  --fin-warn: #8a5300;
+  --fin-warn-bg: #fff5e1;
+  --fin-warn-line: #efd29a;
+  --fin-danger: #b42318;
+  --fin-danger-bg: #fdecea;
+  --fin-danger-line: #f0b4ae;
+  --fin-neutral: #4f6079;
+  --fin-neutral-bg: #eef2f7;
+  --fin-neutral-line: #dbe3ee;
+}
+html[data-theme="dark"],
+.app-shell.theme-dark {
+  --fin-ink: #ecf5ff;
+  --fin-muted: #b9d5f2;
+  --fin-hairline: rgba(157, 202, 255, 0.2);
+  --fin-hairline-strong: rgba(157, 202, 255, 0.34);
+  --fin-head-bg: #133a68;
+  --fin-head-ink: #c9ddf3;
+  --fin-row-hover: #17426f;
+  --fin-shadow: none;
+  --fin-shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.22);
+
+  --fin-success: #7fdcaa;
+  --fin-success-bg: #133d33;
+  --fin-success-line: #2f7a57;
+  --fin-clay: #f4a48f;
+  --fin-clay-bg: #42262a;
+  --fin-clay-line: #8f4a3c;
+  --fin-ai: #bdb9ff;
+  --fin-ai-bg: #2a2c6b;
+  --fin-ai-line: #5b58b8;
+  --fin-warn: #ffd27a;
+  --fin-warn-bg: #3d3016;
+  --fin-warn-line: #a8791f;
+  --fin-danger: #ffaaa1;
+  --fin-danger-bg: #4a1f24;
+  --fin-danger-line: #b4473f;
+  --fin-neutral: #c4d4e8;
+  --fin-neutral-bg: #18406f;
+  --fin-neutral-line: rgba(157, 202, 255, 0.3);
+}
+
+/* Feature pages keep their own token names; their meaning colours now come from the shared tokens, so "good" and
+   "bad" are the same green and clay on every page. Specificity beats each file's light and dark blocks. */
+.app-shell .rp-page, .app-shell.theme-dark .rp-page {
+  --rp-good: var(--fin-success); --rp-good-bg: var(--fin-success-bg);
+  --rp-bad: var(--fin-clay); --rp-bad-bg: var(--fin-clay-bg);
+}
+.app-shell .biz-summary, .app-shell.theme-dark .biz-summary { --biz-good: var(--fin-success); --biz-bad: var(--fin-clay); }
+.app-shell :is(.close-page, .ai-inbox), .app-shell.theme-dark :is(.close-page, .ai-inbox) {
+  --cl-good: var(--fin-success); --cl-good-bg: var(--fin-success-bg); --cl-good-line: var(--fin-success-line);
+  --cl-warn: var(--fin-warn); --cl-warn-bg: var(--fin-warn-bg); --cl-warn-line: var(--fin-warn-line);
+  --cl-bad: var(--fin-clay); --cl-bad-bg: var(--fin-clay-bg); --cl-bad-line: var(--fin-clay-line);
+  --cl-line: var(--fin-hairline);
+}
+.app-shell .collections, .app-shell.theme-dark .collections {
+  --col-good: var(--fin-success); --col-good-soft: var(--fin-success-bg);
+  --col-bad: var(--fin-clay); --col-bad-soft: var(--fin-clay-bg);
+  --col-warn-ink: var(--fin-warn); --col-warn-soft: var(--fin-warn-bg);
+  --col-line: var(--fin-hairline);
+}
+/* Ask answers: styling tokens only (assistant logic untouched). */
+.ask-panel, .app-shell.theme-dark .ask-panel, .ask-explain, .app-shell.theme-dark .ask-explain { --ask-good: var(--fin-success); --ask-bad: var(--fin-clay); }
+/* The dark theme paints every td near-white; signed figures keep their colour. */
+.app-shell.theme-dark .content :is(td, th, span, strong).rp-neg { color: var(--fin-clay) !important; }
+
+/* ------------------------------------------------------------------ 1. figures */
+/* Digits only change width under tabular-nums, so prose is unaffected; every amount, count, percentage and date lines up. */
+.app-shell,
+.num,
+.fin-num,
+.money {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.money { white-space: nowrap; }
+
+/* ------------------------------------------------------------------ 2. alignment */
+/* `.num` is the one marker for a number column: header and cells. Labels and account names stay left. */
+.app-shell :is(td, th).num,
+.app-shell :is(td, th).is-num,
+.app-shell .text-right,
+:is(td, th).num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+/* Amount rows inside cards (label left, figure right). */
+.app-shell .fin-amount-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.app-shell .fin-amount-row > :last-child { text-align: right; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+
+/* Figure blocks that were left-aligned in a right-hand column. */
+.app-shell .monthly-ledger-head > span:not(:first-child),
+.app-shell .monthly-ledger-row > :not(:first-child) { text-align: right; }
+.app-shell .bank-transaction-row > b { text-align: right; white-space: nowrap; }
+
+/* ------------------------------------------------------------------ 3. semantic colour */
+/* Signed figures: clay for negative / debit / variance, green for positive change. */
+.app-shell .content .negative-value,
+.app-shell .content .fin-negative,
+.app-shell .content .bank-transaction-row b.out { color: var(--fin-clay) !important; }
+.app-shell .content .positive-value,
+.app-shell .content .fin-positive,
+.app-shell .content .bank-transaction-row b.in { color: var(--fin-success) !important; }
+.app-shell .content .fin-ai-text { color: var(--fin-ai) !important; }
+.app-shell.theme-dark .content :is(.monthly-ledger-row, .monthly-summary-grid) strong.negative-value { color: var(--fin-clay) !important; }
+.app-shell.theme-dark .content :is(.monthly-ledger-row, .monthly-summary-grid) strong.positive-value { color: var(--fin-success) !important; }
+/* Profit & Loss bars: a loss is clay like every other negative figure, a profit green. */
+.app-shell .content .dashboard-mini-chart.pnl-chart span.negative { background: var(--fin-clay) !important; }
+.app-shell .content .dashboard-mini-chart.pnl-chart span.positive { background: var(--fin-success) !important; }
+
+/* One pill shape for every status / severity badge. */
+.app-shell .content .badge,
+.app-shell .content .status-chip,
+.app-shell .content .fin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+  line-height: 18px;
+  box-shadow: none !important;
+}
+.app-shell .content .badge .badge-dot { width: 6px; height: 6px; background: currentColor !important; }
+.app-shell .content :is(.badge, .status-chip, .fin-pill).green,
+.app-shell .content .fin-pill.is-success { color: var(--fin-success) !important; background: var(--fin-success-bg) !important; border-color: var(--fin-success-line) !important; }
+.app-shell .content :is(.badge, .status-chip, .fin-pill).red,
+.app-shell .content .fin-pill.is-clay { color: var(--fin-clay) !important; background: var(--fin-clay-bg) !important; border-color: var(--fin-clay-line) !important; }
+.app-shell .content :is(.badge, .status-chip, .fin-pill).amber,
+.app-shell .content .fin-pill.is-warn { color: var(--fin-warn) !important; background: var(--fin-warn-bg) !important; border-color: var(--fin-warn-line) !important; }
+.app-shell .content :is(.badge, .status-chip, .fin-pill).neutral,
+.app-shell .content .fin-pill.is-neutral { color: var(--fin-neutral) !important; background: var(--fin-neutral-bg) !important; border-color: var(--fin-neutral-line) !important; }
+.app-shell .content :is(.badge, .fin-pill).ai,
+.app-shell .content .fin-pill.is-ai { color: var(--fin-ai) !important; background: var(--fin-ai-bg) !important; border-color: var(--fin-ai-line) !important; }
+.app-shell .content :is(.badge, .fin-pill).danger,
+.app-shell .content .fin-pill.is-danger { color: var(--fin-danger) !important; background: var(--fin-danger-bg) !important; border-color: var(--fin-danger-line) !important; }
+/* The dark theme forces every span in .content to near-white; badges keep their meaning colour. */
+.app-shell.theme-dark .content :is(.badge, .status-chip, .fin-pill).green,
+.app-shell.theme-dark .content .table-card .badge.green { color: var(--fin-success) !important; background: var(--fin-success-bg) !important; }
+.app-shell.theme-dark .content :is(.badge, .status-chip, .fin-pill).red,
+.app-shell.theme-dark .content .table-card .badge.red { color: var(--fin-clay) !important; background: var(--fin-clay-bg) !important; }
+.app-shell.theme-dark .content :is(.badge, .status-chip, .fin-pill).amber,
+.app-shell.theme-dark .content .table-card .badge.amber { color: var(--fin-warn) !important; background: var(--fin-warn-bg) !important; }
+.app-shell.theme-dark .content :is(.badge, .status-chip, .fin-pill).neutral { color: var(--fin-neutral) !important; background: var(--fin-neutral-bg) !important; }
+.app-shell.theme-dark .content :is(.badge, .fin-pill).ai { color: var(--fin-ai) !important; background: var(--fin-ai-bg) !important; }
+.app-shell.theme-dark .content :is(.badge, .fin-pill).danger { color: var(--fin-danger) !important; background: var(--fin-danger-bg) !important; }
+
+/* AI-suggested items: one indigo accent. */
+.app-shell .account-suggestion { border-color: var(--fin-ai-line) !important; border-left: 3px solid var(--fin-ai) !important; background: var(--fin-ai-bg) !important; }
+.app-shell .account-suggestion.is-applied { border-left-color: var(--fin-success) !important; border-color: var(--fin-success-line) !important; background: var(--fin-success-bg) !important; }
+.app-shell .content .account-suggestion-chip { color: var(--fin-ai) !important; background: transparent !important; border: 1px solid var(--fin-ai-line); }
+.app-shell .content .account-suggestion-chip * { color: inherit !important; }
+.app-shell .content .account-suggestion-applied { color: var(--fin-success) !important; }
+.app-shell .content .account-suggestion-confidence.is-high { color: var(--fin-success) !important; background: var(--fin-success-bg) !important; }
+.app-shell .content .account-suggestion-confidence.is-medium { color: var(--fin-warn) !important; background: var(--fin-warn-bg) !important; }
+.app-shell .content .account-suggestion-confidence.is-low { color: var(--fin-neutral) !important; background: var(--fin-neutral-bg) !important; }
+.app-shell.theme-dark .account-suggestion :is(p, span, strong) { color: var(--fin-ink) !important; }
+.app-shell.theme-dark .content .account-suggestion .account-suggestion-chip { color: var(--fin-ai) !important; }
+.app-shell.theme-dark .content .account-suggestion .account-suggestion-applied { color: var(--fin-success) !important; }
+.app-shell.theme-dark .content .account-suggestion .account-suggestion-confidence.is-high { color: var(--fin-success) !important; }
+.app-shell.theme-dark .content .account-suggestion .account-suggestion-confidence.is-medium { color: var(--fin-warn) !important; }
+.app-shell.theme-dark .content .account-suggestion .account-suggestion-confidence.is-low { color: var(--fin-neutral) !important; }
+
+/* Drafted emails and replies written by the AI. */
+.app-shell .ai-draft { border-color: var(--fin-ai-line) !important; background: var(--fin-ai-bg) !important; }
+.app-shell .ai-draft-body { color: var(--fin-ink); }
+
+/* "General guidance, not from your books" in Ask: styling only (assistant logic untouched). */
+.ask-general-label { --ask-gen-ink: var(--fin-ai); --ask-gen-bg: var(--fin-ai-bg); --ask-gen-border: var(--fin-ai-line); }
+.app-shell.theme-dark .ask-general-label, .app-shell.theme-dark .ask-general-label * { color: var(--fin-ai) !important; }
+
+/* Bank-match proposals: AI-suggested, so the indigo accent on the card edge. */
+.app-shell .content .reconciliation-card.is-proposal { border-left: 3px solid var(--fin-ai) !important; }
+
+/* AI Inbox: its own tokens follow the shared ones. Suggestions (bank matches, drafts) take the AI accent;
+   exceptions take clay; Fraud Shield high severity keeps danger red. */
+.ai-inbox,
+.app-shell.theme-dark .ai-inbox {
+  --ib-good: var(--fin-success);
+  --ib-good-bg: var(--fin-success-bg);
+  --ib-good-line: var(--fin-success-line);
+  --ib-warn: var(--fin-warn);
+  --ib-warn-bg: var(--fin-warn-bg);
+  --ib-warn-line: var(--fin-warn-line);
+  --ib-line: var(--fin-hairline);
+}
+/* High severity is danger red only for Fraud Shield; every other high item (exceptions, close blockers) is clay. */
+.ai-inbox .ib-card:not([data-kind="fraud"]),
+.ai-inbox .ib-tile.is-needs {
+  --ib-high: var(--fin-clay);
+  --ib-high-bg: var(--fin-clay-bg);
+  --ib-high-line: var(--fin-clay-line);
+}
+.app-shell .ai-inbox .ib-card:is([data-kind="bank-match"], [data-kind="supplier-email"], [data-kind="collections-promise"]) .ib-kind-icon { color: var(--fin-ai) !important; background: var(--fin-ai-bg) !important; }
+.app-shell .ai-inbox .ib-card:is([data-kind="exceptions"], [data-kind="close-blocker"]) .ib-kind-icon { color: var(--fin-clay) !important; background: var(--fin-clay-bg) !important; }
+.app-shell .ai-inbox .ib-why > summary { color: var(--fin-ai) !important; }
+
+/* ------------------------------------------------------------------ 4a. cards */
+.app-shell .content :is(.panel, .stat-card, .kpi-card, .section-card, .table-card, .plain-card, .dash-card,
+  .dashboard-reference-panel, .dashboard-widget, .reconciliation-card) {
+  border: 1px solid var(--fin-hairline) !important;
+  border-radius: var(--fin-radius) !important;
+  box-shadow: var(--fin-shadow) !important;
+}
+/* Inbox cards and tiles keep their coloured severity edge; only the radius and shadow follow. */
+.app-shell .content :is(.ib-card, .ib-tile) { border-radius: var(--fin-radius) !important; box-shadow: var(--fin-shadow) !important; }
+/* Cards stay put on hover: a quieter border instead of the lift. */
+.app-shell .content :is(.panel, .stat-card, .kpi-card, .section-card, .table-card, .plain-card, .dash-card,
+  .dashboard-reference-panel, .dashboard-widget, .reconciliation-card):hover {
+  transform: none !important;
+  border-color: var(--fin-hairline-strong) !important;
+  box-shadow: var(--fin-shadow-hover) !important;
+}
+
+/* One card header: title and subtitle left, actions right. */
+.app-shell .content :is(.panel-heading, .dash-card-head, .dashboard-reference-panel-heading, .dashboard-widget-heading) {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.app-shell .content :is(.panel-heading, .dash-card-head, .dashboard-reference-panel-heading, .dashboard-widget-heading) h2 {
+  margin: 0;
+  color: var(--fin-ink) !important;
+  font-size: 15.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.app-shell .content :is(.panel-heading, .dash-card-head, .dashboard-reference-panel-heading, .dashboard-widget-heading) > div > p,
+.app-shell .content .dashboard-reference-panel-heading .dashboard-panel-help {
+  margin: 3px 0 0;
+  color: var(--fin-muted) !important;
+  font-size: 12.5px !important;
+  line-height: 1.45;
+}
+.app-shell .content :is(.panel-heading, .dash-card-head, .dashboard-reference-panel-heading, .dashboard-widget-heading) > :last-child:not(:first-child) { flex: none; }
+.app-shell .content .reconciliation-page > .panel > .panel-heading h2 { font-size: 17px !important; }
+
+/* ------------------------------------------------------------------ 4b. tables */
+.app-shell .content table th {
+  background: var(--fin-head-bg) !important;
+  color: var(--fin-head-ink) !important;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--fin-hairline-strong) !important;
+}
+/* Row labels (th scope=row) in report tables are labels, not header cells. */
+.app-shell .content table tbody th[scope="row"],
+.app-shell .content table tfoot th {
+  background: transparent !important;
+  color: var(--fin-ink) !important;
+  font-size: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app-shell .content table td { border-bottom: 1px solid var(--fin-hairline) !important; }
+.app-shell .content table tbody tr:last-child td { border-bottom: 0 !important; }
+.app-shell .content table tfoot :is(td, th) { border-top: 1px solid var(--fin-hairline-strong) !important; font-weight: 700; }
+/* No zebra striping: rows are separated by hairlines only. */
+.app-shell .content table tbody tr:nth-child(even),
+.app-shell .content table tbody tr:nth-child(even) > td { background-image: none !important; }
+.app-shell:not(.theme-dark) .content table tbody tr:hover > td { background: var(--fin-row-hover) !important; }
+
+/* Sticky header inside any scrolling table wrapper; `.fin-table-scroll` gives a long table its own scroll area. */
+.app-shell .content :is(.table-scroll, .fin-table-scroll) thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.app-shell .content .fin-table-scroll { max-height: min(72vh, 760px); overflow: auto; }
+
+/* Compact density: kept, and tighter still with tabular figures. */
+.app-shell .content :is(.compact, .is-compact, .density-compact) :is(td, th) { padding-top: 7px !important; padding-bottom: 7px !important; }
+
+/* ------------------------------------------------------------------ 5. exception-first emphasis */
+/* Attention lists lead with a clay rule so they read as the first thing to do. */
+.app-shell .content .dash-card[aria-labelledby="dash-attention-title"] { border-left: 3px solid var(--fin-clay) !important; }
+.app-shell .content .ib-tile.is-needs .ib-tile-sub { color: var(--fin-clay) !important; }
+.app-shell .content .bank-transaction-row.is-attention { box-shadow: inset 3px 0 0 var(--fin-clay) !important; }
+.app-shell .content .reconciliation-card.is-attention { border-left: 3px solid var(--fin-clay) !important; }
+.app-shell .content .fin-overdue { color: var(--fin-clay) !important; }

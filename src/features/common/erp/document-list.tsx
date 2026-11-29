@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { PAGE_PURPOSE, otherPageHref } from "@/lib/page-purpose";
+import { numericColumn } from "@/lib/figures";
 import { useEffect, useState } from "react";
 import {
   Badge, EmptyState, Field, LoadingState, PageHeader, Panel, SearchInput, StatusBadge, formatDate, money,
@@ -140,9 +141,9 @@ function DocumentResults({ base, group, type, canPost, filters, onPage }: Docume
     {actionError && <div className="notice danger error-state" role="alert">{actionError}</div>}
     {data.items.length ? <div className="table-scroll" role="region" aria-label="Documents" tabIndex={0}>
       <table>
-        <thead><tr>{columns.map(({ label }) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <thead><tr>{columns.map((column) => <th key={column.label} scope="col" className={numericColumn(column.label) ? "num" : undefined}>{column.label}</th>)}</tr></thead>
         <tbody>{data.items.map((row) => <tr key={`${row.source}:${row.id}`}>
-          {columns.map(({ label, render }) => <td key={label}>{render(row)}</td>)}
+          {columns.map((column) => <td key={column.label} className={numericColumn(column.label) ? "num" : undefined}>{column.render(row)}</td>)}
         </tr>)}</tbody>
       </table>
     </div> : <EmptyState message={hasFilters(filters) ? "No documents match these filters. Clear a filter to see the rest." : emptyListHint(type)} />}

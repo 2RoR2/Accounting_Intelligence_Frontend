@@ -16,19 +16,21 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { documentStatusLabel, statusLabel, statusTone } from "@/lib/glossary";
+import { documentStatusLabel, statusLabel, statusTone, type BadgeTone } from "@/lib/glossary";
+import { moneyClass, numericColumn } from "@/lib/figures";
+/** Badge tone from the shown text. Colours mean the same everywhere (styles/finance.css): green = matched/paid/posted,
+ *  red = clay (exceptions, overdue, failures), amber = waiting, ai = AI-suggested, neutral = the rest. */
+export function badgeTone(text: string): BadgeTone {
+  const value = text.toUpperCase();
+  if (/ACTIVE|PASS|COMPLETED|APPROVED|VALIDATED|RESOLVED|HIGH CONFIDENCE|MATCHED|POSTED|PAID|BALANCED/.test(value) && !/UNMATCHED|UNPOSTED|UNPAID|UNBALANCED/.test(value)) return "green";
+  if (/FAIL|REJECT|SUSPEND|DISABLED|EXCEPTION|OVERDUE|HIGH$/.test(value)) return "red";
+  if (/PROPOSED|SUGGESTED/.test(value)) return "ai";
+  if (/PENDING|INVITED|LOW|WARNING|REVIEW|CORRECTED/.test(value)) return "amber";
+  return "neutral";
+}
 export function Badge({ children }: { children: ReactNode }) {
   const value = String(children);
-  const tone =
-    /ACTIVE|PASS|COMPLETED|APPROVED|VALIDATED|RESOLVED|HIGH CONFIDENCE/.test(
-      value,
-    )
-      ? "green"
-      : /FAIL|REJECT|SUSPEND|DISABLED|HIGH$/.test(value)
-        ? "red"
-        : /PENDING|INVITED|EXCEPTION|LOW|WARNING|REVIEW|CORRECTED/.test(value)
-          ? "amber"
-          : "neutral";
+  const tone = badgeTone(value);
   return (
     <span className={`badge ${tone}`}>
       <span className="badge-dot" />
@@ -119,7 +121,7 @@ export function StatCard({
         <span>{label}</span>
         {icon && <span className="stat-icon">{icon}</span>}
       </div>
-      <div className="stat-value">{value}</div>
+      <div className="stat-value num">{value}</div>
       <div className="stat-foot">
         <span>{detail ?? "in this workspace"}</span>
       </div>
@@ -299,6 +301,14 @@ export function Filter({
 export interface Column<T> {
   label: string;
   render: (row: T) => ReactNode;
+  /** "right" for figures. Left out, a column whose label names an amount, count or percentage is right-aligned. */
+  align?: "left" | "right";
+}
+/** The class for a DataTable header or cell: action cells stick right, number columns align right. */
+export function columnClass<T>(column: Column<T>): string | undefined {
+  if (/^Actions?$/.test(column.label)) return "table-action-cell";
+  const right = column.align ? column.align === "right" : numericColumn(column.label);
+  return right ? "num" : undefined;
 }
 export function DataTable<T>({
   columns,
@@ -328,9 +338,7 @@ export function DataTable<T>({
               {columns.map((c) => (
                 <th
                   scope="col"
-                  className={
-                    /^Actions?$/.test(c.label) ? "table-action-cell" : undefined
-                  }
+                  className={columnClass(c)}
                   key={c.label}
                 >
                   {c.label}
@@ -343,11 +351,7 @@ export function DataTable<T>({
               <tr key={rowKey(row)}>
                 {columns.map((c) => (
                   <td
-                    className={
-                      /^Actions?$/.test(c.label)
-                        ? "table-action-cell"
-                        : undefined
-                    }
+                    className={columnClass(c)}
                     key={c.label}
                   >
                     {c.render(row)}
@@ -512,3 +516,9 @@ export const money = (value: string | number) =>
   new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(
     Number(value),
   );
+/** A money figure: tabular digits, right-aligned in its cell, never wrapped. `signed` colours a negative clay and a
+ *  positive change green; leave it off for plain balances. */
+export function Money({ value, signed = false, className = "" }: { value: string | number | null | undefined; signed?: boolean; className?: string }) {
+  if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) return <span className={moneyClass(NaN, { className })}>—</span>;
+  return <span className={moneyClass(Number(value), { signed, className })}>{money(value)}</span>;
+}
