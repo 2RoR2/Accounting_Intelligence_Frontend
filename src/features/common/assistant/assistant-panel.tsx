@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, CornerDownRight, RefreshCw, Sparkles, SquarePen, TriangleAlert, X } from "lucide-react";
-import { AssistantMascot } from "@/components/mascot/placements";
+import { ArrowUp, CornerDownRight, RefreshCw, SquarePen, X } from "lucide-react";
+import { AssistantMascot, MascotChip, TurnMascot } from "@/components/mascot/placements";
 import { AnswerView } from "./answer-view";
 import { composerKeyAction, pageFromPath } from "./assistant-logic";
 import { assistantStore, openAssistant, useAssistantAvailable, useAssistantState } from "./assistant-store";
@@ -50,7 +50,7 @@ export function ExplainThisButton({ context, question = "Explain this", label = 
   if (!available) return null;
   return (
     <button type="button" className={`ask-explain ${className}`.trim()} onClick={() => openAssistant({ context, question })}>
-      <Sparkles size={14} aria-hidden="true" /> {label}
+      <MascotChip /> {label}
     </button>
   );
 }
@@ -87,7 +87,7 @@ const WORKING_NOTES = ["Reading your reports…", "Checking the figures…", "Pu
 /** Answered by the server with the topics card (no AI model call). */
 const CAPABILITIES_QUESTION = "What can you do?";
 
-function TypingIndicator() {
+function TypingIndicator({ turn }: { turn: Turn }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setStep((value) => Math.min(value + 1, WORKING_NOTES.length - 1)), 2200);
@@ -95,7 +95,7 @@ function TypingIndicator() {
   }, []);
   return (
     <div className="ask-bot">
-      <span className="ask-avatar" aria-hidden="true"><Sparkles size={14} /></span>
+      <span className="ask-avatar ask-avatar-mascot" aria-hidden="true"><TurnMascot turn={turn} live /></span>
       <div className="ask-typing" role="status">
         <span className="ask-sr">AccordAI is working on your question.</span>
         <span className="ask-dots" aria-hidden="true"><i /><i /><i /></span>
@@ -114,16 +114,16 @@ function TurnView({ turn, last, onNavigate, onAsk, onRetry, busy }: {
         <p>{turn.question}</p>
         {turn.label && <small>About: {turn.label}</small>}
       </div>
-      {turn.state === "pending" && <TypingIndicator />}
+      {turn.state === "pending" && <TypingIndicator turn={turn} />}
       {turn.state === "done" && turn.answer && (
         <div className="ask-bot">
-          <span className="ask-avatar" aria-hidden="true"><Sparkles size={14} /></span>
+          <span className="ask-avatar ask-avatar-mascot" aria-hidden="true"><TurnMascot turn={turn} live={last} /></span>
           <AnswerView answer={turn.answer} onNavigate={onNavigate} onAsk={last ? onAsk : undefined} disabled={busy} />
         </div>
       )}
       {turn.state === "error" && (
         <div className="ask-bot">
-          <span className="ask-avatar is-error" aria-hidden="true"><TriangleAlert size={14} /></span>
+          <span className="ask-avatar ask-avatar-mascot is-error" aria-hidden="true"><TurnMascot turn={turn} live={last} /></span>
           <div className="ask-error" role="alert">
             <p>{turn.error ?? "AccordAI could not answer that just now."}</p>
             <button type="button" className="ask-retry" onClick={onRetry} disabled={busy}><RefreshCw size={13} aria-hidden="true" /> Try again</button>
@@ -237,7 +237,7 @@ export function AssistantPanel() {
         <div className="ask-thread" ref={threadRef} role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation with AccordAI" tabIndex={-1}>
           {empty ? (
             <div className="ask-empty">
-              <span className="ask-orb" aria-hidden="true"><Sparkles size={26} /></span>
+              <span className="ask-orb ask-orb-mascot" aria-hidden="true"><AssistantMascot size={88} greet="always" /></span>
               <h3>What would you like to know?</h3>
               <p>Ask about reports, bills, cash or month end. Every figure links to its source.</p>
               {suggestions.length > 0 && (
