@@ -57,7 +57,7 @@ test("the collapsed rail names every icon, shows a label on hover and focus, and
   assert.match(shell, /aria-label=\{rail \? navName\(item\.label, groupCount\) : undefined\}/);
   assert.match(shell, /onFocus: \(event: FocusEvent<HTMLElement>\) => showRailTip/);
   assert.match(shell, /className="nav-rail-tip" role="tooltip"/);
-  assert.match(shell, /aria-label="Switch account" \{\.\.\.railTipProps\("Switch account"\)\}/);
+  assert.match(shell, /aria-label="Switch account"[\s\S]{0,120}\{\.\.\.railTipProps\("Switch account \(signs you out\)"\)\}/);
   assert.match(shell, /event\.key === "Escape"\) setRailTip\(null\)/);
   assert.match(css, /\.nav-tree-item:focus-within > \.nav-submenu/);
   assert.match(css, /\.nav-item > \.nav-count\.nav-rail-count/);
@@ -134,6 +134,9 @@ test("the highlighted entry follows the page", () => {
   assert.equal(activeNavItem(menu, "close")?.label, "Month-end close");
   assert.equal(navParent(menu, activeNavItem(menu, "close"))?.label, "Month-end");
   assert.equal(activeNavItem(menu, "ledger")?.label, "General ledger");
+  // The dashboard's ledger links (monthly ledger, trial balance) are not menu entries: nothing is highlighted.
+  assert.equal(activeNavItem(menu, "ledger", "section=monthly"), undefined);
+  assert.equal(activeNavItem(menu, "ledger", "section=trial"), undefined);
   assert.equal(activeNavItem(menu, "today")?.label, "Dashboard");
   assert.equal(activeNavItem(menu, "dashboard")?.label, "Dashboard");
   const receipts = navLeaves(menu).find((item) => item.label === "Expense receipts");
@@ -166,4 +169,19 @@ test("with the assistant on, AI Inbox sits under Dashboard and Insights after Re
       assert.ok(hrefs.includes(`/x/${page}`), `${role} lost ${page}`);
     }
   }
+});
+
+test("deep-audit fixes in the top bar: one-line breadcrumb, real sign-out, ledger views named, bell count explained", () => {
+  const shell = readFileSync(new URL("../src/components/common/layout/app-shell.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/styles/navigation.css", import.meta.url), "utf8");
+  // Switch account signs out with the account menu's logout before opening the sign-in page.
+  assert.match(shell, /try \{ await logout\(\); \} finally \{ router\.push\("\/login"\); \}/);
+  assert.doesNotMatch(shell, /<Link href="\/login" className="nav-item"/);
+  // Breadcrumb: short company name with the full name as tooltip, kept on one line.
+  assert.match(shell, /\{isAdmin \? "AccordAI Platform" : workspaceName\}/);
+  assert.match(css, /\.topbar-left \.breadcrumb-home \{[^}]*text-overflow: ellipsis/);
+  // Ledger views without a menu entry get "Accounting / <view>".
+  assert.match(shell, /monthly: "Monthly ledger", trial: "Trial balance"/);
+  // The bell's number is split into what it counts.
+  assert.match(shell, /plural\(unreadNotifications, "unread notification"\)\} · \$\{plural\(openExceptions\.length, "open exception"\)\}/);
 });

@@ -100,6 +100,10 @@ const PAGE_TITLES: Record<string, string> = {
   performance: "Processing performance", help: "Help", ledger: "Accounting", catalog: "Catalog & products",
   myinvois: "MyInvois preparation", profile: "My profile",
 };
+/** Ledger views without a menu entry (the dashboard links to them): breadcrumb "Accounting / <view>". */
+const LEDGER_VIEW_TITLES: Record<string, string> = {
+  monthly: "Monthly ledger", trial: "Trial balance", allocations: "Settlement allocations",
+};
 /** Pop-up labels on the collapsed rail only show on wide screens (below 761px the menu opens full width). */
 const RAIL_MEDIA = "(min-width: 761px)";
 /** Accessible name of a menu link: its label, plus the badge count when there is one. */
@@ -351,6 +355,7 @@ export function AppShell({
   const activeItem = activeNavItem(sections, currentPage, searchParams?.toString() ?? "");
   const activeParent = navParent(sections, activeItem);
   const activeHref = activeItem ? navHref(prefix, activeItem) : "";
+  const ledgerView = currentPage === "ledger" && !activeItem ? LEDGER_VIEW_TITLES[searchParams?.get("section") ?? ""] : undefined;
 
   const restoredNav = useRef("");
   useLayoutEffect(() => {
@@ -387,9 +392,15 @@ export function AppShell({
         href: notificationHref,
         time: entry.timestamp,
       }));
+  const unreadNotifications = apiNotifications.filter((notification) => !notification.read).length;
   const alertCount = isAccountant || isCompanyAdmin
-    ? apiNotifications.filter((notification) => !notification.read).length + openExceptions.length
+    ? unreadNotifications + openExceptions.length
     : alerts.length;
+  // What the bell's number is made of, shown in the panel and read by screen readers.
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const alertBreakdown = isAccountant || isCompanyAdmin
+    ? `${plural(unreadNotifications, "unread notification")} · ${plural(openExceptions.length, "open exception")}`
+    : undefined;
 
   return (
     <div
@@ -523,10 +534,23 @@ export function AppShell({
             <CircleHelp size={18} aria-hidden="true" />
             <span>{isAdmin ? "Help & tutorial" : "Help"}</span>
           </button>
-          <Link href="/login" className="nav-item" aria-label="Switch account" {...railTipProps("Switch account")}>
+          {/* Signs out first (the same logout as the account menu), then opens the sign-in page for the other account.
+              It used to only open /login, which left the current session signed in. */}
+          <button
+            type="button"
+            className="nav-item"
+            aria-label="Switch account"
+            title="Signs you out, then opens the sign-in page"
+            {...railTipProps("Switch account (signs you out)")}
+            onClick={async () => {
+              setRailTip(null);
+              setOpen(false);
+              try { await logout(); } finally { router.push("/login"); }
+            }}
+          >
             <ArrowLeftRight size={18} aria-hidden="true" />
             <span>Switch account</span>
-          </Link>
+          </button>
           <div className="sidebar-version">
             <span>AccordAI · Accounting Intelligence</span>
             <span>v1.0</span>
@@ -567,13 +591,15 @@ export function AppShell({
                 <ArrowLeft size={17} />
               </button>
             )}
-            <Link className="breadcrumb-home" href={homeHref}>
-              {isAdmin ? "AccordAI Platform" : (user.tenantName || tenant?.name)}
+            {/* The company's short name (the office is in the sidebar), on one line; the full name is the tooltip. */}
+            <Link className="breadcrumb-home" href={homeHref} title={isAdmin ? undefined : (user.tenantName || tenant?.name)}>
+              {isAdmin ? "AccordAI Platform" : workspaceName}
             </Link>
             <span className="crumb-divider">/</span>
             {activeParent && <><span>{activeParent.label}</span><span className="crumb-divider">/</span></>}
+            {!activeParent && ledgerView && <><span>Accounting</span><span className="crumb-divider">/</span></>}
             <strong>
-              {activeItem?.label ?? PAGE_TITLES[currentPage] ?? (isAdmin ? "Overview" : "Dashboard")}
+              {activeItem?.label ?? ledgerView ?? PAGE_TITLES[currentPage] ?? (isAdmin ? "Overview" : "Dashboard")}
             </strong>
           </div>
           {!isAdmin && <GlobalSearch base={`/${prefix}`} />}
@@ -608,7 +634,7 @@ export function AppShell({
             >
               <Bell size={19} />
               {alertCount > 0 && (
-                <span className="notification-badge" aria-label={`${alertCount} unread notifications`}>{alertCount > 99 ? "99+" : alertCount}</span>
+                <span className="notification-badge" aria-label={alertBreakdown ?? `${alertCount} unread notifications`}>{alertCount > 99 ? "99+" : alertCount}</span>
               )}
             </button>
             {notifications && (
@@ -620,10 +646,9 @@ export function AppShell({
                 <div className="notification-heading">
                   <div>
                     <strong>{isAccountant ? "Needs attention" : "Latest activity"}</strong>
+                    {/* The bell's number, split so it matches what it counts (the list shows the newest few). */}
                     <span>
-                      {isAccountant
-                        ? "Open exceptions that need review"
-                        : "Newest workspace updates"}
+                      {alertBreakdown ?? "Newest workspace updates"}
                     </span>
                   </div>
                 </div>

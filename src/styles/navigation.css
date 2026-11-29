@@ -115,6 +115,15 @@
   .app-shell.theme-dark .sidebar.rail .nav-item:focus-visible { outline-color: #cce3ff !important; }
 }
 
+/* Breadcrumb on one line: the company name shortens with an ellipsis, the page title keeps its room. */
+@media (min-width: 761px) {
+  .app-shell .topbar-left { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+  .app-shell .topbar-left > * { white-space: nowrap; }
+  .app-shell .topbar-left .breadcrumb-home { flex: 0 1 auto; min-width: 48px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  .app-shell .topbar-left > span:not(.crumb-divider) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .app-shell .topbar-left > strong { flex: 0 0 auto; }
+}
+
 /* Phones: the menu opens full width, so closed groups stay closed (their fly-out copy is not shown). */
 @media (max-width: 760px) {
   .app-shell .sidebar .nav-submenu.rail-only { display: none !important; }

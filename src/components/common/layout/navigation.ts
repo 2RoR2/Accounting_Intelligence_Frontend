@@ -148,7 +148,9 @@ export function activeNavItem(sections: NavSection[], page: string, search: URLS
   }
   const exact = items.find((item) => item.query && matches(item)) ?? items.find((item) => !item.query);
   if (exact) return exact;
-  if (page === "ledger") return items.find((item) => item.query === "section=general");
+  // Ledger views opened from the dashboard (monthly ledger, trial balance, ...) have no menu entry of their own:
+  // nothing is highlighted and the shell's breadcrumb names the view. A bare /ledger is the General ledger.
+  if (page === "ledger") return params.get("section") ? undefined : items.find((item) => item.query === "section=general");
   if (page === "sales") return items.find((item) => item.query === "type=invoice");
   if (page === "approvals") return leaves.find((item) => item.query === "lane=to-review");
   return items[0];

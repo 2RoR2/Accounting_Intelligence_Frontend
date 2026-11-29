@@ -67,6 +67,17 @@ MyInvois preparation and My profile get their own breadcrumb title instead of "D
 - Active entry keeps its highlight; sections are separated by a short line.
 - The open (expanded) menu behaves as before: group chevrons, scroll memory, badges on sub-items.
 
+## Top bar (deep-audit follow-ups, 29 Nov)
+
+- Breadcrumb stays on one line: the company's short name (office is in the sidebar; full name on hover), shortened
+  with an ellipsis if needed, so the page title is never squeezed.
+- **Switch account** now signs out first (the account menu's logout) and then opens the sign-in page. It used to only
+  open `/login`, leaving the session signed in.
+- Ledger views the dashboard links to (`ledger?section=monthly`, `trial`) read "Accounting / Monthly ledger" or
+  "Trial balance" instead of highlighting General ledger.
+- The bell's number is explained in its panel and its screen-reader name, e.g. "18 unread notifications · 3 open
+  exceptions" (`after-admin-topbar-bell-dark.png`).
+
 ## Screenshots
 
 `before-*` from `origin/features` at 6fe12d1, `after-*` from this branch. 1440×1000 and 390×844, light and dark,
