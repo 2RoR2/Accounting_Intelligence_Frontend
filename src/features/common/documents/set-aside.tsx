@@ -72,12 +72,15 @@ export function SetAsideRowAction({ documentId, label, onDone }: { documentId: s
   </>;
 }
 
+/** A typed reason usually ends with a full stop; the banner adds its own (audit 2026-11-29: "page.."). */
+export const reasonSentence = (reason: string) => reason.trim().replace(/[.\s]+$/, "");
+
 export function SetAsideBanner({ excludedAt, reason, canRestore, documentId, onRestored }: {
   excludedAt: string; reason?: string | null; canRestore: boolean; documentId: string; onRestored: () => void;
 }) {
   const [failure, setFailure] = useState("");
   return <div className="notice warning" role="status">
-    <strong>Set aside on {formatDate(excludedAt)}</strong>{reason ? `: ${reason}` : ""}. It is left out of every list, count and report.
+    <strong>Set aside on {formatDate(excludedAt)}</strong>{reason ? `: ${reasonSentence(reason)}` : ""}. It is left out of every list, count and report.
     {canRestore && <> <button type="button" className="btn small" onClick={async () => {
       try { await restoreDocument(documentId); onRestored(); } catch (error) { setFailure((error as Error).message); }
     }}>Restore</button></>}
