@@ -10,6 +10,11 @@ function formatMoney(value: string | null, currency: string): string {
   }).format(Number(value));
 }
 
+function formatMultiple(value: number): string {
+  const digits = value < 0.01 ? 4 : value < 0.1 ? 3 : 2;
+  return value.toFixed(digits);
+}
+
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ padding: "10px 12px", border: "1px solid #dfe8f3", borderRadius: 8, background: "white" }}>
@@ -28,21 +33,25 @@ export function BankAnomalyChart({
 }) {
   const median = anomaly.baselineMedian === null ? null : Number(anomaly.baselineMedian);
   const threshold = anomaly.upperBound === null ? null : Number(anomaly.upperBound);
-  const score = anomaly.anomalyScore === null ? null : Number(anomaly.anomalyScore);
+  const transactionAmount = anomaly.amount === null ? null : Number(anomaly.amount);
   const hasBaseline =
     median !== null &&
     threshold !== null &&
     Number.isFinite(median) &&
     Number.isFinite(threshold) &&
-    anomaly.baselineCount >= 5;
+    anomaly.status !== "insufficient_baseline";
+  const amountToThreshold =
+    transactionAmount !== null && threshold !== null && threshold > 0
+      ? transactionAmount / threshold
+      : null;
   const canPlotMultiples =
     hasBaseline &&
-    threshold! > 0 &&
-    score !== null &&
-    Number.isFinite(score);
-  const maxMultiple = canPlotMultiples ? Math.max(1.2, score! * 1.08) : 1;
+    amountToThreshold !== null &&
+    Number.isFinite(amountToThreshold) &&
+    threshold! > 0;
+  const maxMultiple = canPlotMultiples ? Math.max(1.2, amountToThreshold! * 1.08) : 1;
   const medianPosition = canPlotMultiples ? Math.min(100, (median! / threshold!) / maxMultiple * 100) : 0;
-  const currentPosition = canPlotMultiples ? Math.min(100, score! / maxMultiple * 100) : 0;
+  const currentPosition = canPlotMultiples ? Math.min(100, amountToThreshold! / maxMultiple * 100) : 0;
   const thresholdPosition = canPlotMultiples ? 100 / maxMultiple : 0;
   const directionLabel = direction === "money_in" ? "Money In" : "Money Out";
   const statusText =
@@ -86,7 +95,7 @@ export function BankAnomalyChart({
             role="img"
             aria-label={
               "Typical amount is " + (median! / threshold!).toFixed(2) +
-              " times the threshold; current amount is " + score!.toFixed(2) + " times."
+              " times the threshold; current amount is " + formatMultiple(amountToThreshold!) + " times."
             }
             style={{ display: "block", width: "100%", height: "auto", marginTop: 8, overflow: "visible" }}
           >
@@ -105,7 +114,7 @@ export function BankAnomalyChart({
             <span><i style={{ display: "inline-block", width: 2, height: 12, background: "#d28a13", margin: "0 9px 0 3px", verticalAlign: "-2px" }} />Review threshold</span>
           </div>
           <p style={{ margin: "8px 0 0", color: "#5c708c", fontSize: 13 }}>
-            Current amount: {score!.toFixed(2)}× the threshold. Values above 1× are flagged for review.
+            Current amount: {formatMultiple(amountToThreshold!)}× the threshold. Amounts above 1× are flagged for review.
           </p>
         </div>
       ) : hasBaseline ? (
@@ -114,13 +123,17 @@ export function BankAnomalyChart({
         </p>
       ) : (
         <p style={{ margin: "14px 0 0", padding: 12, borderRadius: 8, background: "#fff7e8", color: "#75561b", fontSize: 13 }}>
-          At least five earlier transactions with the same account, direction, and currency are needed to set a threshold.
+          {anomaly.baselineCount === 0
+            ? `No earlier ${directionLabel} transactions are available for this bank account and currency, so there is no amount threshold to compare against.`
+            : `A threshold is not available from the ${anomaly.baselineCount} earlier ${directionLabel} transactions for this bank account and currency. Review the amount using the statement and supporting records.`}
         </p>
       )}
 
-      <p style={{ margin: "12px 0 0", color: "#5c708c", fontSize: 13 }}>
-        {anomaly.reason} {anomaly.isAnomaly ? "This requests human review; it does not prove fraud." : ""}
-      </p>
+      {anomaly.status !== "insufficient_baseline" && (
+        <p style={{ margin: "12px 0 0", color: "#5c708c", fontSize: 13 }}>
+          {anomaly.reason} {anomaly.isAnomaly ? "This requests human review; it does not prove fraud." : ""}
+        </p>
+      )}
     </section>
   );
 }
