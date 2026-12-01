@@ -13,6 +13,7 @@ import "@/styles/assistant.css";
 import "@/styles/figures.css";
 import "@/styles/mascot.css";
 import "@/styles/navigation.css";
+import "@/styles/public-site.css";
 import "@/styles/finance.css";
 
 export const metadata: Metadata = {

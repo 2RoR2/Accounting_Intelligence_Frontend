@@ -22,7 +22,7 @@ import {
   EyeOff,
   CircleHelp,
 } from "lucide-react";
-import { LandingPage } from "@/features/auth/landing-page";
+import { Landing } from "@/features/public-site/landing";
 import { Badge, Field, ErrorState, LoadingState } from "@/components/common/ui";
 import { HelpCenter } from "@/features/common/help/help-center";
 import {
@@ -272,6 +272,9 @@ export function PublicPage({ page }: { page: string }) {
             <p className="hp-lead">
               Learn the workflow, or ask AccordAI for help. The same guide opens inside the workspace.
             </p>
+            <p className="hp-lead">
+              Common questions are answered in the <Link href="/faq" className="text-link">FAQ</Link>.
+            </p>
           </div>
           <div className="help-page-panel">
             <HelpCenter />
@@ -280,7 +283,7 @@ export function PublicPage({ page }: { page: string }) {
       </div>
     );
 
-  if (!page) return <LandingPage />;
+  if (!page) return <Landing />;
   const accessPage = page === "login" || page === "forgot-password";
   return (
     <div className={`home-wash auth-wash${page === "welcome" ? " welcome-wash" : ""}${page === "login" || page === "request-access" || page === "forgot-password" || page === "help" ? " auth-no-nav" : ""}`}>
