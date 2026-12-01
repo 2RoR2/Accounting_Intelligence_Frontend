@@ -12,7 +12,14 @@ import calculator from "@/images/public-site/calculator-clean.png";
  * restyled to the approved design: a masked circle with a white ring.
  * Position is written to CSS variables, so moving the lens never re-renders React.
  */
-export function CalculatorLens() {
+type CalculatorLensProps = {
+  /** "large" is the About hero size; "hero" is the landing page size. */
+  size?: "hero" | "large";
+  /** Show the "move your cursor" hint pill under the calculator. */
+  showHint?: boolean;
+};
+
+export function CalculatorLens({ size = "hero", showHint = true }: CalculatorLensProps = {}) {
   const wrap = useRef<HTMLDivElement>(null);
   const figure = useRef<HTMLDivElement>(null);
   const [coarse, setCoarse] = useState(false);
@@ -83,13 +90,13 @@ export function CalculatorLens() {
   }, []);
 
   return (
-    <div ref={wrap} className="ps-calc-wrap" data-lens="off" data-coarse={coarse ? "true" : "false"}>
+    <div ref={wrap} className={size === "large" ? "ps-calc-wrap ps-calc-wrap-large" : "ps-calc-wrap"} data-lens="off" data-coarse={coarse ? "true" : "false"}>
       <div ref={figure} className="ps-calc ps-float">
         <Image
           src={calculator}
           alt="The AccordAI calculator. Move the cursor over it to see the bill it is reading."
           priority
-          sizes="(max-width: 760px) 80vw, 360px"
+          sizes={size === "large" ? "(max-width: 760px) 82vw, 500px" : "(max-width: 760px) 80vw, 360px"}
         />
         <div className="ps-lens" aria-hidden="true">
           <div className="ps-bill">
@@ -115,10 +122,12 @@ export function CalculatorLens() {
         </div>
         <div className="ps-lens-ring" aria-hidden="true" />
       </div>
-      <p className="ps-hint">
-        <MousePointer2 size={16} aria-hidden="true" />
-        {coarse ? "Drag across the calculator to reveal the bill" : "Move your cursor over the calculator to reveal the bill"}
-      </p>
+      {showHint && (
+        <p className="ps-hint">
+          <MousePointer2 size={16} aria-hidden="true" />
+          {coarse ? "Drag across the calculator to reveal the bill" : "Move your cursor over the calculator to reveal the bill"}
+        </p>
+      )}
     </div>
   );
 }

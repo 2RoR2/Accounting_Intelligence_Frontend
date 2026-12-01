@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Camera, Cpu, Database, ScanLine, ShieldCheck } from "lucide-react";
-import calculator from "@/images/public-site/calculator-clean.png";
 import saicLogo from "@/images/public-site/saic-logo.webp";
 import swinburneLogo from "@/images/public-site/swinburne-sarawak-logo.svg";
+import { CalculatorLens } from "./calculator-lens";
 import { CONTACT_EMAIL, ROUTES, TEAM } from "./content";
 import { PublicSite, SlimFooter } from "./site-chrome";
 
@@ -44,7 +44,7 @@ export function AboutPage() {
           <Marquee text="ACCORD AI" copies={6} className="ps-mq-left ps-mq-ghost" />
           <Marquee text="ACCOUNTING INTELLIGENCE" copies={4} className="ps-mq-right ps-mq-solid" />
           <div className="ps-about-calc">
-            <Image className="ps-float" src={calculator} alt="The AccordAI calculator" priority sizes="(max-width: 760px) 82vw, 500px" />
+            <CalculatorLens size="large" showHint={false} />
           </div>
           <div className="ps-about-scroll"><span className="ps-live-dot ps-live-dot-blue ps-ping" aria-hidden="true" /> Scroll to meet the team</div>
           <div className="ps-about-tag">AccordAI · Accounting Intelligence · Swinburne Sarawak × SAIC</div>

@@ -14,10 +14,11 @@ import senior from "@/images/public-site/senior.png";
  * calculated, and nothing is submitted to LHDN or MyInvois.
  */
 
-// TODO(team): paste the final hosted URL of the 90-second tour (an .mp4 served over https).
-// Do not commit the video file to git (it is about 26 MB). While this is empty the play
-// button shows a short "coming soon" note instead of a player.
-export const TOUR_VIDEO_URL = "";
+// The tour is the 85-second "AccordAI story" cut, re-encoded to 720p H.264 (about 7 MB)
+// with faststart so it begins playing before it has fully downloaded.
+// Set this to "" to fall back to the "coming soon" note.
+export const TOUR_VIDEO_URL = "/videos/accordai-story-720p.mp4";
+export const TOUR_VIDEO_POSTER = "/videos/accordai-story-poster.jpg";
 
 export const ROUTES = {
   home: "/",

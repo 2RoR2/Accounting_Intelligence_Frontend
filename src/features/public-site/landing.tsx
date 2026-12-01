@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import mascotStates from "@/images/public-site/mascot-states.png";
 import { CalculatorLens } from "./calculator-lens";
-import { AI_FEATURES, ROUTES, SCREENS, TOUR_VIDEO_URL, WORKSPACE_SLIDES } from "./content";
+import { AI_FEATURES, ROUTES, SCREENS, TOUR_VIDEO_POSTER, TOUR_VIDEO_URL, WORKSPACE_SLIDES } from "./content";
 import { FullFooter, PublicSite } from "./site-chrome";
 
 const SCREEN_SIZES = "(max-width: 760px) 100vw, 760px";
@@ -118,10 +118,10 @@ function TourVideo() {
       </div>
       <div className="ps-video">
         {playing ? (
-          <video src={TOUR_VIDEO_URL} poster={SCREENS.aiInbox.src} controls autoPlay playsInline preload="metadata" />
+          <video src={TOUR_VIDEO_URL} poster={TOUR_VIDEO_POSTER} controls autoPlay playsInline preload="metadata" />
         ) : (
           <>
-            <Image src={SCREENS.aiInbox} alt="" aria-hidden="true" fill sizes="(max-width: 1200px) 100vw, 1152px" className="ps-video-poster" />
+            <Image src={TOUR_VIDEO_POSTER} alt="" aria-hidden="true" fill sizes="(max-width: 1200px) 100vw, 1152px" className="ps-video-poster" />
             <button type="button" className="ps-video-play" aria-label="Play the video" onClick={play}>
               <Play size={36} fill="currentColor" aria-hidden="true" />
             </button>
