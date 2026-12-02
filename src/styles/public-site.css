@@ -358,6 +358,7 @@ html:has(.ps), html:has(.ps) body { overflow-x: clip; }
 .ps .ps-cta-text { margin: 0; font-size: 18px; line-height: 1.6; color: #dbe8ff; }
 .ps .ps-cta-text a { color: #fff; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .ps-cta-qr { justify-self: end; display: flex; align-items: center; gap: 16px; }
+.ps-qr-url { font-size: 13px; opacity: .85; word-break: break-all; }
 .ps-qr { width: 140px; height: 140px; flex: none; border-radius: 16px; background: #fff; display: flex; align-items: center; justify-content: center; color: var(--ps-blue-deep); font-size: 13px; text-align: center; line-height: 1.4; }
 .ps .ps-cta-qr p { margin: 0; font-size: 14px; color: #dbe8ff; max-width: 180px; }
 .ps-cta-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 24px; }

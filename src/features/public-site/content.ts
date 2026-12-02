@@ -18,6 +18,8 @@ import senior from "@/images/public-site/senior.png";
 // with faststart so it begins playing before it has fully downloaded.
 // Set this to "" to fall back to the "coming soon" note.
 export const TOUR_VIDEO_URL = "/videos/accordai-story-720p.mp4";
+// The live system the landing-page QR code opens (Vercel production).
+export const LIVE_SITE_URL = "https://accounting-intelligence-frontend.vercel.app/";
 export const TOUR_VIDEO_POSTER = "/videos/accordai-story-poster.jpg";
 
 export const ROUTES = {
