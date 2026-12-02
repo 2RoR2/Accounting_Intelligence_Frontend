@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Camera, Cpu, Database, ScanLine, ShieldCheck } from "lucide-react";
 import saicLogo from "@/images/public-site/saic-logo.webp";
+import saicVisit from "@/images/public-site/saic-visit-25nov.jpg";
 import swinburneLogo from "@/images/public-site/swinburne-sarawak-logo.svg";
 import { CalculatorLens } from "./calculator-lens";
 import { CONTACT_EMAIL, ROUTES, TEAM } from "./content";
@@ -130,8 +131,10 @@ export function AboutPage() {
             <div className="ps-logo-tile ps-logo-tile-wide">
               <Image src={saicLogo} alt="Sarawak Artificial Intelligence Centre (SAIC) logo" sizes="(max-width: 760px) 80vw, 420px" />
             </div>
-            {/* TODO(team): swap this placeholder for the 25 Nov 2026 presentation photo. */}
-            <div className="ps-photo-slot" role="img" aria-label="Photo placeholder: presenting to SAIC">[Photo: presenting<br />to SAIC, 25 Nov]</div>
+            <figure className="ps-saic-photo">
+              <Image src={saicVisit} alt="AccordAI on the meeting-room screen at SAIC during our presentation on 25 Nov 2026" fill sizes="(max-width: 760px) 45vw, 240px" />
+              <figcaption>At SAIC, 25 Nov 2026</figcaption>
+            </figure>
             <div className="ps-logo-tile">
               <Image src={swinburneLogo} alt="Swinburne University of Technology Sarawak logo" unoptimized />
             </div>
