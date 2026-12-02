@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 import mascotStates from "@/images/public-site/mascot-states.png";
 import { CalculatorLens } from "./calculator-lens";
-import { AI_FEATURES, ROUTES, SCREENS, TOUR_VIDEO_POSTER, TOUR_VIDEO_URL, WORKSPACE_SLIDES } from "./content";
+import { QRCodeSVG } from "qrcode.react";
+import { AI_FEATURES, LIVE_SITE_URL, ROUTES, SCREENS, TOUR_VIDEO_POSTER, TOUR_VIDEO_URL, WORKSPACE_SLIDES } from "./content";
 import { FullFooter, PublicSite } from "./site-chrome";
 
 const SCREEN_SIZES = "(max-width: 760px) 100vw, 760px";
@@ -389,9 +390,10 @@ function Cta() {
           </div>
         </div>
         <div className="ps-cta-qr">
-          {/* TODO(team): replace with a real QR code (qrcode.react is already a dependency) once the live URL is confirmed. */}
-          <div role="img" aria-label="QR code to the live system" className="ps-qr">QR to the<br />live system</div>
-          <p>Scan to open AccordAI on your phone.</p>
+          <div role="img" aria-label={`QR code that opens ${LIVE_SITE_URL}`} className="ps-qr">
+            <QRCodeSVG value={LIVE_SITE_URL} size={116} level="M" fgColor="#071530" bgColor="#ffffff" marginSize={0} />
+          </div>
+          <p>Scan to open AccordAI on your phone.<br /><span className="ps-qr-url">{LIVE_SITE_URL.replace(/^https:\/\//, "").replace(/\/$/, "")}</span></p>
         </div>
       </div>
     </section>
