@@ -523,6 +523,9 @@ html:has(.ps), html:has(.ps) body { overflow-x: clip; }
 .ps .ps-logo-tile img { width: 100%; max-width: 200px; height: auto; }
 .ps-logo-tile-wide { grid-column: span 2; border-radius: 18px; padding: 18px; }
 .ps .ps-logo-tile-wide img { max-width: 100%; max-height: 100%; width: auto; object-fit: contain; }
+.ps-saic-photo { position: relative; margin: 0; height: 150px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(127,176,255,.35); }
+.ps .ps-saic-photo img { object-fit: cover; object-position: 50% 30%; }
+.ps-saic-photo figcaption { position: absolute; left: 8px; bottom: 8px; background: rgba(5,13,31,.78); color: #e8f0ff; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 8px; }
 .ps-photo-slot { height: 150px; border-radius: 16px; border: 2px dashed rgba(127,176,255,.5); display: flex; align-items: center; justify-content: center; color: #9cc2ff; font-size: 14px; text-align: center; padding: 8px; }
 .ps-built { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 16px; }
 .ps-built-card { display: flex; gap: 14px; }
