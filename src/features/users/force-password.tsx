@@ -11,6 +11,9 @@ import {
   passwordChecks,
 } from "@/lib/api/auth.service";
 import { ErrorState, Field } from "@/components/common/ui";
+import { roleHome } from "@/lib/permissions";
+import Image from "next/image";
+import accordAiLogo from "@/images/AccordAI_logo.png";
 
 const REQUIREMENTS = [
   "At least 8 characters",
@@ -41,6 +44,7 @@ export function ForcePasswordChange({ user }: { user: User }) {
         password,
         String(new FormData(event.currentTarget).get("confirmation")),
       );
+      router.push(`/welcome?name=${encodeURIComponent(user.name)}&home=${encodeURIComponent(roleHome(user.role))}`);
     } catch (error) {
       setFailure((error as Error).message);
       setBusy(false);
@@ -51,8 +55,7 @@ export function ForcePasswordChange({ user }: { user: User }) {
     <div className="home-wash auth-wash">
       <header className="hp-header">
         <Link href="/" className="hp-brand">
-          Accounting
-          <span>Intelligence.</span>
+          <Image src={accordAiLogo} alt="AccordAI" width={150} height={46} priority />
         </Link>
         <nav>
           <button type="button" className="hp-login" onClick={() => void leave()}>

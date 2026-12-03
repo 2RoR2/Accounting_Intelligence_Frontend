@@ -1,7 +1,9 @@
 import type { Database, Document, Role, User } from "@/types";
 // Frontend filtering shapes the UI. Real tenant isolation must be enforced by the backend API.
 export function requireRole(user: User, roles: Role[]) {
-  if (!roles.includes(user.role))
+  const currentRole = String(user.role).toUpperCase();
+  const allowedRoles = roles.map((role) => String(role).toUpperCase());
+  if (!allowedRoles.includes(currentRole as Role))
     throw new Error("This action is not available for your role.");
 }
 export function canTenant(user: User, tenantId: string) {

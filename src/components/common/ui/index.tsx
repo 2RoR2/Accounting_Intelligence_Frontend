@@ -10,29 +10,43 @@ import {
 } from "react";
 import {
   ArrowDownToLine,
-  ArrowUpRight,
   Check,
   ChevronLeft,
   ChevronRight,
   Search,
   X,
 } from "lucide-react";
+import { documentStatusLabel, statusLabel, statusTone, type BadgeTone } from "@/lib/glossary";
+import { moneyClass, numericColumn } from "@/lib/figures";
+/** Badge tone from the shown text. Colours mean the same everywhere (styles/finance.css): green = matched/paid/posted,
+ *  red = clay (exceptions, overdue, failures), amber = waiting, ai = AI-suggested, neutral = the rest. */
+export function badgeTone(text: string): BadgeTone {
+  const value = text.toUpperCase();
+  if (/ACTIVE|PASS|COMPLETED|APPROVED|VALIDATED|RESOLVED|HIGH CONFIDENCE|MATCHED|POSTED|PAID|BALANCED/.test(value) && !/UNMATCHED|UNPOSTED|UNPAID|UNBALANCED/.test(value)) return "green";
+  if (/FAIL|REJECT|SUSPEND|DISABLED|EXCEPTION|OVERDUE|HIGH$/.test(value)) return "red";
+  if (/PROPOSED|SUGGESTED/.test(value)) return "ai";
+  if (/PENDING|INVITED|LOW|WARNING|REVIEW|CORRECTED/.test(value)) return "amber";
+  return "neutral";
+}
 export function Badge({ children }: { children: ReactNode }) {
   const value = String(children);
-  const tone =
-    /ACTIVE|PASS|COMPLETED|APPROVED|VALIDATED|RESOLVED|HIGH CONFIDENCE/.test(
-      value,
-    )
-      ? "green"
-      : /FAIL|REJECT|SUSPEND|DISABLED|HIGH$/.test(value)
-        ? "red"
-        : /PENDING|INVITED|EXCEPTION|LOW|WARNING|REVIEW|CORRECTED/.test(value)
-          ? "amber"
-          : "neutral";
+  const tone = badgeTone(value);
   return (
     <span className={`badge ${tone}`}>
       <span className="badge-dot" />
       {value.replaceAll("_", " ")}
+    </span>
+  );
+}
+/** A document, exception, job or bank-line status in accountant words; the colour follows the raw status. */
+export function StatusBadge({ status, ready, role }: { status: string | null | undefined; ready?: boolean | null; role?: string | null }) {
+  const label = documentStatusLabel(status, ready, role);
+  const passed = label !== statusLabel(status);
+  return (
+    <span className={`badge ${passed ? "green" : statusTone(status)}`}
+      title={status ? `Status code: ${status}${passed ? ". Every check passed and nothing is open." : ""}` : undefined}>
+      <span className="badge-dot" />
+      {label}
     </span>
   );
 }
@@ -91,23 +105,24 @@ export function StatCard({
   value,
   detail,
   icon,
+  tone,
+  variant,
 }: {
   label: string;
   value: ReactNode;
   detail?: string;
   icon?: ReactNode;
+  tone?: "invoice" | "bill" | "receipt" | "note" | "processing" | "review" | "exception" | "failed";
+  variant?: "solid";
 }) {
   return (
-    <div className="stat-card">
+    <div className={`stat-card${tone ? ` stat-card-${tone}` : ""}${variant ? ` stat-card-${variant}` : ""}`}>
       <div className="stat-top">
         <span>{label}</span>
-        <span className="stat-icon">{icon ?? <ArrowUpRight size={17} />}</span>
+        {icon && <span className="stat-icon">{icon}</span>}
       </div>
-      <div className="stat-value">{value}</div>
+      <div className="stat-value num">{value}</div>
       <div className="stat-foot">
-        <span className="trend">
-          <ArrowUpRight size={13} /> Live
-        </span>
         <span>{detail ?? "in this workspace"}</span>
       </div>
     </div>
@@ -129,25 +144,94 @@ export function EmptyState({
     </div>
   );
 }
-export function LoadingState() {
+const skeletonRevealStyles = `
+.t-skel{position:relative}.t-skel-skeleton,.t-skel-content{position:absolute;inset:0}.t-skel-skeleton{z-index:1;opacity:1;filter:blur(0);transition:opacity 400ms ease-in-out,filter 400ms ease-in-out}.t-skel-content{z-index:2;opacity:0;filter:blur(2px);transition:opacity 400ms ease-in-out,filter 400ms ease-in-out}.t-skel.is-revealed .t-skel-skeleton{opacity:0;filter:blur(2px)}.t-skel.is-revealed .t-skel-content{opacity:1;filter:blur(0)}.t-skel.is-resetting>*{transition:none!important}.t-skel-skeleton.is-pulsing>*{animation:t-skel-pulse 1000ms ease-in-out 1}@keyframes t-skel-pulse{0%,100%{opacity:1}50%{opacity:.5}}@media(prefers-reduced-motion:reduce){.t-skel-skeleton,.t-skel-content{transition:none!important}.t-skel-skeleton.is-pulsing>*{animation:none!important}}`;
+
+export function SkeletonReveal({ skeleton, children, loading = true, replayKey }: { skeleton: ReactNode; children: ReactNode; loading?: boolean; replayKey?: string | number }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [revealed, setRevealed] = useState(!loading);
+  useEffect(() => {
+    if (!document.getElementById("accordai-skeleton-reveal")) {
+      const style = document.createElement("style"); style.id = "accordai-skeleton-reveal"; style.textContent = skeletonRevealStyles; document.head.appendChild(style);
+    }
+  }, []);
+  useEffect(() => {
+    if (!loading) { setRevealed(true); return; }
+    setRevealed(false);
+    const timer = window.setTimeout(() => setRevealed(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, [loading, replayKey]);
+  return <div ref={wrapRef} className={`t-skel${revealed ? " is-revealed" : ""}`} style={{ minHeight: "inherit" }}><div className="t-skel-skeleton is-pulsing" aria-hidden="true">{skeleton}</div><div className="t-skel-content">{children}</div></div>;
+}
+
+export function SpinningCounter({ value, prefix = "RM " }: { value: number; prefix?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const root = ref.current;
+    const formatted = Math.max(0, value).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    root.textContent = "";
+    const strips: Array<{ strip: HTMLSpanElement; digit: number }> = [];
+    [...formatted].forEach((character) => {
+      if (!/\d/.test(character)) { const separator = document.createElement("span"); separator.className = "t-reel-sep"; separator.textContent = character; root.appendChild(separator); return; }
+      const column = document.createElement("span"); column.className = "t-reel-col";
+      const strip = document.createElement("span"); strip.className = "t-reel-strip";
+      for (let index = 0; index < 41; index += 1) { const cell = document.createElement("span"); cell.className = "t-reel-digit"; cell.textContent = String(index % 10); strip.appendChild(cell); }
+      column.appendChild(strip); root.appendChild(column); strips.push({ strip, digit: Number(character) });
+    });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    strips.forEach(({ strip, digit }, index) => { strip.style.transition = reduce ? "none" : `transform 1400ms cubic-bezier(0.16,1,0.3,1) ${index * 90}ms`; strip.style.transform = `translateY(-${(reduce ? digit : 30 + digit) * 30}px)`; });
+  }, [value]);
+  return <span className="amount-counter" aria-label={`${prefix}${value.toFixed(2)}`}><span className="amount-counter-prefix">{prefix}</span><span ref={ref} className="t-reel" /></span>;
+}
+
+export function LoadingState({ variant = "default" }: { variant?: "default" | "dashboard" | "table" | "form" | "chart" | "review" }) {
+  void variant;
+  const variantContent = <div className="loading-table-skeleton" aria-hidden="true">{[1, 2, 3, 4, 5, 6].map((row) => <div className="loading-skeleton-table-row" key={row}><i /><i /><i /><i /></div>)}</div>;
   return (
-    <div className="loading-state" role="status" aria-live="polite">
-      <span className="loading-orb" aria-hidden="true" />
-      <strong>Preparing your workspace</strong>
-      <span>Loading Accounting Intelligence…</span>
+    <div className="loading-state" role="status" aria-live="polite" aria-busy="true">
+      {variantContent}
+      {variant !== "dashboard" && <><strong>Accord AI is preparing your workspace</strong><span>Loading your accounting workflow…</span></>}
     </div>
   );
+}
+export function ProcessingStages({ current = "queue" }: { current?: "queue" | "extract" | "validate" | "complete" }) {
+  const stages = [
+    ["queue", "Queued", "Waiting for the processing worker"],
+    ["extract", "AI extraction", "Reading fields with the document model"],
+    ["validate", "Validation", "Checking totals and required fields"],
+    ["complete", "Ready", "Your document is ready to review"],
+  ] as const;
+  const active = stages.findIndex(([key]) => key === current);
+  return <div className="processing-stages" role="status" aria-live="polite" aria-busy={current !== "complete"}>
+    {stages.map(([key, title, detail], index) => <div className={`processing-stage${index <= active ? " is-active" : ""}${index === active ? " is-current" : ""}`} key={key}>
+      <span className="processing-stage-dot">{index < active ? "✓" : index + 1}</span>
+      <span><strong>{title}</strong><small>{index === active ? detail : ""}</small></span>
+    </div>)}
+  </div>;
 }
 export function ErrorState({
   message,
   retry,
+  dismissible = false,
+  onClose,
 }: {
   message: string;
   retry?: () => void;
+  dismissible?: boolean;
+  onClose?: () => void;
 }) {
+  if (dismissible) return <div className="error-popup-backdrop" role="presentation">
+    <div role="alertdialog" aria-modal="true" aria-labelledby="error-popup-title" className="error-box error-popup">
+      <button type="button" className="error-popup-close" aria-label="Close error" onClick={onClose}>×</button>
+      <strong id="error-popup-title">That request could not be completed.</strong>
+      <p>{message}</p>
+      {retry && <button className="btn" onClick={retry}>Try again</button>}
+    </div>
+  </div>;
   return (
     <div role="alert" className="error-box">
-      <strong>We couldn’t complete that request.</strong>
+      <strong>That request could not be completed.</strong>
       <p>{message}</p>
       {retry && (
         <button className="btn" onClick={retry}>
@@ -183,22 +267,32 @@ export function Filter({
   value,
   onChange,
   options,
+  format = (option) => option.replaceAll("_", " "),
+  disabled = false,
+  title,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: string[];
+  /** Display text for each option; the option value itself is unchanged. */
+  format?: (option: string) => string;
+  /** Shown but fixed, e.g. while the page was opened for one category; `title` says why. */
+  disabled?: boolean;
+  title?: string;
 }) {
   return (
     <select
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      disabled={disabled}
+      title={title}
     >
       <option value="">All {label.toLowerCase()}</option>
       {options.map((o) => (
         <option key={o} value={o}>
-          {o.replaceAll("_", " ")}
+          {format(o)}
         </option>
       ))}
     </select>
@@ -207,15 +301,25 @@ export function Filter({
 export interface Column<T> {
   label: string;
   render: (row: T) => ReactNode;
+  /** "right" for figures. Left out, a column whose label names an amount, count or percentage is right-aligned. */
+  align?: "left" | "right";
+}
+/** The class for a DataTable header or cell: action cells stick right, number columns align right. */
+export function columnClass<T>(column: Column<T>): string | undefined {
+  if (/^Actions?$/.test(column.label)) return "table-action-cell";
+  const right = column.align ? column.align === "right" : numericColumn(column.label);
+  return right ? "num" : undefined;
 }
 export function DataTable<T>({
   columns,
   rows,
   rowKey,
+  emptyMessage,
 }: {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
+  emptyMessage?: string;
 }) {
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(rows.length / 8));
@@ -234,9 +338,7 @@ export function DataTable<T>({
               {columns.map((c) => (
                 <th
                   scope="col"
-                  className={
-                    /^Actions?$/.test(c.label) ? "table-action-cell" : undefined
-                  }
+                  className={columnClass(c)}
                   key={c.label}
                 >
                   {c.label}
@@ -249,11 +351,7 @@ export function DataTable<T>({
               <tr key={rowKey(row)}>
                 {columns.map((c) => (
                   <td
-                    className={
-                      /^Actions?$/.test(c.label)
-                        ? "table-action-cell"
-                        : undefined
-                    }
+                    className={columnClass(c)}
                     key={c.label}
                   >
                     {c.render(row)}
@@ -263,7 +361,7 @@ export function DataTable<T>({
             ))}
           </tbody>
         </table>
-        {!rows.length && <EmptyState />}
+        {!rows.length && <EmptyState message={emptyMessage} />}
       </div>
       <div className="pagination">
         <span>
@@ -299,10 +397,12 @@ export function Modal({
   title,
   children,
   onClose,
+  closeDisabled = false,
 }: {
   title: string;
   children: ReactNode;
-  onClose: () => void;
+  onClose: (event: React.SyntheticEvent) => void;
+  closeDisabled?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -313,17 +413,22 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      onCancel={onClose}
+      onCancel={(e) => {
+        if (closeDisabled) e.preventDefault();
+        else onClose(e);
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (!closeDisabled && e.target === ref.current) onClose(e);
       }}
       aria-label={title}
     >
       <div className="modal-heading">
         <h2>{title}</h2>
         <button
+          type="button"
           className="icon-btn"
           aria-label="Close dialog"
+          disabled={closeDisabled}
           onClick={onClose}
         >
           <X size={20} />
@@ -394,15 +499,26 @@ export function Toast({ message }: { message: string }) {
   ) : null;
 }
 export const ExportIcon = () => <ArrowDownToLine size={16} />;
-export const formatDate = (date: string) =>
-  date === "—"
-    ? "—"
-    : new Intl.DateTimeFormat("en-MY", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }).format(new Date(date));
+export const formatDate = (date?: string | null) => {
+  if (!date || date === "—" || date === "â€”") return "—";
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  // A date-only value ("2026-09-01") is a calendar day: format it in UTC so it never shifts a day west of UTC.
+  const calendarDay = /^\d{4}-\d{2}-\d{2}$/.test(date);
+  return new Intl.DateTimeFormat("en-MY", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    ...(calendarDay ? { timeZone: "UTC" } : {}),
+  }).format(parsed);
+};
 export const money = (value: string | number) =>
   new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(
     Number(value),
   );
+/** A money figure: tabular digits, right-aligned in its cell, never wrapped. `signed` colours a negative clay and a
+ *  positive change green; leave it off for plain balances. */
+export function Money({ value, signed = false, className = "" }: { value: string | number | null | undefined; signed?: boolean; className?: string }) {
+  if (value === null || value === undefined || value === "" || Number.isNaN(Number(value))) return <span className={moneyClass(NaN, { className })}>—</span>;
+  return <span className={moneyClass(Number(value), { signed, className })}>{money(value)}</span>;
+}

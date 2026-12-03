@@ -4,7 +4,7 @@ import { AppShell } from "@/components/common/layout/app-shell";
 import { AccessDenied } from "@/components/common/errors/access-denied";
 import { ErrorState, LoadingState } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
-import { getCurrentUser } from "@/lib/api/auth.service";
+import { AUTH_IDENTITY_CONTRACT, getCurrentUser } from "@/lib/api/auth.service";
 import { isAllowedWorkspaceRoute, isPublicRoute } from "@/lib/constants/routes";
 import { roleHome } from "@/lib/permissions";
 import { PublicPage } from "@/features/auth/public-pages";
@@ -12,27 +12,40 @@ import { UserRoutes } from "@/features/users/route-content";
 import { ForcePasswordChange } from "@/features/users/force-password";
 import { LocalAdminRoutes } from "@/features/localadmin/route-content";
 import { SuperAdminRoutes } from "@/features/superadmin/route-content";
-export function Application({ path }: { path: string[] }) {
+import { AlertTriangle, LogIn } from "lucide-react";
+import type { ReactNode } from "react";
+import type { User } from "@/types";
+/** `page`, when given, replaces the role's route content inside the same sign-in checks and shell. */
+export function Application({ path, page }: { path: string[]; page?: (user: User) => ReactNode }) {
+  const publicRoute = isPublicRoute(path);
   const {
     data: user,
     error,
     loading,
-  } = useResource(getCurrentUser, path.join("/"));
+    refresh,
+  } = useResource(
+    publicRoute ? () => Promise.resolve(null) : getCurrentUser,
+    `${AUTH_IDENTITY_CONTRACT}:${path.join("/")}`,
+  );
   const [area] = path;
-  if (isPublicRoute(path)) return <PublicPage page={area} />;
+  if (publicRoute) return <PublicPage page={area} />;
   if (loading) return <LoadingState />;
-  if (error || !user)
+  if (error) return <main className="access-gate"><ErrorState message={error} retry={refresh} /></main>;
+  if (!user)
     return (
-      <div className="access-gate">
-        <ErrorState
-          message={
-            error || "Sign in with your company account to enter your workspace."
-          }
-        />
-        <Link className="btn primary" href="/login">
-          Continue to login
+      <main className="access-gate">
+        <div className="access-gate-illustration" aria-hidden="true">
+          <div className="access-gate-window"><span /><span /><span /><i /><i /><i /></div>
+          <div className="access-gate-alert"><AlertTriangle size={44} /></div>
+        </div>
+        <section className="access-gate-message" role="alert">
+          <h1>That request could not be completed.</h1>
+          <p>{error || "Sign in with your account to enter your workspace."}</p>
+        </section>
+        <Link className="btn primary access-gate-login" href="/login" onMouseEnter={(event) => { event.currentTarget.style.background = "#eaf5ff"; event.currentTarget.style.color = "#2a3a4a"; }} onMouseLeave={(event) => { event.currentTarget.style.background = "#2b3e52"; event.currentTarget.style.color = "#f6f1e8"; }}>
+          <LogIn size={20} /> Continue to login
         </Link>
-      </div>
+      </main>
     );
   if (!isAllowedWorkspaceRoute(path, user.role))
     return <AccessDenied homeHref={roleHome(user.role)} />;
@@ -40,7 +53,7 @@ export function Application({ path }: { path: string[] }) {
     return <ForcePasswordChange user={user} />;
   return (
     <AppShell user={user}>
-      {user.role === "SUPER_ADMIN" ? (
+      {page ? page(user) : user.role === "SUPER_ADMIN" ? (
         <SuperAdminRoutes path={path} user={user} />
       ) : user.role === "LOCAL_ADMIN" ? (
         <LocalAdminRoutes path={path} user={user} />

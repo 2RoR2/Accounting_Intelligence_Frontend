@@ -1,41 +1,13 @@
-import type { Database, User } from "@/types";
-import { id, now, readDb } from "../mock/repository";
-import { assertActive } from "../permissions";
-export function log(
-  db: Database,
-  user: User,
-  action: string,
-  resource: string,
-  details = "",
-  tenantId: string | null = user.tenantId,
-) {
-  db.audit.unshift({
-    id: id("AUD"),
-    tenantId,
-    user: user.name,
-    role: user.role,
-    action,
-    resource,
-    details,
-    timestamp: now(),
-  });
+import type { AuditLog, AiAuditLog, User } from "@/types";
+import { get } from "./client";
+/** resources: only entries for these (a document's id, name or record id), so its history is complete. */
+export async function getAuditLogs(user: User, resources?: string[]) {
+  void user;
+  const wanted = (resources ?? []).filter(Boolean);
+  return get<AuditLog[]>(wanted.length ? `/api/audit?${wanted.map((value) => `resource=${encodeURIComponent(value)}`).join("&")}` : "/api/audit");
 }
-export async function getAuditLogs(user: User) {
-  assertActive(readDb(), user);
-  return readDb()
-    .audit.filter(
-      (a) =>
-        user.role === "SUPER_ADMIN" ||
-        (a.tenantId === user.tenantId &&
-          (user.role === "LOCAL_ADMIN" || a.user === user.name)),
-    )
-    .map((entry) =>
-      user.role === "SUPER_ADMIN" && entry.action === "EXTRACTION_CORRECTED"
-        ? {
-            ...entry,
-            details:
-              "Extraction field corrected; financial details require Support View.",
-          }
-        : entry,
-    );
+
+export async function getAiAudit(user: User) {
+  void user;
+  return get<AiAuditLog[]>("/api/ai-audit");
 }

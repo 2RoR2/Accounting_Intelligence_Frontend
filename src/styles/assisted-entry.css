@@ -1,0 +1,79 @@
+/* Assisted entry on typed sales and purchase documents: the "type or pick" combobox, the contact card and line sums. */
+.combo { position: relative; width: 100%; }
+.combo > input { width: 100%; }
+.combo-list {
+  position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px);
+  max-height: 280px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--border, #dfe5ed); border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+}
+.combo-list li {
+  display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 7px; cursor: pointer;
+  font-size: 13px; line-height: 1.3;
+}
+.combo-list li[aria-selected="true"] { background: var(--color-4, #ecf5ff); }
+.combo-list li.is-chosen .combo-label { font-weight: 600; }
+.combo-detail { color: var(--muted, #526176); font-size: 11.5px; overflow-wrap: anywhere; }
+.combo-label { overflow-wrap: anywhere; }
+.combo-create { border-top: 1px solid var(--border-subtle, #eef2f7); color: var(--color-0, #3c92f7); font-weight: 600; }
+.combo-empty { color: var(--muted, #526176); cursor: default !important; }
+
+.contact-card {
+  margin: -4px 0 18px; padding: 10px 12px; border: 1px solid var(--border-subtle, #eef2f7); border-radius: 10px;
+  background: var(--surface, #f6f8fb); font-size: 12px; line-height: 1.5;
+}
+.contact-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; }
+.contact-card dt { color: var(--muted, #526176); }
+.contact-card dd { margin: 0; overflow-wrap: anywhere; }
+
+.line-amount { display: flex; flex-direction: column; gap: 7px; margin-bottom: 18px; }
+.line-amount > span { font-size: 11.5px; font-weight: 600; color: var(--color-0); }
+.line-amount output { padding: 9px 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lines-footer { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 20px 18px; }
+.lines-footer small { color: var(--muted, #526176); }
+.totals-grid dd { font-variant-numeric: tabular-nums; }
+
+/* Dark theme: the type-or-pick dropdown, contact card and line sums. */
+.app-shell.theme-dark .combo-list { background: #0c2a52; border-color: rgba(157, 202, 255, 0.42); box-shadow: 0 18px 45px rgba(0, 0, 0, 0.5); color: #ecf5ff; }
+.app-shell.theme-dark .combo-list li { color: #ecf5ff; }
+.app-shell.theme-dark .combo-list li[aria-selected="true"] { background: #1a4b82; box-shadow: inset 3px 0 0 #67adff; }
+.app-shell.theme-dark .combo-list li:hover { background: #163f70; }
+.app-shell.theme-dark .combo-label { color: #f5f9ff; }
+.app-shell.theme-dark .combo-detail { color: #b9d5f2; }
+.app-shell.theme-dark .combo-list li[aria-selected="true"] .combo-detail { color: #e6f0ff; }
+.app-shell.theme-dark .combo-create { border-top-color: rgba(157, 202, 255, 0.28); color: #9dcaff; }
+.app-shell.theme-dark .combo-create .combo-label { color: #9dcaff; }
+.app-shell.theme-dark .combo-empty { color: #b9d5f2; }
+.app-shell.theme-dark .contact-card { background: #102f57; border-color: rgba(157, 202, 255, 0.3); color: #ecf5ff; }
+.app-shell.theme-dark .contact-card dt { color: #b9d5f2; }
+.app-shell.theme-dark .contact-card dd { color: #f5f9ff; }
+.app-shell.theme-dark .line-amount > span { color: #9dcaff; }
+.app-shell.theme-dark .line-amount output, .app-shell.theme-dark .totals-grid dd { color: #f5f9ff; }
+.app-shell.theme-dark .lines-footer small { color: #b9d5f2; }
+
+/* Sales documents: the form beside its A4 preview, the confirm step, line price hints and list notes. */
+.doc-work { display: grid; gap: 20px; align-items: start; }
+.doc-work-main { min-width: 0; }
+@media (min-width: 1280px) { .doc-work.split { grid-template-columns: minmax(0, 1.1fr) minmax(400px, 0.9fr); } }
+.doc-preview { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--border, #dfe5ed); border-radius: 14px; background: var(--surface-2, #f6f9fd); }
+@media (min-width: 1280px) { .doc-work.split .doc-preview { position: sticky; top: 88px; } }
+.doc-preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; }
+.doc-preview-bar span { color: var(--muted, #526176); flex: 1; }
+.doc-preview-frame { display: block; width: 100%; height: clamp(520px, calc(100dvh - 190px), 1100px); border: 1px solid var(--border, #dfe5ed); border-radius: 8px; background: #fff; }
+.doc-preview-empty { padding: 40px 12px; text-align: center; color: var(--muted, #526176); }
+.line-hint { margin: 2px 0 12px; font-size: 12.5px; color: var(--muted, #526176); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.issue-sheet { display: grid; gap: 8px; max-width: 640px; }
+.issue-sheet h3 { margin: 8px 0 0; font-size: 14px; }
+.issue-sheet ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.issue-reminders li { color: var(--warning-text, #8a5a00); }
+.issue-sheet table td:nth-child(2), .issue-sheet table td:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+.issue-note { font-size: 12px; color: var(--muted, #526176); }
+.list-note { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 600; }
+.list-note.warning { color: #9b6000; }
+.list-note.danger { color: #b83228; }
+.list-note.ok { color: #17804f; }
+.app-shell.theme-dark .doc-preview { background: #0c2a52; border-color: rgba(157, 202, 255, 0.3); }
+.app-shell.theme-dark .doc-preview-bar span, .app-shell.theme-dark .line-hint, .app-shell.theme-dark .issue-note { color: #b8cde6; }
+.app-shell.theme-dark .list-note.warning, .app-shell.theme-dark .issue-reminders li { color: #f0c46c; }
+.app-shell.theme-dark .list-note.danger { color: #f5958b; }
+.app-shell.theme-dark .list-note.ok { color: #7fdcaa; }

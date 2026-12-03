@@ -16,6 +16,7 @@ export function SuperAdminRoutes({ path, user }: { path: string[]; user: User })
     case "users": return <UserManagement user={user} />;
     case "processing": return <ProcessingPage user={user} />;
     case "performance": return <PerformancePage user={user} />;
+    case "reports": return <PerformancePage user={user} />;
     case "records": return <RecordsPage user={user} tenantId={id} />;
     case "audit": return <AuditPage user={user} />;
     case "profile": return <ProfilePage user={user} />;

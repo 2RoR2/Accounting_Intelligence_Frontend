@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import type { User, ValidationRules } from "@/types";
 import { useResource } from "@/features/common/hooks/use-resource";
@@ -8,6 +9,7 @@ import {
 } from "@/lib/api/document.service";
 import { getSettings, saveSettings } from "@/lib/api/settings.service";
 import { resetPassword } from "@/lib/api/auth.service";
+import { CompanyProfile } from "./company-profile";
 import {
   ErrorState,
   Field,
@@ -28,7 +30,7 @@ export function RulesPage({ user }: { user: User }) {
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
   const rules = edited ?? data;
   return (
-    <>
+    <div className="professional-admin-page">
       <PageHeader
         eyebrow="COMPANY CONFIGURATION"
         title="Validation rules"
@@ -94,7 +96,7 @@ export function RulesPage({ user }: { user: User }) {
         </form>
       </Panel>
       <Toast message={message} />
-    </>
+    </div>
   );
 }
 export function SettingsPage({
@@ -115,7 +117,6 @@ export function SettingsPage({
   return (
     <>
       <PageHeader
-        eyebrow="WORKSPACE PREFERENCES"
         title={
           profile
             ? "My profile"
@@ -123,10 +124,25 @@ export function SettingsPage({
               ? "System settings"
               : "Company settings"
         }
-        description="Manage the preferences displayed in your workspace."
+        description="Manage workspace behaviour, notifications, and document intake preferences."
       />
+      {!profile && user.role === "LOCAL_ADMIN" && <CompanyProfile key={user.id} />}
+      {!profile && user.role !== "SUPER_ADMIN" && (
+        <Panel title="Workspace tools">
+          <div className="panel-body row-actions">
+            <Link className="btn small" href={user.role === "LOCAL_ADMIN" ? "/company/catalog" : "/workspace/catalog"}>Catalog &amp; products</Link>
+            {user.role === "LOCAL_ADMIN" && <>
+              <Link className="btn small" href="/company/catalog?kind=posting-accounts">Posting accounts</Link>
+              <Link className="btn small" href="/company/users">Users</Link>
+              <Link className="btn small" href="/company/validation-rules">Check rules</Link>
+              <Link className="btn small" href="/company/audit">Audit trail</Link>
+              <Link className="btn small" href="/company/system">System</Link>
+            </>}
+          </div>
+        </Panel>
+      )}
       <div className="two-col">
-        <Panel title="Account information">
+        <Panel title="Account overview" subtitle="Your signed-in workspace identity">
           <div className="panel-body detail-list">
             {[
               ["Name", user.name],
@@ -142,9 +158,9 @@ export function SettingsPage({
           </div>
         </Panel>
         {!profile && (
-          <Panel title="Preferences">
+          <Panel title="Workspace preferences" subtitle="These settings apply to your company workspace">
             <form
-              className="panel-body"
+              className="panel-body settings-preferences-form"
               onSubmit={async (e) => {
                 e.preventDefault();
                 const form = new FormData(e.currentTarget);
@@ -152,6 +168,12 @@ export function SettingsPage({
                   await saveSettings(user, {
                     timezone: String(form.get("timezone")),
                     notifications: String(form.get("notifications")),
+                    sessionTimeoutMinutes: Number(form.get("sessionTimeoutMinutes")),
+                    defaultDocumentView: String(form.get("defaultDocumentView")) as "all" | "exceptions" | "review",
+                    emailAssignmentNotifications: form.get("emailAssignmentNotifications") === "on",
+                    processingStatusNotifications: form.get("processingStatusNotifications") === "on",
+                    uploadMaxSizeMb: data.uploadMaxSizeMb,
+                    allowCameraUploads: form.get("allowCameraUploads") === "on",
                   });
                   setMessage("Workspace preferences saved.");
                 } catch (e) {
@@ -173,6 +195,21 @@ export function SettingsPage({
                   <option value="disabled">Disabled</option>
                 </select>
               </Field>
+              <Field label="Default document view" hint="Choose the first list shown when you open Documents.">
+                <select name="defaultDocumentView" defaultValue={data.defaultDocumentView}>
+                  <option value="all">All documents</option><option value="exceptions">Exceptions</option><option value="review">My review queue</option>
+                </select>
+              </Field>
+              <Field label="Session timeout" hint="Automatically end inactive sessions after this period.">
+                <select name="sessionTimeoutMinutes" defaultValue={String(data.sessionTimeoutMinutes)}>
+                  <option value="480">8 hours</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option>
+                </select>
+              </Field>
+              <div className="settings-toggle-list">
+                <label><input name="emailAssignmentNotifications" type="checkbox" defaultChecked={data.emailAssignmentNotifications} /> <span><strong>Assignment notifications</strong><small>Show alerts when documents are assigned to you.</small></span></label>
+                <label><input name="processingStatusNotifications" type="checkbox" defaultChecked={data.processingStatusNotifications} /> <span><strong>Processing updates</strong><small>Show status changes as documents move through extraction.</small></span></label>
+                <label><input name="allowCameraUploads" type="checkbox" defaultChecked={data.allowCameraUploads} /> <span><strong>Camera uploads</strong><small>Allow document capture from supported devices.</small></span></label>
+              </div>
               <button className="btn primary">Save preferences</button>
             </form>
           </Panel>
