@@ -1,53 +1,62 @@
 import type {
-  Database,
   Document,
+  AiAssistResult,
+  AiAssistState,
   Extraction,
   RecordCategory,
   User,
   ValidationResult,
   ValidationRules,
+  Exception,
 } from "@/types";
-import { id, mutate, now, readDb } from "../mock/repository";
 import type { DocumentKind } from "@/types";
-import {
-  defaultRules,
-  documentKindFromName,
-  labelForKind,
-  makeExtraction,
-  nextDocumentCode,
-} from "../mock/seed";
-import { assertActive, canDocument, requireRole } from "../permissions";
-import { log } from "./audit.service";
-function documentFor(
-  db: Database,
-  user: User,
-  documentId: string,
-  edit = false,
-) {
-  assertActive(db, user);
-  const doc = db.documents.find((d) => d.id === documentId);
-  if (!doc || !canDocument(user, doc))
-    throw new Error("Document not found in your workspace.");
-  if (edit) {
-    requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
-    if (doc.status === "COMPLETED")
-      throw new Error("Completed records are immutable.");
-  }
-  return doc;
+import { requireRole } from "../permissions";
+import { api, get } from "./client";
+import { mapDocument, mapExtraction, mapValidationReport, type ExtractionResponse, type ValidationReport, type CorrectionResponse, type RevalidationResponse } from "./document-contract";
+import { correctLineItem, type LineFieldKey } from "./workflow.service";
+export type DocumentSearch = {
+  q?: string;
+  status?: string;
+  date?: string;
+  amount?: string;
+  business?: string;
+  /** A Today list (backend lane): to-review, ready, needs-fixing or waiting-approval. */
+  lane?: string;
+};
+export type DemoCatalogDocument = Document & { demoCode: string; sampleId: string; benchmarkRevision: string; sourceSha256: string; goldManifestSha256: string };
+export type DemoAccuracyPreview = { datasetId: string; status: "NOT_RUN" | string; documentCount: number; accuracy: number | null; recall: number | null; precision: number | null; coverage: number | null; breakdown: unknown[] };
+export async function getDemoCatalog(user: User, datasetId: string) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  return get<{ datasetId: string; documents: DemoCatalogDocument[] }>(`/api/demo-datasets/${encodeURIComponent(datasetId)}/catalog`);
 }
-export async function getDocuments(user: User) {
-  assertActive(readDb(), user);
-  return readDb().documents.filter((d) => canDocument(user, d));
+export async function getDemoAccuracyPreview(user: User, datasetId: string) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  return get<DemoAccuracyPreview>(`/api/demo-datasets/${encodeURIComponent(datasetId)}/accuracy-preview`);
+}
+export async function getDocuments(user: User, filters: DocumentSearch = {}) {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value?.trim()) params.set(key, value.trim());
+  });
+  const query = params.toString();
+  return (await get<Array<Document & { kind?: string }>>(`/api/documents${query ? `?${query}` : ""}`)).map(mapDocument);
 }
 export async function getDocument(user: User, documentId: string) {
-  return documentFor(readDb(), user, documentId);
+  return mapDocument(await get<Document & { kind?: string }>(`/api/documents/${documentId}`));
 }
+export type SuggestedFix = {
+  field: string;
+  label: string;
+  reason: string;
+  suggestedValue: string | null;
+  source: "candidate" | "supplier-match" | "rule";
+  explanation: string;
+};
+export const getSuggestedFixes = (documentId: string) =>
+  get<SuggestedFix[]>(`/api/documents/${encodeURIComponent(documentId)}/suggested-fixes`);
 export async function getExtraction(user: User, documentId: string) {
   requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
-  documentFor(readDb(), user, documentId);
-  return structuredClone(
-    readDb().extractions.find((e) => e.documentId === documentId)!,
-  );
+  return mapExtraction(await get<ExtractionResponse>("/api/documents/" + documentId + "/extraction"));
 }
 export function validateExtraction(
   extraction: Extraction,
@@ -72,24 +81,24 @@ export function validateExtraction(
   add(
     rules.supplier,
     "Supplier Required",
-    !!f.supplier.value.trim(),
+    !!f.supplier?.value?.trim(),
     "Supplier name is required.",
   );
   add(
     rules.invoice,
     "Invoice Number Required",
-    !!f.invoice.value.trim(),
+    !!f.invoice?.value?.trim(),
     "Invoice number is required.",
   );
   add(
     rules.date,
     "Invoice Date",
-    /^\d{4}-\d{2}-\d{2}$/.test(f.date.value) &&
-      !Number.isNaN(Date.parse(f.date.value)),
+    /^\d{4}-\d{2}-\d{2}$/.test(f.date?.value ?? "") &&
+      !Number.isNaN(Date.parse(f.date?.value ?? "")),
     "Enter a valid invoice date.",
   );
   const values = ["subtotal", "tax", "discount", "total"].map((k) =>
-    f[k].value.trim() === "" ? NaN : Number(f[k].value),
+    f[k]?.value?.trim() === "" ? NaN : Number(f[k]?.value),
   );
   add(
     rules.total,
@@ -104,13 +113,13 @@ export function validateExtraction(
     !otherExtractions.some(
       (e) =>
         e.documentId !== extraction.documentId &&
-        e.fields.invoice.value === f.invoice.value &&
-        e.fields.supplier.value === f.supplier.value,
+        e.fields.invoice?.value === f.invoice?.value &&
+        e.fields.supplier?.value === f.supplier?.value,
     ),
     "An invoice with this number and supplier already exists.",
   );
   const low = Object.values(f).filter(
-    (field) => field.confidence < rules.threshold && !field.correctedBy,
+    (field) => (field.confidence ?? 0) < rules.threshold && !field.correctedBy,
   );
   results.push({
     rule: "Confidence Check",
@@ -121,132 +130,71 @@ export function validateExtraction(
   });
   return results;
 }
-function resultsFor(db: Database, doc: Document) {
-  return validateExtraction(
-    db.extractions.find((e) => e.documentId === doc.id)!,
-    db.rules[doc.tenantId] ?? defaultRules,
-    db.extractions.filter((e) =>
-      db.documents.some(
-        (d) => d.id === e.documentId && d.tenantId === doc.tenantId,
-      ),
-    ),
-  );
-}
 export async function getValidationResults(user: User, documentId: string) {
+  return (await getValidationReport(user, documentId)).results;
+}
+export async function getValidationReport(user: User, documentId: string) {
   requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
-  const db = readDb();
-  return resultsFor(db, documentFor(db, user, documentId));
+  return mapValidationReport(await get<ValidationReport>("/api/documents/" + documentId + "/validation"));
 }
-export async function updateExtractedField(
-  user: User,
-  documentId: string,
-  key: string,
-  value: string,
-) {
-  mutate((db) => {
-    const doc = documentFor(db, user, documentId, true);
-    const field = db.extractions.find((e) => e.documentId === documentId)
-      ?.fields[key];
-    if (!field) throw new Error("Unknown extraction field.");
-    field.value = value;
-    field.correctedBy = user.name;
-    doc.status = "CORRECTED";
-    log(
-      db,
-      user,
-      "EXTRACTION_CORRECTED",
-      doc.name,
-      `${field.label}: ${field.original} → ${value}`,
-      doc.tenantId,
-    );
+export async function getAiAssist(user: User, documentId: string) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  return get<AiAssistState>("/api/documents/" + documentId + "/ai-assist");
+}
+export async function requestAiAssist(user: User, documentId: string, fields?: string[]) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  return api<AiAssistResult>("/api/documents/" + documentId + "/ai-assist", { method: "POST", body: JSON.stringify({ fields: fields ?? null }) });
+}
+export async function decideAiAssist(user: User, documentId: string, decision: { field: string; decision: "accepted" | "rejected"; attemptId?: string }) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  return api<{ recorded: boolean }>("/api/documents/" + documentId + "/ai-assist/decision", { method: "POST", body: JSON.stringify(decision) });
+}
+export async function updateExtractedField(user: User, documentId: string, key: string, value: string, expectedContentRevision: number) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  if (!Number.isInteger(expectedContentRevision) || expectedContentRevision < 1) throw new Error("Refresh the document to obtain its current revision.");
+  return api<CorrectionResponse>("/api/documents/" + documentId + "/extraction/" + encodeURIComponent(key), {
+    method: "PATCH", body: JSON.stringify({ value, expectedContentRevision }),
   });
 }
-export async function revalidateDocument(
-  user: User,
-  documentId: string,
-  note = "",
-) {
-  return mutate((db) => {
-    const doc = documentFor(db, user, documentId, true);
-    const extraction = db.extractions.find(
-      (item) => item.documentId === documentId,
-    )!;
-    if (extraction.fields.validationDateTime) {
-      const validatedAt = now();
-      extraction.fields.validationDateTime.value = validatedAt;
-      extraction.fields.validationDateTime.original = validatedAt;
-    }
-    const results = resultsFor(db, doc);
-    const failures = results.filter((r) => r.result !== "PASS");
-    doc.status = failures.some((r) => r.result === "FAIL")
-      ? "EXCEPTION"
-      : failures.length
-        ? "IN_REVIEW"
-        : "VALIDATED";
-    db.exceptions
-      .filter((e) => e.documentId === documentId)
-      .forEach((e) => {
-        const rule =
-          e.type === "TOTAL_MISMATCH"
-            ? "Total Calculation"
-            : e.type === "MISSING_INVOICE"
-              ? "Invoice Number Required"
-              : e.type === "DUPLICATE_INVOICE"
-                ? "Duplicate Invoice"
-                : "Confidence Check";
-        if (!failures.some((r) => r.rule === rule)) {
-          e.status = "RESOLVED";
-          e.note = note;
-        } else if (e.status === "RESOLVED") e.status = "OPEN";
-      });
-    failures.forEach((r) => {
-      const type =
-        r.rule === "Total Calculation"
-          ? "TOTAL_MISMATCH"
-          : r.rule === "Invoice Number Required"
-            ? "MISSING_INVOICE"
-            : r.rule === "Duplicate Invoice"
-              ? "DUPLICATE_INVOICE"
-              : "LOW_CONFIDENCE";
-      if (
-        !db.exceptions.some(
-          (e) =>
-            e.documentId === doc.id &&
-            e.type === type &&
-            e.status !== "RESOLVED",
-        )
-      )
-        db.exceptions.push({
-          id: id("EXC"),
-          documentId: doc.id,
-          tenantId: doc.tenantId,
-          type,
-          severity: r.result === "FAIL" ? "HIGH" : "LOW",
-          assignedTo: doc.assignedTo,
-          createdAt: now(),
-          status: "OPEN",
-          message: r.message,
-          note,
-        });
-    });
-    log(
-      db,
-      user,
-      "DOCUMENT_REVALIDATED",
-      doc.name,
-      `${doc.status}${note ? `: ${note}` : ""}`,
-      doc.tenantId,
-    );
-    return results;
-  });
+export async function updateExtractedLineItem(user: User, documentId: string, lineId: string, key: string, value: string, expectedContentRevision: number) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  if (!Number.isInteger(expectedContentRevision) || expectedContentRevision < 1) throw new Error("Refresh the document to obtain its current revision.");
+  if (!["description", "quantity", "unit_price", "amount"].includes(key)) throw new Error("Unsupported line-item field.");
+  return correctLineItem(documentId, lineId, key as LineFieldKey, value, expectedContentRevision);
 }
-export async function getExceptions(user: User) {
-  const docs = await getDocuments(user);
-  return readDb().exceptions.filter(
-    (e) =>
-      docs.some((d) => d.id === e.documentId) &&
-      (user.role !== "ACCOUNTANT" || e.assignedTo === user.id),
-  );
+export type MissingLineInput = { description: string; quantity: string | null; unitPrice: string | null; amount: string; sourcePage: number; sourceNote: string; expectedContentRevision: number };
+export async function addExtractedLineItem(documentId: string, input: MissingLineInput) {
+  return api<{ id: string; contentRevision: number }>(`/api/documents/${documentId}/line-items`, { method: "POST", body: JSON.stringify(input) });
+}
+/** A person chooses the type when reading could not settle it. The backend records it, adds empty fields for that type and runs the checks again. */
+export async function chooseDocumentKind(user: User, documentId: string, kind: string, expectedContentRevision: number) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  if (!Number.isInteger(expectedContentRevision) || expectedContentRevision < 1) throw new Error("Refresh the document to obtain its current revision.");
+  return api<{ documentId: string; kind: string; code: string; kindDetected: boolean; previousKind: string; contentRevision: number; fieldsAdded: number; validation: RevalidationResponse }>(
+    "/api/documents/" + documentId + "/kind", { method: "PATCH", body: JSON.stringify({ kind: kind.toLowerCase(), expectedContentRevision }) });
+}
+export async function revalidateDocument(user: User, documentId: string, note = "") {
+  void note;
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  return api<RevalidationResponse>("/api/documents/" + documentId + "/revalidate", { method: "POST" });
+}
+
+/** Settles one reviewable finding with a reason. Recorded on the audit log for this revision; approval is still separate. */
+export async function acceptValidationReview(user: User, documentId: string, rule: string, note: string, expectedContentRevision: number) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  return api<RevalidationResponse>("/api/documents/" + documentId + "/validation-review", { method: "POST", body: JSON.stringify({ rule, note, expectedContentRevision }) });
+}
+
+export async function retryDocumentProcessing(user: User, documentId: string) {
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  const result = await api<{ id: string; jobId: string; queueJobId?: string | null; jobStatus: string; status: string; dispatchAccepted: boolean }>(`/api/documents/${documentId}/retry`, { method: "POST" });
+  const scheduled = result?.jobStatus === "PENDING" && result.status === "QUEUED" && result.dispatchAccepted === false && result.queueJobId == null;
+  if (!result || result.id !== documentId || !result.jobId || !result.status || !result.jobStatus || (!scheduled && result.dispatchAccepted !== true) || (result.queueJobId != null && typeof result.queueJobId !== "string")) throw new Error("Retry was not confirmed by a supported protocol. Refresh the document before trying again.");
+  return result;
+}
+export async function getExceptions(user: User, documentId?: string) {
+  void user;
+  return get<Exception[]>(documentId ? `/api/exceptions?documentId=${encodeURIComponent(documentId)}` : "/api/exceptions");
 }
 export async function resolveException(
   user: User,
@@ -255,7 +203,30 @@ export async function resolveException(
 ) {
   if (!note.trim())
     throw new Error("Add a correction note before revalidating.");
+  const exception = (await getExceptions(user)).find((item) => item.documentId === documentId);
+  if (!exception) throw new Error("Exception was not found.");
+  await api(`/api/exceptions/${exception.id}/resolve`, {
+    method: "PATCH",
+    body: JSON.stringify({ note }),
+  });
   return revalidateDocument(user, documentId, note);
+}
+/** Set a wrong upload aside with a reason (a duplicate, another company's, unreadable); restorable by a local admin. */
+export const excludeDocument = (documentId: string, reason: string) =>
+  api<{ documentId: string; excluded: boolean; reason: string; idempotent: boolean }>(`/api/documents/${encodeURIComponent(documentId)}/exclude`, {
+    method: "POST", body: JSON.stringify({ reason }),
+  });
+export const restoreDocument = (documentId: string) =>
+  api<{ documentId: string; excluded: boolean }>(`/api/documents/${encodeURIComponent(documentId)}/restore`, { method: "POST" });
+export type ExcludedDocument = { id: string; code: string | null; name: string; kind: string; status: string; excludedAt: string; reason: string | null; excludedBy?: string | null };
+export const listExcludedDocuments = () => api<ExcludedDocument[]>("/api/documents/excluded");
+/** Close one exception with a reason (audited). A check that still fails is raised again when the document is checked. */
+export async function resolveExceptionById(exceptionId: string, note: string) {
+  if (note.trim().length < 5) throw new Error("Say why this exception can be closed (at least 5 characters).");
+  return api<{ id: string; status: string; note: string; resolvedAt: string }>(`/api/exceptions/${encodeURIComponent(exceptionId)}/resolve`, {
+    method: "PATCH",
+    body: JSON.stringify({ note: note.trim() }),
+  });
 }
 export async function assignException(
   user: User,
@@ -263,92 +234,55 @@ export async function assignException(
   userId: string,
 ) {
   requireRole(user, ["LOCAL_ADMIN"]);
-  mutate((db) => {
-    const exception = db.exceptions.find((e) => e.id === exceptionId);
-    const target = db.users.find(
-      (u) =>
-        u.id === userId &&
-        u.tenantId === user.tenantId &&
-        u.status === "ACTIVE",
-    );
-    if (!exception || exception.tenantId !== user.tenantId || !target)
-      throw new Error("Invalid assignment.");
-    exception.assignedTo = userId;
-    exception.status = "ASSIGNED";
-    db.documents.find((d) => d.id === exception.documentId)!.assignedTo =
-      userId;
-    log(db, user, "EXCEPTION_ASSIGNED", exception.documentId, target.name);
+  await api(`/api/exceptions/${exceptionId}/assign`, {
+    method: "PATCH",
+    body: JSON.stringify({ userId }),
   });
 }
 export async function uploadDocument(
   user: User,
-  file: Pick<File, "name" | "size" | "type">,
+  file: File,
   scenario: string,
   category: RecordCategory = "ACCOUNTS_PAYABLE",
-  kind: DocumentKind = documentKindFromName(file.name),
+  /** "AUTO": the backend detects the type while reading (it answers 422 if it predates kind=auto). */
+  kind: DocumentKind | "AUTO" = "INVOICE",
 ) {
   requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
-  assertActive(readDb(), user);
-  if (!/\.(pdf|png|jpe?g|tiff?|xlsx|csv)$/i.test(file.name))
+  if (!/\.(pdf|png|jpe?g)$/i.test(file.name))
     throw new Error(
-      "Supported formats: PDF, PNG, JPG, JPEG, TIFF, TIF, XLSX, CSV.",
+      "Upload a PDF, PNG or JPEG invoice, bill or receipt; unknown content requires review.",
     );
   if (file.size === 0) throw new Error("This file is empty.");
   if (file.size > 20 * 1024 * 1024)
     throw new Error("Maximum file size is 20 MB.");
-  return mutate((db) => {
-    const doc: Document = {
-      id: nextDocumentCode(db.documents.map((item) => item.id), kind),
-      tenantId: user.tenantId!,
-      ownerId: user.id,
-      assignedTo: user.id,
-      name: file.name,
-      type: labelForKind(kind),
-      status: "UPLOADED",
-      createdAt: now(),
-      seconds: 8.7,
-      scenario,
-    };
-    db.documents.unshift(doc);
-    const extraction = makeExtraction(
-      doc.id,
-      scenario,
-      db.tenants.find((t) => t.id === user.tenantId)!.name,
-      doc.type,
-      doc.createdAt,
-      category,
-    );
-    if (scenario === "duplicate") {
-      const prior = db.extractions.find((e) =>
-        db.documents.some(
-          (d) =>
-            d.id === e.documentId &&
-            d.tenantId === user.tenantId &&
-            d.id !== doc.id,
-        ),
-      );
-      if (prior) extraction.fields.invoice.value = prior.fields.invoice.value;
-    }
-    db.extractions.push(extraction);
-    log(db, user, "DOCUMENT_UPLOADED", doc.name, "Mock processing requested.");
-    return doc;
-  });
+  const body = new FormData();
+  body.append("file", file, file.name);
+  void scenario;
+  const params = new URLSearchParams({kind: kind.toLowerCase(), category: category.toLowerCase()});
+  // The upload receipt adds processing fields to the document: dispatchAccepted false means
+  // "stored and waiting for a free reader", which is normal progress, not an error.
+  type UploadReceipt = Document & { jobId?: string; jobStatus?: string; dispatchAccepted?: boolean; kindDetected?: boolean };
+  return mapDocument(await api<UploadReceipt>("/api/documents?" + params, { method: "POST", body })) as UploadReceipt;
 }
 export async function advanceProcessing(
   user: User,
   documentId: string,
   status: "QUEUED" | "PROCESSING" | "EXTRACTED" | "FAILED",
 ) {
+  if (status === "EXTRACTED") return revalidateDocument(user, documentId);
+  return retryDocumentProcessing(user, documentId); /*
   mutate((db) => {
     const doc = documentFor(db, user, documentId, true);
     doc.status = status;
     log(db, user, `DOCUMENT_${status}`, doc.name, "Simulated processing.");
-  });
+  }); */
   if (status === "EXTRACTED") await revalidateDocument(user, documentId);
 }
 export async function getValidationRules(user: User) {
-  requireRole(user, ["LOCAL_ADMIN"]);
-  return readDb().rules[user.tenantId!] ?? defaultRules;
+  // Accountants need read access to the active policy while reviewing a
+  // document. Updates remain restricted to local admins below.
+  requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
+  return get<ValidationRules>("/api/validation-rules");
 }
 export async function updateValidationRules(
   user: User,
@@ -357,14 +291,5 @@ export async function updateValidationRules(
   requireRole(user, ["LOCAL_ADMIN"]);
   if (rules.threshold < 0 || rules.threshold > 100)
     throw new Error("Threshold must be between 0 and 100.");
-  mutate((db) => {
-    db.rules[user.tenantId!] = rules;
-    log(
-      db,
-      user,
-      "VALIDATION_RULES_UPDATED",
-      user.tenantId!,
-      "Company-specific rules saved.",
-    );
-  });
+  await api("/api/validation-rules", { method: "PUT", body: JSON.stringify(rules) });
 }

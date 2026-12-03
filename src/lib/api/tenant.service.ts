@@ -1,17 +1,9 @@
-import type { CompanyRequest, User } from "@/types";
-import { id, mutate, now, readDb } from "../mock/repository";
-import { defaultRules } from "../mock/seed";
-import { assertActive, assertTenant, requireRole } from "../permissions";
-import { log } from "./audit.service";
-export const usage = (tenantId: string) =>
-  readDb().users.filter(
-    (u) => u.tenantId === tenantId && ["ACTIVE", "INVITED"].includes(u.status),
-  ).length;
+import type { AccountLimitRequest, CompanyRequest, InvitationDelivery, Tenant, User } from "@/types";
+import { assertTenant, requireRole } from "../permissions";
+import { api, get } from "./client";
 export async function getTenants(user: User) {
-  assertActive(readDb(), user);
-  return readDb().tenants.filter(
-    (t) => user.role === "SUPER_ADMIN" || t.id === user.tenantId,
-  );
+  void user;
+  return get<Tenant[]>("/api/tenants");
 }
 export async function getTenantById(user: User, tenantId: string) {
   assertTenant(user, tenantId);
@@ -19,7 +11,7 @@ export async function getTenantById(user: User, tenantId: string) {
 }
 export async function getCompanyRequests(user: User) {
   requireRole(user, ["SUPER_ADMIN"]);
-  return readDb().requests;
+  return get<CompanyRequest[]>("/api/company-requests");
 }
 export async function requestEnterpriseAccess(
   input: Omit<CompanyRequest, "id" | "status" | "submittedAt">,
@@ -39,6 +31,7 @@ export async function requestEnterpriseAccess(
     )
   )
     throw new Error("Enter valid company and employee emails.");
+  return api<CompanyRequest>("/api/company-requests", { method: "POST", body: JSON.stringify({ company: input.company, registration: input.registration, contact: input.contact, email: input.email, phone: input.phone, accounts: input.accounts, employees: input.employees, notes: input.notes }) }); /*
   return mutate((db) => {
     if (
       db.requests.some(
@@ -57,7 +50,7 @@ export async function requestEnterpriseAccess(
     };
     db.requests.unshift(request);
     return request;
-  });
+  }); */
 }
 export async function approveCompanyRequest(
   user: User,
@@ -65,6 +58,7 @@ export async function approveCompanyRequest(
   limit: number,
 ) {
   requireRole(user, ["SUPER_ADMIN"]);
+  return api<{ tenantId: string; userId: string; invitation?: InvitationDelivery }>(`/api/company-requests/${requestId}/approve`, { method: "POST", body: JSON.stringify({ limit }) }); /*
   return mutate((db) => {
     assertActive(db, user);
     const request = db.requests.find((r) => r.id === requestId);
@@ -113,7 +107,7 @@ export async function approveCompanyRequest(
       tenantId,
     );
     return tenantId;
-  });
+  }); */
 }
 export async function rejectCompanyRequest(
   user: User,
@@ -122,6 +116,7 @@ export async function rejectCompanyRequest(
 ) {
   requireRole(user, ["SUPER_ADMIN"]);
   if (!reason.trim()) throw new Error("A rejection reason is required.");
+  await api(`/api/company-requests/${requestId}/reject`, { method: "POST", body: JSON.stringify({ reason }) }); /*
   mutate((db) => {
     const r = db.requests.find((r) => r.id === requestId);
     if (!r || r.status !== "PENDING")
@@ -129,7 +124,7 @@ export async function rejectCompanyRequest(
     r.status = "REJECTED";
     r.rejectionReason = reason;
     log(db, user, "COMPANY_REJECTED", r.company, reason);
-  });
+  }); */
 }
 export async function updateAccountLimit(
   user: User,
@@ -139,10 +134,7 @@ export async function updateAccountLimit(
 ) {
   requireRole(user, ["SUPER_ADMIN"]);
   if (!reason.trim()) throw new Error("Please provide a reason.");
-  if (!Number.isInteger(limit) || limit < Math.max(1, usage(tenantId)))
-    throw new Error(
-      "Limit cannot be below active accounts and pending invitations.",
-    );
+  await api(`/api/tenants/${tenantId}/limit`, { method: "PATCH", body: JSON.stringify({ limit, reason }) }); /*
   mutate((db) => {
     db.tenants.find((t) => t.id === tenantId)!.accountLimit = limit;
     log(
@@ -153,15 +145,16 @@ export async function updateAccountLimit(
       `${limit} seats. ${reason}`,
       tenantId,
     );
-  });
+  }); */
 }
 export async function setTenantStatus(user: User, tenantId: string) {
   requireRole(user, ["SUPER_ADMIN"]);
+  await api(`/api/tenants/${tenantId}/status`, { method: "PATCH" }); /*
   mutate((db) => {
     const t = db.tenants.find((t) => t.id === tenantId)!;
     t.status = t.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
     log(db, user, "TENANT_STATUS_CHANGED", t.name, t.status, tenantId);
-  });
+  }); */
 }
 export async function requestAccountLimit(
   user: User,
@@ -176,28 +169,11 @@ export async function requestAccountLimit(
     !reason.trim()
   )
     throw new Error("Enter a larger whole-number limit and a reason.");
-  mutate((db) => {
-    if (
-      db.limitRequests.some(
-        (r) => r.tenantId === tenant.id && r.status === "PENDING",
-      )
-    )
-      throw new Error("A request is already pending.");
-    db.limitRequests.push({
-      id: id("LIM"),
-      tenantId: tenant.id,
-      current: tenant.accountLimit,
-      requested,
-      reason,
-      status: "PENDING",
-    });
-    log(db, user, "ACCOUNT_LIMIT_REQUESTED", tenant.id, reason);
-  });
+  await api("/api/account-limit-requests", { method: "POST", body: JSON.stringify({ requested, reason }) });
 }
 export async function getAccountLimitRequests(user: User) {
-  return readDb().limitRequests.filter(
-    (r) => user.role === "SUPER_ADMIN" || r.tenantId === user.tenantId,
-  );
+  void user;
+  return get<AccountLimitRequest[]>("/api/account-limit-requests");
 }
 export async function reviewAccountLimit(
   user: User,
@@ -206,23 +182,6 @@ export async function reviewAccountLimit(
   reason: string,
 ) {
   requireRole(user, ["SUPER_ADMIN"]);
-  const request = readDb().limitRequests.find((r) => r.id === requestId);
-  if (!request || request.status !== "PENDING")
-    throw new Error("Request already reviewed.");
   if (!reason.trim()) throw new Error("Please provide a reason.");
-  if (approve)
-    await updateAccountLimit(user, request.tenantId, request.requested, reason);
-  mutate((db) => {
-    db.limitRequests.find((r) => r.id === requestId)!.status = approve
-      ? "APPROVED"
-      : "REJECTED";
-    log(
-      db,
-      user,
-      "LIMIT_REQUEST_REVIEWED",
-      request.tenantId,
-      reason,
-      request.tenantId,
-    );
-  });
+  await api(`/api/account-limit-requests/${requestId}/review`, { method: "POST", body: JSON.stringify({ approve, reason }) });
 }

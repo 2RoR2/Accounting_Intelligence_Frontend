@@ -1,15 +1,17 @@
 "use client";
 import { useState } from "react";
-import { Activity, Download, ScanLine } from "lucide-react";
+import { Activity, Download, ScanLine, Eye, RefreshCw, Files, FileCheck2, CircleAlert, ClipboardCheck, AlertCircle } from "lucide-react";
 import type { User } from "@/types";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
   getPerformanceMetrics,
+  getProcessingJob,
   getProcessingJobs,
+  getProcessingWorkers,
 } from "@/lib/api/processing.service";
 import { getDocuments } from "@/lib/api/document.service";
 import { getTenants } from "@/lib/api/tenant.service";
-import { getAuditLogs } from "@/lib/api/audit.service";
+import { getAiAudit, getAuditLogs } from "@/lib/api/audit.service";
 import { downloadCsv } from "@/lib/api/record.service";
 import {
   Badge,
@@ -24,6 +26,7 @@ import {
   formatDate,
 } from "@/components/common/ui";
 import { PerformanceCards, TrendChart } from "@/components/common/dashboard/charts";
+import { MalaysiaDayNight } from "@/components/common/dashboard/malaysia-day-night";
 export function ProcessingPage({
   user,
   tenantId,
@@ -42,6 +45,16 @@ export function ProcessingPage({
   const [tenant, setTenant] = useState(tenantId ?? "");
   const [status, setStatus] = useState("");
   const [date, setDate] = useState("");
+  const [selectedJob, setSelectedJob] = useState<string | null>(null);
+  const [jobDetail, setJobDetail] = useState<Awaited<ReturnType<typeof getProcessingJob>> | null>(null);
+  const [workers, setWorkers] = useState<Awaited<ReturnType<typeof getProcessingWorkers>>>([]);
+  async function inspectJob(id: string) {
+    setSelectedJob(id);
+    setJobDetail(await getProcessingJob(id));
+  }
+  async function refreshWorkers() {
+    setWorkers(await getProcessingWorkers());
+  }
   if (loading) return <LoadingState />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
   const jobs = data.jobs.filter(
@@ -56,7 +69,7 @@ export function ProcessingPage({
         eyebrow="PLATFORM MONITORING"
         title="AI processing"
         description="Monitor job health and processing metadata across the platform."
-        actions={<Badge>MONITORING ONLY</Badge>}
+        actions={<><button type="button" className="btn small" onClick={refreshWorkers}><RefreshCw size={15} /> Worker status</button><Badge>MONITORING ONLY</Badge></>}
       />
       <div className="service-status">
         <span>
@@ -129,9 +142,12 @@ export function ProcessingPage({
             },
             { label: "Started", render: (j) => formatDate(j.startedAt) },
             { label: "Completed", render: (j) => formatDate(j.completedAt) },
+            { label: "Details", render: (j) => <button type="button" className="btn small" onClick={() => inspectJob(j.id)}><Eye size={14} /> View</button> },
           ]}
         />
       </Panel>
+      {workers.length > 0 && <Panel title="Background workers"><DataTable rows={workers} rowKey={(worker) => worker.name} columns={[{ label: "Worker", render: (worker) => worker.name }, { label: "Queue", render: (worker) => worker.queue }, { label: "Status", render: (worker) => <Badge>{worker.status}</Badge> }, { label: "Redis", render: (worker) => worker.redis }]} /></Panel>}
+      {selectedJob && jobDetail && <Panel title={`Job ${selectedJob}`}><div className="detail-grid"><span>Status<strong>{jobDetail.status}</strong></span><span>Attempts<strong>{jobDetail.attempts} / {jobDetail.maxAttempts}</strong></span><span>Last error<strong>{jobDetail.lastError || "None"}</strong></span><span>Created<strong>{formatDate(jobDetail.createdAt)}</strong></span></div><button type="button" className="btn" onClick={() => { setSelectedJob(null); setJobDetail(null); }}>Close</button></Panel>}
     </>
   );
 }
@@ -146,95 +162,72 @@ export function PerformancePage({ user }: { user: User }) {
   );
   if (loading) return <LoadingState />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
+  const company = user.role !== "SUPER_ADMIN";
+  const standardised = data.docs.filter((d) => ["COMPLETED", "VALIDATED", "STANDARDISED"].includes(d.status)).length;
+  const exceptions = data.docs.filter((d) => d.status === "EXCEPTION").length;
+  const inReview = data.docs.filter((d) => d.status === "IN_REVIEW").length;
+  const failed = data.docs.filter((d) => d.status === "FAILED").length;
+  const jobs = data.metrics.find((m) => m.label.toLowerCase().includes("processed"))?.value ?? "—";
   return (
-    <>
-      <PageHeader
-        eyebrow="INSIGHTS & REPORTING"
-        title={
-          user.role === "SUPER_ADMIN"
-            ? "Platform performance"
-            : "Company reports"
-        }
-        description="Project success criteria and processing trends. Benchmark values reflect current workspace performance."
-        actions={
-          <button
-            className="btn"
-            onClick={() =>
-              downloadCsv("performance-report.csv", [
-                [
-                  "Report section",
-                  "Metric",
-                  "Value",
-                  "Target",
-                  "Met",
-                  "Period",
-                ],
-                ...data.metrics.map((m) => [
-                  "Performance",
-                  m.label,
-                  m.value,
-                  m.target,
-                  String(m.met),
-                  "Current period",
-                ]),
-                ...data.tenants.map((tenant) => [
-                  "Tenant volume",
-                  tenant.name,
-                  String(
-                    data.docs.filter((doc) => doc.tenantId === tenant.id)
-                      .length,
-                  ),
-                  "Tracked documents",
-                  "Yes",
-                  "Current period",
-                ]),
-                ...data.docs.map((doc) => [
-                  "Document detail",
-                  doc.name,
-                  doc.status,
-                  `${doc.seconds} sec processing`,
-                  doc.status === "COMPLETED" ? "Yes" : "Review",
-                  formatDate(doc.createdAt),
-                ]),
-              ])
-            }
-          >
-            <Download size={16} /> Export report
-          </button>
-        }
-      />
-      <PerformanceCards metrics={data.metrics} />
-      <div className="two-col">
-        <TrendChart />
-        <TrendChart kind="accuracy" />
-        <TrendChart kind="exceptions" />
-        <Panel
-          title="Documents processed by tenant"
-          subtitle="Live counts in the current workspace"
-        >
-          <div className="panel-body tenant-bars">
-            {data.tenants.map((t) => {
-              const count = data.docs.filter((d) => d.tenantId === t.id).length;
-              return (
-                <div key={t.id}>
-                  <div>
-                    <strong>{t.name}</strong>
-                    <span>{count} documents</span>
-                  </div>
-                  <div className="progress-track">
-                    <div
-                      style={{
-                        width: `${data.docs.length ? (count / data.docs.length) * 100 : 0}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Panel>
+    <div className="dashboard-page company-performance-page">
+      <div className="workspace-dashboard-header dashboard-reference-header">
+        <MalaysiaDayNight />
+        <div>
+          <span className="workspace-dashboard-kicker">{company ? "COMPANY PERFORMANCE" : "PLATFORM PERFORMANCE"}</span>
+          <h1>{company ? "How the company is doing" : "Platform performance"}</h1>
+        </div>
+        <div className="workspace-dashboard-actions">
+          <button className="btn primary" onClick={() => downloadCsv("performance-report.csv", [
+            ["Metric", "Value"],
+            ["Documents", String(data.docs.length)],
+            ["Standardised", String(standardised)],
+            ["In review", String(inReview)],
+            ["Exceptions", String(exceptions)],
+            ["Processing jobs", String(jobs)],
+            ["Failed documents", String(failed)],
+          ])}><Download size={16} /> Export</button>
+        </div>
       </div>
-    </>
+
+      <section className="performance-block">
+        <div className="performance-heading">
+          <span className="workspace-dashboard-kicker">COMPANY TOTALS</span>
+          <h2>Documents in this company</h2>
+        </div>
+        <div className="performance-metric-row">
+          <div><strong>{data.docs.length}</strong><span>Documents</span></div>
+          <div><strong>{standardised}</strong><span>Standardised</span></div>
+          <div><strong>{inReview}</strong><span>In review</span></div>
+          <div><strong>{exceptions}</strong><span>Exceptions</span></div>
+        </div>
+      </section>
+
+      <section className="performance-block">
+        <div className="performance-heading">
+          <span className="workspace-dashboard-kicker">PROCESSING</span>
+          <h2>Jobs and quality</h2>
+        </div>
+        <div className="performance-metric-row">
+          <div><strong>{jobs}</strong><span>Processing jobs</span></div>
+          <div><strong>{failed}</strong><span>Failed documents</span></div>
+          <div><strong>{data.metrics.find((m) => m.label.toLowerCase().includes("success"))?.value ?? "—"}</strong><span>Processing success rate</span></div>
+          <div><strong>{data.metrics.find((m) => m.label.toLowerCase().includes("time"))?.value ?? "—"}</strong><span>Avg. processing time</span></div>
+          <div><strong>{data.metrics.find((m) => m.label.toLowerCase().includes("exception rate"))?.value ?? "—"}</strong><span>Open exception rate</span></div>
+        </div>
+      </section>
+
+      <section className="performance-block">
+        <div className="performance-heading">
+          <span className="workspace-dashboard-kicker">TRENDS</span>
+          <h2>How the company is moving</h2>
+        </div>
+        <div className="performance-trends">
+          <TrendChart />
+          <TrendChart kind="accuracy" />
+          <TrendChart kind="exceptions" />
+        </div>
+      </section>
+    </div>
   );
 }
 export function AuditPage({
@@ -248,6 +241,7 @@ export function AuditPage({
     () => getAuditLogs(user),
     user.id,
   );
+  const aiAudit = useResource(() => getAiAudit(user), user.id);
   const [search, setSearch] = useState("");
   const [action, setAction] = useState("");
   if (loading) return <LoadingState />;
@@ -330,6 +324,31 @@ export function AuditPage({
           ]}
         />
       </Panel>
+      {user.role !== "ACCOUNTANT" && (
+        <Panel>
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">AI GOVERNANCE</span>
+              <h2>AI call audit</h2>
+            </div>
+            <p>Metadata only: prompts, OCR text, and model payloads are never shown.</p>
+          </div>
+          {aiAudit.loading ? <LoadingState /> : aiAudit.error ? <ErrorState message={aiAudit.error} retry={aiAudit.refresh} /> : (
+            <DataTable
+              rows={aiAudit.data ?? []}
+              rowKey={(a) => a.id}
+              columns={[
+                { label: "Date", render: (a) => formatDate(a.timestamp) },
+                { label: "Document", render: (a) => a.documentCode },
+                { label: "Provider / model", render: (a) => `${a.provider ?? "local"} / ${a.model ?? "n/a"}` },
+                { label: "Seconds", render: (a) => a.seconds ?? "—" },
+                { label: "Tokens", render: (a) => `${a.promptTokens ?? 0} + ${a.completionTokens ?? 0}` },
+                { label: "Outcome", render: (a) => a.outcome },
+              ]}
+            />
+          )}
+        </Panel>
+      )}
     </>
   );
 }

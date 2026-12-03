@@ -1,0 +1,174 @@
+/* Side-by-side review (plan v3 task B4b). Builds on the shoebox-*, doc-viewer and image-viewer-* classes in common.css;
+   only what those do not cover lives here. Colours come from the theme tokens in common.css. */
+
+/* Signal beside each field, in plain words. */
+.review-signal { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 12px; }
+.review-signal::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.review-signal.is-check { color: #9a3412; background: #fff4e5; }
+.review-signal.is-suggestion { color: #1763b2; background: var(--color-4); }
+.review-signal.is-missing { color: #b42318; background: #fef0ef; }
+.review-signal.is-verified { color: #166534; background: #ecfdf3; }
+.shoebox-field.review-signal-check { border-left: 3px solid #f59e0b; }
+.shoebox-field.review-signal-missing { border-left: 3px solid #ef4444; }
+.shoebox-field.review-signal-suggestion { border-left: 3px solid var(--color-0); }
+.review-enter-hint { color: var(--muted); font-size: 12px; }
+
+/* "Only fields to check" toggle and keyboard hint in the form head. */
+.review-only-toggle { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #c7d8eb; border-radius: 999px; padding: 6px 12px; background: #fff; color: #135ea9; font-size: 13px; font-weight: 600; cursor: pointer; }
+.review-only-toggle input { width: 16px; height: 16px; accent-color: var(--color-0); margin: 0; }
+.review-only-toggle b { font-size: 12px; }
+.review-key-hint { align-self: center; color: #6b7f96; font-size: 12px; font-weight: 500; }
+.review-all-read { margin: 12px 16px; padding: 12px; border: 1px solid #bbf7d0; border-radius: 8px; background: #f0fdf4; color: #166534; font-size: 14px; }
+.review-field-list { padding-top: 4px; }
+
+/* Previous / next document in the page header. */
+.review-queue-nav { display: inline-flex; align-items: center; gap: 6px; }
+.review-queue-position { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.review-save-submit kbd { margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(255 255 255 / 22%); font: inherit; font-size: 11px; }
+
+/* The original document with evidence boxes. */
+.review-source-caption { margin: 0; padding: 8px 16px; background: var(--color-4); color: var(--ink); font-size: 13px; border-bottom: 1px solid var(--border); }
+/* Zoom controls sit in their own row above the page, so they never cover the top of the document. */
+.review-source .image-viewer-stage .image-viewer-controls { position: static; justify-content: flex-end; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; background: #334155; }
+.review-source .image-viewer-stage .image-viewer-controls output { color: #e2e8f0; }
+.review-source .image-viewer-stage .image-viewer-viewport { padding-top: 16px; }
+.review-source-viewport { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.review-source-status { margin: 0 auto; color: #e2e8f0; font-size: 14px; }
+.review-source-status a { color: #bae6fd; }
+.review-source-probe { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.review-page { position: relative; flex: none; margin-inline: auto; background: #fff; box-shadow: 0 4px 18px rgb(8 30 56 / 35%); }
+.review-page-canvas, .review-page-canvas canvas, .review-page > img { display: block; width: 100%; height: 100%; }
+.review-evidence-box { position: absolute; padding: 0; min-height: 0; border: 1px solid rgb(60 146 247 / 45%); border-radius: 2px; background: rgb(60 146 247 / 8%); cursor: pointer; }
+.review-evidence-box:hover { border-color: var(--color-0); background: rgb(60 146 247 / 18%); }
+.review-evidence-box.is-selected { z-index: 1; border: 2px solid #f59e0b; background: rgb(251 191 36 / 22%); box-shadow: 0 0 0 3px rgb(251 191 36 / 35%); }
+
+/* Roadmap P1-lite: the random spot check and the reasons behind the risk order. */
+.review-spot-check { display: grid; gap: 2px; margin: 12px 16px 0; padding: 10px 12px; border: 1px solid #9cc3f0; border-left: 4px solid #1d6abd;
+  border-radius: 8px; background: #eef5fd; color: #16355d; font-size: 13px; }
+.review-risk-note { margin: 12px 16px 0; font-size: 13px; color: #607995; }
+.review-risk-note.is-high strong { color: #b42318; }
+.review-risk-note.is-medium strong { color: #92530a; }
+.app-shell.theme-dark .review-spot-check { background: #17304f; border-color: #4f8fd6; color: #dbeafe; }
+.app-shell.theme-dark .review-risk-note { color: #b9d5f2; }
+.app-shell.theme-dark .review-risk-note.is-high strong { color: #ff9b8f; }
+.app-shell.theme-dark .review-risk-note.is-medium strong { color: #ffd06b; }
+/* Roadmap P10: the proposed journal next to the approval decision. */
+.review-posting-preview { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid #d7e6f6; border-radius: 8px; font-size: 13px; }
+.review-posting-preview ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.review-posting-preview .review-section-help { padding: 0; }
+.app-shell.theme-dark .review-posting-preview { border-color: #2b4a6e; }
+
+/* Suggested expense account (AI_ASSIST): one quiet card above the line items. */
+.account-suggestion { display: grid; gap: 4px; margin: 14px 20px 0; padding: 10px 12px; border: 1px solid #d7e6f6; border-left: 3px solid #2f6fd0; border-radius: 8px; background: #f7fbff; font-size: 13px; }
+.account-suggestion.is-applied { border-left-color: #1f8a4c; background: #f6fcf8; }
+.account-suggestion p { margin: 0; }
+.account-suggestion .review-section-help { padding: 0; }
+.account-suggestion-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.account-suggestion-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: #e7f0fd; color: #1d4f99; font-weight: 600; }
+.account-suggestion-confidence { padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.account-suggestion-confidence.is-high { background: #e4f5ea; color: #166534; }
+.account-suggestion-confidence.is-medium { background: #fef3c7; color: #8a4b0a; }
+.account-suggestion-confidence.is-low { background: #eef1f5; color: #475569; }
+.account-suggestion-applied { display: inline-flex; align-items: center; gap: 3px; color: #166534; font-weight: 600; }
+.account-suggestion-reason { color: #1f2d3d; }
+.account-suggestion-reason.is-more { color: #475569; }
+.account-suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.account-suggestion-alternatives { margin: 2px 0 0; padding-left: 18px; display: grid; gap: 2px; color: #475569; }
+.account-suggestion-alternatives li > span { margin-right: 8px; }
+.account-suggestion-basis { color: #64748b; font-size: 12px; }
+.app-shell.theme-dark .account-suggestion { border-color: #2b4a6e; border-left-color: #6aa6ff; background: #13243a; }
+.app-shell.theme-dark .account-suggestion.is-applied { border-left-color: #4ade80; background: #12291e; }
+.app-shell.theme-dark .account-suggestion-chip { background: #1e3a5f; color: #cfe2ff; }
+.app-shell.theme-dark .account-suggestion-confidence.is-high { background: #14532d; color: #bbf7d0; }
+.app-shell.theme-dark .account-suggestion-confidence.is-medium { background: #4a3410; color: #fde68a; }
+.app-shell.theme-dark .account-suggestion-confidence.is-low { background: #273445; color: #cbd5e1; }
+.app-shell.theme-dark .account-suggestion-applied { color: #86efac; }
+.app-shell.theme-dark .account-suggestion-reason { color: #e2e8f0; }
+.app-shell.theme-dark .account-suggestion-reason.is-more, .app-shell.theme-dark .account-suggestion-alternatives,
+.app-shell.theme-dark .account-suggestion-basis { color: #a3b3c7; }
+
+/* 25 Nov redesign: fields first. One-line status strip in the fields' head; full status below the fields. */
+.review-status-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 10px; font-size: 13px; font-weight: 600; }
+.review-status-part { padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: #405a76; font: inherit; cursor: pointer; }
+.review-status-part:hover, .review-status-part:focus-visible { background: #e7f2ff; text-decoration: underline; }
+.review-status-part.is-warning { color: #9a3412; }
+.review-status-part.is-danger { color: #b42318; }
+.review-status-part.is-ok { color: #166534; }
+.review-status-sep { color: #94a3b8; }
+.review-status-more { margin-left: auto; font-size: 12px; font-weight: 500; }
+.shoebox-form-head .review-filter-bar { margin-top: 8px; }
+.review-status-details > summary span { flex: none; }
+.review-status-details > summary small { margin-left: auto; color: #607995; font-size: 12px; font-weight: 500; text-align: right; }
+.review-status-details > :not(summary) { margin-inline: 14px; }
+.review-status-details .review-summary-list { margin-block: 12px; }
+.review-status-checks { font-size: 13px; color: #405a76; }
+.review-status-readings { display: grid; gap: 8px; margin-block: 8px; font-size: 13px; }
+.review-no-fields { margin: 16px 20px; color: #405a76; }
+
+/* The fields column scrolls; its sections keep their height instead of shrinking (a group with overflow: hidden
+   otherwise collapses to its border once the column is full). */
+.shoebox-form > * { flex-shrink: 0; }
+
+/* "Change type" opens the type picker beside the button. */
+.review-type-picker { position: relative; display: inline-block; }
+.review-type-picker > .text-link.is-needed { color: #9a3412; font-weight: 700; }
+.review-type-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 6; display: grid; gap: 8px; width: min(340px, calc(100vw - 48px));
+  padding: 12px 14px; border: 1px solid #a8c7e5; border-radius: 10px; background: #fff; color: #17375f; text-align: left;
+  font-size: 13px; font-weight: 500; white-space: normal; box-shadow: 0 12px 28px rgb(36 72 108 / 22%); }
+.review-type-popover strong { font-size: 14px; }
+.review-type-popover p { margin: 0; color: #405a76; line-height: 1.45; }
+.review-type-popover > .btn { justify-self: start; }
+
+/* Second reading, per field: the action beside the label and the result under the input. */
+.shoebox-field-actions { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.review-ask-ai { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.review-second-reading { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--color-2); border-radius: 8px; background: var(--color-4); font-size: 13px; }
+.review-second-reading p { margin: 0; }
+.review-second-reading strong { display: inline-flex; align-items: center; gap: 4px; }
+.review-second-reading[data-outcome="SOURCE_VERIFIED_CANDIDATE"] .ai-assist-outcome { color: #166534; font-weight: 600; }
+.review-second-reading:is([data-outcome="UNVERIFIED_MODEL_SUGGESTION"], [data-outcome="PARSER_MODEL_CONFLICT"]) .ai-assist-outcome { color: #9a3412; font-weight: 600; }
+
+.app-shell.theme-dark .review-status-part { color: #d9edff; }
+.app-shell.theme-dark .review-status-part:hover, .app-shell.theme-dark .review-status-part:focus-visible { background: #163f70; }
+.app-shell.theme-dark .review-status-part.is-warning { color: #ffd06b; }
+.app-shell.theme-dark .review-status-part.is-danger { color: #ff9b8f; }
+.app-shell.theme-dark .review-status-part.is-ok { color: #86efac; }
+.app-shell.theme-dark :is(.review-status-checks, .review-no-fields, .review-status-details > summary small) { color: #b9d5f2; }
+.app-shell.theme-dark .review-type-popover { background: #102f57; color: #f5f9ff; border-color: rgb(157 202 255 / 40%); }
+.app-shell.theme-dark .review-type-popover p { color: #b9d5f2; }
+.app-shell.theme-dark .review-type-picker > .text-link.is-needed { color: #ffd06b; }
+.app-shell.theme-dark .review-second-reading { background: #123b6d; border-color: rgb(157 202 255 / 35%); color: #e5f2ff; }
+
+/* The two columns fit beside the sidebar at 1280 px; below 1100 px they stack (common.css). */
+@media (min-width: 1101px) and (max-width: 1400px) {
+  .shoebox-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+}
+
+@media (max-width: 760px) {
+  .review-key-hint { display: none; }
+  .review-queue-nav { width: 100%; justify-content: space-between; }
+  .review-source-viewport { height: clamp(260px, 46dvh, 520px); }
+  .review-type-popover { right: auto; left: 0; }
+  .review-status-more { margin-left: 0; }
+}
+
+/* One "Add missing information" entry point (25 Nov review findings): a button, a two-item menu, then one small form. */
+.review-add-missing { display: grid; gap: 8px; padding: 10px 12px; }
+.review-add-missing-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--muted); }
+.review-add-missing-menu { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: 8px; }
+.review-add-missing-menu button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.review-add-missing-menu button:hover, .review-add-missing-menu button:focus-visible { background: color-mix(in srgb, var(--border) 45%, transparent); }
+.review-add-missing-menu small { color: var(--muted); }
+.review-add-missing-form { display: grid; gap: 8px; }
+/* A corrected field's reading notes, kept as history in Details. */
+.review-field-history { margin: 0; padding-left: 18px; color: var(--muted); }
+.review-status-reading-notes { display: grid; gap: 4px; margin-block: 8px; font-size: 13px; }
+.review-status-reading-notes ul { margin: 0; padding-left: 18px; }
+.review-blocking-notice li .btn.small { margin-left: 6px; }
+/* Dark theme: the field-state colour (common.css) overrode the pill's text colour, leaving light text on a light pill. */
+.app-shell.theme-dark .shoebox-field-state.review-signal.is-check { color: #ffd8a8; background: #4a2f12; }
+.app-shell.theme-dark .shoebox-field-state.review-signal.is-suggestion { color: #bfdbfe; background: #1e3a5f; }
+.app-shell.theme-dark .shoebox-field-state.review-signal.is-missing { color: #fecaca; background: #4c1d1d; }
+.app-shell.theme-dark .shoebox-field-state.review-signal.is-verified { color: #bbf7d0; background: #14391f; }
+/* Dark theme: --ink turns light while --color-4 stays light, so the line above the original was unreadable. */
+.app-shell.theme-dark .review-source-caption { background: #12263f; color: #dbeafe; border-bottom-color: #23415f; }
