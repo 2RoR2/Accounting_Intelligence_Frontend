@@ -43,12 +43,12 @@ Developer notes (integration details, validation, styling): [`docs/DEVELOPER_GUI
 
 ## Team
 
-| Member | Role |
+| Member | Areas of work |
 |---|---|
-| Jonathan | Team lead; backend, AI features and integration |
-| Rachel | Cybersecurity |
+| Jonathan | Team lead; backend, AI features, integration and project management |
+| Rachel | Cybersecurity; integration, repository and hosting (Render, Vercel) |
 | Angeline | UX and interface design |
-| Aina | Scrum Master; validation and OCR |
-| Aleeya | Ledger and data |
+| Aina | Scrum Master; validation and anomaly review |
+| Aleeya | Ledger and data; database (Neon) |
 
 Built with the accountants at SAIC.
