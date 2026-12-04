@@ -8,6 +8,8 @@ This repository is the **Next.js web app**. The API is in [2RoR2/Accounting_Inte
 - **Release shown at the final demo (2 Dec 2026):** tag [`v1.0-final-demo`](https://github.com/2RoR2/Accounting_Intelligence_Frontend/releases/tag/v1.0-final-demo)
 - **Project:** COS40005 final-year project, Group 14, Swinburne University of Technology Sarawak, for the **Sarawak Artificial Intelligence Centre (SAIC)**
 
+![AccordAI landing page: the calculator reveals the bill it is reading](docs/screenshots/public-site/landing-lens-hover.jpg)
+
 ## What's in the app
 
 - **Public site:** landing page, Features, FAQ and About us (`src/features/public-site`)
@@ -18,6 +20,10 @@ This repository is the **Next.js web app**. The API is in [2RoR2/Accounting_Inte
 ## Stack
 
 Next.js (App Router), React, strict TypeScript, Tailwind CSS and Lucide icons. All data comes from the FastAPI backend through the typed services in `src/lib/api`; the frontend never replaces backend authorisation. Hosted on Vercel.
+
+## Security
+
+The browser never holds secrets or decides who may see what: sign-in, multi-factor codes, roles and company isolation are enforced by the backend. The app sends security headers, never stores passwords, and shows AI output only as suggestions a person confirms. The full set of AI and platform controls is described in the backend's [Security and privacy](https://github.com/2RoR2/Accounting_Intelligence_Backend#security-and-privacy) section.
 
 ## Run locally
 
