@@ -127,9 +127,9 @@ export type TeamMember = { name: string; role: string; focus: string; photo?: St
 // TODO(team): add `photo` (a static import, e.g. from src/images/public-site/team/) when the
 // real photos arrive; until then each card shows the member's initial.
 export const TEAM: TeamMember[] = [
-  { name: "Jonathan", role: "Team lead", focus: "Backend, AI features and integration" },
-  { name: "Rachel", role: "Cybersecurity", focus: "AI security controls and testing" },
-  { name: "Angeline", role: "UX and interface design", focus: "Accountant screens, design template and live demo" },
-  { name: "Aina", role: "Scrum Master", focus: "Validation, anomaly review and OCR" },
-  { name: "Aleeya", role: "Ledger and data", focus: "Records, ledger schema, market and roadmap" },
+  { name: "Jonathan", role: "Team lead", focus: "Backend, AI features, integration and project management" },
+  { name: "Rachel", role: "Cybersecurity", focus: "Security controls, integration, repository and hosting" },
+  { name: "Angeline", role: "UX and interface design", focus: "Accountant screens, interface design and live demo" },
+  { name: "Aina", role: "Scrum Master", focus: "Validation and anomaly review" },
+  { name: "Aleeya", role: "Ledger and data", focus: "Neon database, records and ledger data" },
 ];
