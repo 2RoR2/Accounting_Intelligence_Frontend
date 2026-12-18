@@ -1,7 +1,8 @@
 import type { Document, User } from "@/types";
 import { requireRole } from "../permissions";
 import { mapRecord, mapSupportView, type SupportViewResponse, type RecordResponse } from "./document-contract";
-import { api, get } from "./client";
+import { ApiError, api, get } from "./client";
+import { SUPPORT_SESSION_REQUIRED, getSupportSession, noteSupportRefusal } from "./support.service";
 export async function standardiseDocument(user: User, documentId: string) {
   requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);
   const record = await api<{ id: string }>(`/api/records/from-document/${documentId}`, { method: "POST" });
@@ -25,9 +26,19 @@ export async function getStandardisedRecords(user: User, filter: RecordListFilte
   const query = params.toString();
   return (await get<RecordResponse[]>(`/api/records${query ? `?${query}` : ""}`)).map(mapRecord);
 }
+/**
+ * A Super Admin's record list for one company. `/api/records/metadata` filters by its `tenant_id` parameter, not by
+ * the support session, so the request names the session's company and never another one (FIX-01).
+ */
 export async function getRecordMetadata(user: User, tenantId?: string) {
   requireRole(user, ["SUPER_ADMIN"]);
-  return get<Array<{ id: string; documentId: string; tenantId: string; createdAt: string; category: string; validation: string; status: string; document?: Document }>>(`/api/records/metadata${tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : ""}`);
+  const session = getSupportSession();
+  if (session && tenantId && tenantId !== session.tenantId) {
+    noteSupportRefusal(SUPPORT_SESSION_REQUIRED);
+    throw new ApiError(`Your support session is for ${session.tenantName}. Open one for this company to see its records.`, 403, { code: SUPPORT_SESSION_REQUIRED });
+  }
+  const scope = tenantId ?? session?.tenantId;
+  return get<Array<{ id: string; documentId: string; tenantId: string; createdAt: string; category: string; validation: string; status: string; document?: Document }>>(`/api/records/metadata${scope ? `?tenant_id=${encodeURIComponent(scope)}` : ""}`);
 }
 export async function getStandardisedRecord(user: User, recordId: string) {
   requireRole(user, ["LOCAL_ADMIN", "ACCOUNTANT"]);

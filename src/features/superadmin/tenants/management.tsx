@@ -16,7 +16,7 @@ import {
 } from "@/lib/api/tenant.service";
 import { getTenantUsers } from "@/lib/api/user.service";
 import { getDocuments } from "@/lib/api/document.service";
-import { getAuditLogs } from "@/lib/api/audit.service";
+import { SupportSessionButton, SupportSessionScreen, useSupportState } from "@/features/superadmin/support/support-session";
 import { approveMfaRecovery, getMfaRecoveryRequests, type MfaRecoveryRequest } from "@/lib/api/auth.service";
 import {
   AccountUsage,
@@ -365,13 +365,27 @@ export function Approvals({ user }: { user: User }) {
     </>
   );
 }
+/**
+ * A company's document count. The backend gives a Super Admin documents only inside a support session for that
+ * company (FIX-01), so outside one the count is not shown.
+ */
+function CompanyDocumentCount({ user, tenantId }: { user: User; tenantId: string }) {
+  const { session } = useSupportState();
+  if (session?.tenantId !== tenantId) return <span>Shown inside a support session</span>;
+  return <SessionDocumentCount key={session.id} user={user} tenantId={tenantId} />;
+}
+function SessionDocumentCount({ user, tenantId }: { user: User; tenantId: string }) {
+  const { data, error, loading } = useResource(() => getDocuments(user), `support-documents:${tenantId}`);
+  if (loading) return <span>Loading…</span>;
+  if (error || !data) return <span>Not available</span>;
+  return <>{data.filter((d) => d.tenantId === tenantId).length}</>;
+}
 export function Tenants({ user, tenantId }: { user: User; tenantId?: string }) {
+  // Platform data only: every company's documents are not the Super Admin's to list (FIX-01).
   const { data, error, loading, refresh } = useResource(
     async () => ({
       tenants: await getTenants(user),
       users: await getTenantUsers(user),
-      docs: await getDocuments(user),
-      audit: await getAuditLogs(user),
     }),
     user.id,
   );
@@ -414,6 +428,7 @@ export function Tenants({ user, tenantId }: { user: User; tenantId?: string }) {
           actions={
             <>
               <Badge>{tenant.status}</Badge>
+              {tenant.status === "ACTIVE" && <SupportSessionButton user={user} tenantId={tenant.id} />}
               <button
                 className="btn"
                 onClick={() => {
@@ -507,7 +522,7 @@ export function Tenants({ user, tenantId }: { user: User; tenantId?: string }) {
                   <div>
                     <span>Documents</span>
                     <strong>
-                      {data.docs.filter((d) => d.tenantId === tenant.id).length}
+                      <CompanyDocumentCount user={user} tenantId={tenant.id} />
                     </strong>
                   </div>
                 </div>
@@ -515,12 +530,13 @@ export function Tenants({ user, tenantId }: { user: User; tenantId?: string }) {
             </Panel>
           </div>
         )}
-        {tab === "Users" && <UserManagement user={user} tenantId={tenant.id} />}
+        {/* Company data: a refusal for want of a support session shows the gate, not the error box (FIX-01). */}
+        {tab === "Users" && <SupportSessionScreen tenantId={tenant.id}><UserManagement user={user} tenantId={tenant.id} /></SupportSessionScreen>}
         {tab === "Processing" && (
-          <ProcessingPage user={user} tenantId={tenant.id} />
+          <SupportSessionScreen tenantId={tenant.id}><ProcessingPage user={user} tenantId={tenant.id} /></SupportSessionScreen>
         )}
-        {tab === "Records" && <RecordsPage user={user} tenantId={tenant.id} />}
-        {tab === "Audit Logs" && <AuditPage user={user} tenantId={tenant.id} />}
+        {tab === "Records" && <SupportSessionScreen tenantId={tenant.id}><RecordsPage user={user} tenantId={tenant.id} /></SupportSessionScreen>}
+        {tab === "Audit Logs" && <SupportSessionScreen tenantId={tenant.id}><AuditPage user={user} tenantId={tenant.id} /></SupportSessionScreen>}
         {modal && (
           <Modal
             title={
@@ -643,11 +659,6 @@ export function Tenants({ user, tenantId }: { user: User; tenantId?: string }) {
             {
               label: "Users / limit",
               render: (t) => `${used(t.id)} / ${t.accountLimit}`,
-            },
-            {
-              label: "Documents",
-              render: (t) =>
-                data.docs.filter((d) => d.tenantId === t.id).length,
             },
             { label: "Status", render: (t) => <Badge>{t.status}</Badge> },
             { label: "Created", render: (t) => formatDate(t.createdAt) },
