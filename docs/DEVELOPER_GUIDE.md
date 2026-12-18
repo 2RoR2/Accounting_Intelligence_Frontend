@@ -6,7 +6,7 @@ Next.js App Router, React, strict TypeScript, Tailwind CSS v4, and Lucide. The f
 
 ```sh
 cd Accounting_Intelligence_Frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -53,7 +53,7 @@ Uploaded documents are stored by the backend, not by the browser. When extractio
 - `src/features/common`: reusable dashboard, document, exception, record, monitoring, settings, hooks, and user-management workflows.
 - `src/features/auth`: unauthenticated onboarding and account-access pages.
 - `src/components/common`: reusable tables, dialogs, layouts, charts, and document preview components.
-- `src/hooks/use-resource.ts`: loading, error, reload, and cross-tab refresh handling.
+- `src/features/common/hooks/use-resource.ts`: loading, error, reload, and cross-tab refresh handling.
 
 Frontend filtering shapes the UI only. Real tenant isolation is enforced by the backend API. Frontend route guards and role checks are convenience boundaries, not security boundaries. Authentication cookies, authorization, workflow transitions, and audit logging are backend responsibilities.
 
@@ -61,7 +61,7 @@ SAIC record APIs return metadata by default. Financial detail is retrieved throu
 
 Dashboard counts and processing data are loaded through backend services. Preferences are saved as workspace settings. The upload flow uses backend job polling with an absolute two-minute observation deadline; each request has its own 15-second timeout, transient failures use bounded retry, and polling never cancels the backend job.
 
-The queue worker is responsible for extraction status and persistence. `SUCCEEDED` must only be reported after extraction and required database writes commit. PDF extraction uses the configured Docling/parser runtime. Image extraction requires the backend image-OCR settings described in the backend README. Qwen/Ollama remains optional and environment-dependent.
+The queue worker is responsible for extraction status and persistence. `SUCCEEDED` must only be reported after extraction and required database writes commit. How the backend reads a document is in its [docs/ARCHITECTURE.md](https://github.com/2RoR2/Accounting_Intelligence_Backend/blob/features/docs/ARCHITECTURE.md). Image extraction requires the backend image-OCR settings described in the backend README. Qwen/Ollama remains optional and environment-dependent.
 
 ## Validation
 
@@ -72,11 +72,11 @@ npm test
 npm run build
 ```
 
-`tests/workflows.test.ts` runs backend API smoke checks against `API_BASE_URL` (default `http://127.0.0.1:8000`) and skips cleanly when the backend is not running. Browser tests use installed Chrome with the current `playwright.config.ts` against a running app at `http://localhost:3000`. The active suite contains the current `tests/browser/columns.spec.ts` and `tests/browser/layout.spec.ts` checks. Set `PLAYWRIGHT_BASE_URL` to test another local port.
+`tests/workflows.test.ts` runs backend API smoke checks against `API_BASE_URL` (default `http://127.0.0.1:8000`) and skips cleanly when the backend is not running. Browser tests (`npm run test:browser`) use the installed Chrome; `playwright.config.ts` starts a dev server on port 3001. What each spec needs, and how to run one file, is in [AGENTS.md](../AGENTS.md). Set `PLAYWRIGHT_BASE_URL` to test another local port.
 
-Run `npm run typecheck` and `npm run lint` before handoff. Backend integration tests require the backend test dependencies, PostgreSQL, Redis/RQ, and configured provider services; they are not replaced by frontend typechecking.
+Run `npm run typecheck` and `npm run lint` before handoff. Backend tests run in the backend repository, as its `AGENTS.md` says; they are not replaced by frontend typechecking.
 
-The interface uses navy `#061433`, blue `#022fa2`, white, and light blue `#eaf5ff`. Success indicators use blue; warning and error labels retain distinct text and semantic accents. Wide tables scroll within their panels and keep action columns visible.
+Colours, tokens, shared components and the rules for screens are in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md). Wide tables scroll within their panels and keep action columns visible.
 
 ## MFA recovery and benchmark APIs
 
