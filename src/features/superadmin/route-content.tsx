@@ -4,10 +4,15 @@ import { RecordsPage } from "@/features/common/records/records";
 import { SettingsPage } from "@/features/common/settings/settings";
 import { ProfilePage } from "@/features/common/settings/profile-page";
 import { UserManagement } from "@/features/common/users/user-management";
+import { SupportSessionLayer } from "@/features/superadmin/support/support-session";
 import { Approvals, Tenants } from "@/features/superadmin/tenants/management";
 import type { User } from "@/types";
 
 export function SuperAdminRoutes({ path, user }: { path: string[]; user: User }) {
+  return <SupportSessionLayer user={user} path={path}><SuperAdminPage path={path} user={user} /></SupportSessionLayer>;
+}
+
+function SuperAdminPage({ path, user }: { path: string[]; user: User }) {
   const [, page, id] = path;
   switch (page) {
     case "dashboard": return <Dashboard user={user} />;

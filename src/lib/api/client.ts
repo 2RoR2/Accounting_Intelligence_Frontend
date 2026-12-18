@@ -28,6 +28,24 @@ const NO_REFRESH = /^\/api\/auth\/(refresh|login|verify-mfa|resend-mfa|logout|fo
 let refreshInFlight: Promise<boolean> | null = null;
 const SLOW_REQUESTS = /^\/api\/assistant\/ask\b/;
 
+/** The Super Admin's support session (FIX-01). The backend reads it on company financial paths (main.py). */
+export const SUPPORT_SESSION_HEADER = "X-Support-Session";
+/** Requests that start, end or change who is signed in: a support session never outlives them. */
+const IDENTITY_CHANGE = /^\/api\/auth\/(login|logout|verify-mfa|activate|reset-password|recover-authenticator)\b/;
+/** Set by support.service.ts only. Without it no request carries the header. */
+export type SupportSessionHooks = {
+  /** The session ID to send with this request, or null. */
+  header(): string | null;
+  /** A 403 with one of the backend's support codes. */
+  refused(code: string): void;
+  /** Sign-in, sign-out or activation is about to be sent. */
+  identityChanging(): void;
+};
+let supportHooks: SupportSessionHooks | null = null;
+export function connectSupportSession(hooks: SupportSessionHooks | null) {
+  supportHooks = hooks;
+}
+
 /** Refresh tokens rotate on use, so concurrent 401s must share one refresh request. */
 function refreshSession(): Promise<boolean> {
   refreshInFlight ??= fetch(apiUrl("/api/auth/refresh"), {
@@ -65,6 +83,11 @@ async function request<T>(path: string, read: (response: Response) => Promise<T>
   headers.set("Accept", "application/json");
   headers.set("X-Requested-With", "AccountingIntelligence");
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  // The support header comes from the open session only, never from a caller.
+  headers.delete(SUPPORT_SESSION_HEADER);
+  if (IDENTITY_CHANGE.test(path)) supportHooks?.identityChanging();
+  const supportSession = supportHooks?.header();
+  if (supportSession) headers.set(SUPPORT_SESSION_HEADER, supportSession);
 
   const controller = new AbortController();
   // An upload (up to 20 MiB) needs far longer than an ordinary request on a slow connection. An AI answer can take
@@ -81,6 +104,7 @@ async function request<T>(path: string, read: (response: Response) => Promise<T>
 
     if (!response.ok) {
       const error = await readError(response);
+      if (response.status === 403 && typeof error.details?.code === "string") supportHooks?.refused(error.details.code);
       if (response.status === 401 && allowRefresh && !NO_REFRESH.test(path) && await refreshSession()) {
         return await request(path, read, init, false);
       }
