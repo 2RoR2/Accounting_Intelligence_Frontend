@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit --incremental false",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-important.mjs",
     "test": "tsx --test tests/*.test.ts",
     "test:browser": "playwright test",
     "format": "prettier --write src tests *.json *.mjs"
