@@ -586,6 +586,9 @@
 
 .auth-wash .form-link:hover,
 .auth-wash .form-bottom a { color: var(--color-0); font-weight: 650; }
+/* LEGAL-01: the privacy and terms links under the sign-in form. --color-0 measures under 4.5:1 here (axe), so these
+   new links take the brand token, which passes in both themes. */
+.auth-wash .form-bottom a.form-legal-link { color: var(--color-brand); }
 
 .auth-wash .secure-note {
   border-top-color: rgba(168, 211, 240, 0.75);

@@ -540,3 +540,30 @@ html:has(.ps), html:has(.ps) body { overflow-x: clip; }
   .ps .ps-lift, .ps .ps-cursor, .ps .ps-screen-stack img, .ps .ps-round, .ps .ps-video-play, .ps .ps-topic, .ps .ps-dot, .ps .ps-btn { transition: none; }
   .ps .ps-lift:hover, .ps .ps-topic:hover, .ps .ps-round:hover, .ps .ps-video-play:hover { transform: none; }
 }
+
+/* ---------- Legal pages: privacy notice and terms of use (LEGAL-01) ----------
+ * English, then Bahasa Malaysia, each an article with lang set. Values come from --ps-* and the design tokens.
+ * A [To confirm: ...] placeholder is a <mark> and keeps the browser's own highlight colours. */
+.ps-legal { max-width: 860px; padding-top: 56px; padding-bottom: var(--ps-section-gap); display: flex; flex-direction: column; gap: 56px; }
+.ps-legal-head { display: flex; flex-direction: column; gap: 16px; }
+.ps .ps-legal-alt { display: block; margin-top: 8px; font-size: var(--text-xl); line-height: var(--text-xl--line-height); font-weight: 700; letter-spacing: 0; color: var(--ps-muted); }
+.ps-legal-langs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ps .ps-legal-langs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--ps-line-strong); border-radius: var(--radius-full); background: var(--color-white); font-weight: 600; color: var(--ps-blue-ink); }
+.ps .ps-legal-langs a:hover { border-color: var(--ps-blue); color: var(--ps-blue-hover); }
+.ps-legal-doc { display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 24px; }
+.ps-legal-doc + .ps-legal-doc { padding-top: 56px; border-top: 1px solid var(--ps-line-strong); }
+.ps .ps-legal-title { margin: 0; font-size: var(--text-xl); line-height: var(--text-xl--line-height); font-weight: 800; color: var(--ps-ink-strong); }
+.ps .ps-legal-draft { margin: 0; font-size: var(--text-md); line-height: var(--text-md--line-height); color: var(--ps-muted); }
+.ps-legal-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.ps-legal-facts > div { padding: 12px 16px; border: 1px solid var(--ps-line); border-radius: var(--radius-container); background: var(--color-white); }
+.ps .ps-legal-facts dt { font-size: var(--text-sm); line-height: var(--text-sm--line-height); font-weight: 600; color: var(--ps-subtle); }
+.ps .ps-legal-facts dd { margin: 4px 0 0; color: var(--ps-ink); }
+.ps-legal-warning { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px; border: 1px solid var(--ps-blue-pale); border-radius: var(--radius-container); background: var(--ps-blue-soft); color: var(--ps-ink); }
+.ps .ps-legal-warning svg { flex: none; margin-top: 2px; color: var(--ps-blue-deep); }
+.ps .ps-legal-warning p { margin: 4px 0 0; color: var(--ps-ink); }
+.ps-legal-section { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 24px; }
+.ps .ps-legal-section h3 { margin: 0; font-size: var(--text-lg); line-height: var(--text-lg--line-height); font-weight: 700; color: var(--ps-ink-strong); }
+.ps .ps-legal-section p, .ps .ps-legal-section ul { margin: 0; font-size: var(--text-md); line-height: var(--text-md--line-height); color: var(--ps-ink); }
+.ps .ps-legal-section ul { padding-left: 22px; list-style: disc; display: flex; flex-direction: column; gap: 8px; }
+.ps .ps-legal-doc a { color: var(--ps-blue-ink); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.ps .ps-legal-todo { padding: 0 4px; border-radius: var(--radius-control); }
