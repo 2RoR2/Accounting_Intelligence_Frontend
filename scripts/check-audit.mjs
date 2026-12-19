@@ -8,26 +8,19 @@
 // A KNOWN entry that `npm audit` no longer reports is printed, to be deleted in the same pull request.
 //
 // KNOWN holds the advisories already in the lock file on `features` at e7238fd (19 December 2026), so that the step
-// can start failing on new ones without first upgrading Next.js and PDF.js. Critical and high carry 14 days,
-// moderate 30, as SEC-02 does for the backend. Fixing them is a package of its own (see docs/specs/UI-01.md).
+// could start failing on new ones at once. Critical and high carry 14 days, moderate 30, as SEC-02 does for the
+// backend. Upgrading next to 15.5.29 and pdfjs-dist to 6.2.108 (20 December 2026, docs/specs/SEC-UPGRADE-01.md)
+// removed the next, pdfjs-dist and sharp entries. The rest come in through the build and lint tooling (eslint,
+// @tailwindcss/postcss, @typescript-eslint) and still need a fix of their own before their dates.
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 /** [advisory, package, severity, expires (YYYY-MM-DD)] */
 const KNOWN = [
-  ["GHSA-2464-fhr4-w9xw", "next", "critical", "2027-01-02"],
-  ["GHSA-p3m5-59mp-jv5r", "next", "high", "2027-01-02"],
-  ["GHSA-4jqv-mc3x-m676", "next", "moderate", "2027-01-18"],
-  ["GHSA-7qx7-33qx-rqx2", "next", "moderate", "2027-01-18"],
-  ["GHSA-f3mh-rxg3-f5g2", "next", "moderate", "2027-01-18"],
-  ["GHSA-mcj8-r9mp-w47p", "next", "moderate", "2027-01-18"],
-  ["GHSA-pc58-hwjq-p385", "next", "moderate", "2027-01-18"],
-  ["GHSA-hq66-cqwq-w95j", "pdfjs-dist", "high", "2027-01-02"],
   ["GHSA-ghv9-86vm-4v8m", "cross-spawn", "critical", "2027-01-02"],
   ["GHSA-m6qr-m48x-3xhh", "cross-spawn", "high", "2027-01-02"],
   ["GHSA-w3gc-668g-rf8f", "cross-spawn", "high", "2027-01-02"],
-  ["GHSA-wq5f-xc86-pv6w", "sharp", "high", "2027-01-02"],
   ["GHSA-68fv-2mgg-jv7q", "source-map-js", "high", "2027-01-02"],
   ["GHSA-g3hv-75wg-m249", "minimatch", "moderate", "2027-01-18"],
   ["GHSA-c859-jr93-m5j4", "minimatch", "moderate", "2027-01-18"],
