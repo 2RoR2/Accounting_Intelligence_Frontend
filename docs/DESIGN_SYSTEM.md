@@ -15,7 +15,7 @@ These hold for every new screen from FIX-01 on, and for every change to an exist
 2. **Take every value from a token** (section 2): colours, radii, shadows, font sizes and durations. Add no new
    class with a written-out value, such as a hex colour or a `13px` radius. Then each screen improves when UI-04
    rebuilds the shared components.
-3. **Add no new `!important`.** `npm run lint` fails when the count rises above the ceiling (section 6).
+3. **Add no new `!important`.** `npm run lint` fails when the count rises above the ceiling (section 6.1).
 4. **Design every state, in this order:** loading (`LoadingState` or `SkeletonReveal`), error (`ErrorState`),
    empty (`EmptyState`), then the content.
 5. **Format money and dates with the shared helpers** (section 5). Never `toFixed`, a direct `Intl` call, or
@@ -189,7 +189,12 @@ Decided on 17 December; to be confirmed with SAIC's accountants at UAT.
   UI-07 moves them into one module, `src/lib/format.ts`, adds the bracket form and a lint rule against formatting
   by hand. Until then, never format a figure yourself.
 
-## 6. The `!important` ceiling
+## 6. The ceilings
+
+Counts that may only go down. Each is checked by a script or a test, and a pull request that lowers one lowers its
+ceiling in the same change.
+
+### 6.1 The `!important` ceiling
 
 **Ceiling: 1,771**, today's count under `src/` on `features` at `d2c4c47`: 1,768 in 22 CSS files and 3 in the
 inline style string of `src/components/common/ui/index.tsx`. The largest are `common.css` (868), `theme.css`
@@ -202,8 +207,85 @@ inline style string of `src/components/common/ui/index.tsx`. The largest are `co
   the ceiling. `npm run lint` runs it after ESLint, locally and in CI.
 - **Lowering it.** A change that removes some lowers `CEILING` in the script and the figure above, in the same
   pull request. Nobody raises it.
-- **The other counts** from the audit (87 corner radii, 342 shadows, 131 font sizes, 1,773 colours) become
-  ceilings in UI-01 and are brought down by UI-02 and UI-03.
+
+### 6.2 The style counts (UI-01)
+
+`scripts/ui-metrics.mjs` counts the style values of the UI audit in every stylesheet under `src/` and fails when a
+guarded count rises above its ceiling. CI runs it after the build (`npm run metrics` locally). The ceilings are
+the counts on `features` at `e7238fd`, 19 December 2026. They may only go down: a change that lowers one lowers
+its ceiling in the script and in this table, in the same pull request. Nobody raises one.
+
+| Count | Ceiling | The audit's figure |
+|---|---|---|
+| Different corner radii | 71 | 87 |
+| Different shadows | 328 | 342 |
+| Different font sizes | 121 | 131 |
+| Font sizes under 12 px (places) | 241 | 222 in the app |
+| Different font weights | 9 | 11 |
+| Different colours written out | 1,625 | 1,773 |
+| Colours written out (places) | 4,609 | 5,070 |
+| Dark-theme selectors that set a property | 1,404 | 1,432 |
+| Different media-query widths | 30 | at least 12 |
+| Glass (`backdrop-filter`) | 72 | 90 |
+| Gradients | 348 | 289 |
+| Animations that loop for ever | 68 | 66 |
+| `transition: all` | 19 | 19 |
+| Different durations | 57 | 23 |
+| Different easing curves | 12 | 7 |
+
+- **Why the figures differ from the audit's.** The script reads values, not words. A custom property's definition
+  (`--x: #fff`) is a token and counts only as a variable, and a value that is only a token (`var(--text-sm)`) is
+  not a written-out radius, shadow, size or weight, so a new token never raises a ceiling; comments and
+  `@font-face` blocks are left out; durations include animations as well as transitions, and every media-query
+  width is counted, `em` widths included. A dark selector is counted only when its rule sets an ordinary
+  property: a dark block that only redefines variables is the pattern UI-02 brings in.
+- **Recorded, not guarded:** the number of CSS files (26) and lines (16,343), variables defined (241) and their
+  uses (2,198), animations (102), keyframe sets (87) and transitions (128). These may grow with new parts.
+- **First-load JavaScript** of five routes is read from `next build`'s route table and printed by the same step
+  (`npm run metrics -- --build-log <file>`). It is recorded, not guarded; UI-17 compares against it.
+
+| Route | First-load JavaScript (gzipped, `next build` at `e7238fd`) |
+|---|---|
+| `/` (landing) | 154 kB |
+| `/login` | 410 kB |
+| `/workspace/dashboard` | 410 kB |
+| `/workspace/documents/[id]` | 410 kB |
+| `/workspace/insights` | 421 kB |
+| Shared by all | 103 kB |
+
+Every signed-in route, and `/login`, loads about 410 kB because `Application` imports the routes of all three
+consoles; splitting them is left to UI-06's layouts.
+
+### 6.3 The visual baseline (UI-01)
+
+`tests/browser/ui-baseline.spec.ts` photographs 16 reference screens at 1440 and 375 pixels wide, in the light
+and the dark theme, and compares them with the 64 reference images in `tests/browser/ui-baseline.spec.ts-snapshots/`.
+The backend is faked inside the test with synthetic data (`ui-baseline.fixtures*.ts`), and the clock is fixed at
+15 December 2026, 09:30 in Kuala Lumpur.
+
+| Area | Screens |
+|---|---|
+| Public | Landing page, sign-in |
+| Accountant | Dashboard, documents, document review (side by side), AI Inbox, a new quotation, bank reconciliation, records, insights |
+| Company admin | Today, approvals, users, settings |
+| Super Admin | Dashboard, companies |
+
+- **Run it** with `npm run test:baseline`. It builds the app and starts it on port 3092, so stop nothing else.
+  One screen: `npm run test:baseline -- --grep acc-document-review`. To reuse a server that is already running
+  that build, set `UI01_BASE_URL` (for example `http://localhost:3092`). The build writes into `.next-ui01` and
+  rewrites a line of `next-env.d.ts` and the `include` list of `tsconfig.json`; do not commit those changes:
+  `git checkout -- next-env.d.ts tsconfig.json`.
+- **It is a builder's check, not a CI gate.** The references belong to one machine type (Windows and the installed
+  Chrome; the file names end in `-win32`) and will not match on Linux or macOS. UI-16 moves the check into the
+  pipeline, in Playwright's container image.
+- **The accessibility scan and the motion count.** For each screen and theme, the test runs axe (WCAG 2.2 A and AA
+  rules) and counts the animations still running with reduced motion set. Both are ceilings, kept in
+  `ui-baseline.spec.ts-snapshots/baseline-win32.json`: a new axe rule, more failing elements for a rule, or more
+  running animations fails the test. axe finds part of the problems only; UI-16 adds a pass by hand.
+- **When a change is meant to change a screen** (UI-02 onwards), run `npm run test:baseline -- --update-snapshots`
+  on the branch, look at every changed image, and put the before and after of each in the pull request. A lower
+  axe or animation count is written by the same command; a higher one is a regression to fix, not to record.
+- **Before a change that is not meant to change a screen,** run it once: every image must match.
 
 ## 7. Dependencies
 
@@ -214,5 +296,10 @@ The backend's SEC-02 rules apply here too.
 - A new release waits the days SEC-02 sets before it is taken, unless it fixes a known flaw.
 - Never run a tool as `npx <tool>@latest`.
 - Eight new direct dependencies are agreed before UAT: the five that set up shadcn/ui (UI-04),
-  `@tanstack/react-table` (UI-05), `@axe-core/playwright` (UI-01) and `recharts` (UI-17). UI-01 also adds a
-  dependency audit step to CI.
+  `@tanstack/react-table` (UI-05), `@axe-core/playwright` (UI-01, added at 4.14.1) and `recharts` (UI-17).
+- **The dependency audit (UI-01).** CI runs `npm run audit:check` (`scripts/check-audit.mjs`) after `npm ci`. It
+  fails on any advisory `npm audit` reports that the script does not carry, and on a carried one whose date has
+  passed. The script carries the advisories already in the lock file on 19 December 2026, each with a date: 14
+  days for critical and high, 30 for moderate, as SEC-02 does for the backend. A carried advisory is fixed by
+  upgrading the package, and its line is deleted in the same pull request; a new one is carried only with the
+  reviewer's agreement.

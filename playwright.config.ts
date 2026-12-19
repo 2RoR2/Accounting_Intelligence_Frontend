@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 export default defineConfig({
   testDir: './tests/browser',
+  // UI-01's visual baseline runs on its own config and production server: npm run test:baseline.
+  testIgnore: ['**/ui-baseline.spec.ts'],
   outputDir: join(tmpdir(), 'accounting-intelligence-playwright'),
   webServer: {
     command: 'npm run dev -- --port 3001',

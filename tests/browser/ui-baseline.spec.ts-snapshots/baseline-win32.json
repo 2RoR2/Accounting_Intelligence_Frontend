@@ -1,0 +1,385 @@
+{
+  "acc-ai-inbox dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 9
+      }
+    }
+  },
+  "acc-ai-inbox light": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 9
+      }
+    }
+  },
+  "acc-dashboard dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-dashboard light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 8
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-document-review dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 4
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 16
+      }
+    }
+  },
+  "acc-document-review light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 7
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 16
+      }
+    }
+  },
+  "acc-documents dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-documents light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 15
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-insights dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "aria-prohibited-attr": {
+        "impact": "serious",
+        "nodes": 6
+      },
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 1
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 14
+      }
+    }
+  },
+  "acc-insights light": {
+    "animationsRunning": 0,
+    "axe": {
+      "aria-prohibited-attr": {
+        "impact": "serious",
+        "nodes": 6
+      },
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 1
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 14
+      }
+    }
+  },
+  "acc-quotation-form dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-quotation-form light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 19
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-reconciliation dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-reconciliation light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 60
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-records dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "acc-records light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 2
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "admin-approvals dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 38
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "admin-approvals light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 1
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "admin-settings dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "admin-settings light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 5
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "admin-today dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "admin-today light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 8
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "admin-users dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "admin-users light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 4
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 6
+      }
+    }
+  },
+  "public-landing dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 14
+      },
+      "link-in-text-block": {
+        "impact": "serious",
+        "nodes": 1
+      },
+      "svg-img-alt": {
+        "impact": "serious",
+        "nodes": 1
+      }
+    }
+  },
+  "public-landing light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 14
+      },
+      "link-in-text-block": {
+        "impact": "serious",
+        "nodes": 1
+      },
+      "svg-img-alt": {
+        "impact": "serious",
+        "nodes": 1
+      }
+    }
+  },
+  "public-sign-in dark": {
+    "animationsRunning": 0,
+    "axe": {}
+  },
+  "public-sign-in light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 5
+      }
+    }
+  },
+  "super-companies dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 4
+      }
+    }
+  },
+  "super-companies light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 2
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 5
+      }
+    }
+  },
+  "super-dashboard dark": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 5
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 4
+      },
+      "nested-interactive": {
+        "impact": "serious",
+        "nodes": 1
+      }
+    }
+  },
+  "super-dashboard light": {
+    "animationsRunning": 0,
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 8
+      },
+      "label-content-name-mismatch": {
+        "impact": "serious",
+        "nodes": 5
+      },
+      "nested-interactive": {
+        "impact": "serious",
+        "nodes": 1
+      }
+    }
+  }
+}
