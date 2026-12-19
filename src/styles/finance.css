@@ -18,68 +18,39 @@
  */
 
 /* ------------------------------------------------------------------ tokens */
+/* Since UI-02 each name points at a token of src/styles/tokens.css. The tokens hold both themes (their dark values
+   sit under html[data-theme="dark"]), so this file no longer has a dark block. The status colours are unchanged. */
 :root {
-  --fin-ink: #172337;
-  --fin-muted: #526176;
-  --fin-hairline: #e3e9f1;
-  --fin-hairline-strong: #cfd9e6;
-  --fin-head-bg: #f5f8fc;
-  --fin-head-ink: #4a5b72;
-  --fin-row-hover: #f3f7fc;
-  --fin-radius: 14px;
-  --fin-radius-sm: 10px;
-  --fin-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --fin-shadow-hover: 0 2px 8px rgba(15, 23, 42, 0.06);
-
-  --fin-success: #1d7348;
-  --fin-success-bg: #e9f6ef;
-  --fin-success-line: #b5dcc6;
-  --fin-clay: #a3452e;
-  --fin-clay-bg: #fbefea;
-  --fin-clay-line: #ecc4b7;
-  --fin-ai: #4b45c6;
-  --fin-ai-bg: #efeefd;
-  --fin-ai-line: #cdcaf6;
-  --fin-warn: #8a5300;
-  --fin-warn-bg: #fff5e1;
-  --fin-warn-line: #efd29a;
-  --fin-danger: #b42318;
-  --fin-danger-bg: #fdecea;
-  --fin-danger-line: #f0b4ae;
-  --fin-neutral: #4f6079;
-  --fin-neutral-bg: #eef2f7;
-  --fin-neutral-line: #dbe3ee;
-}
-html[data-theme="dark"],
-.app-shell.theme-dark {
-  --fin-ink: #ecf5ff;
-  --fin-muted: #b9d5f2;
-  --fin-hairline: rgba(157, 202, 255, 0.2);
-  --fin-hairline-strong: rgba(157, 202, 255, 0.34);
-  --fin-head-bg: #133a68;
-  --fin-head-ink: #c9ddf3;
-  --fin-row-hover: #17426f;
+  --fin-ink: var(--color-ink);
+  --fin-muted: var(--color-ink-muted);
+  --fin-hairline: var(--color-line);
+  --fin-hairline-strong: var(--color-line-strong);
+  --fin-head-bg: var(--color-page);
+  --fin-head-ink: var(--color-ink-muted);
+  --fin-row-hover: var(--color-surface-inset);
+  --fin-radius: var(--radius-container);
+  --fin-radius-sm: var(--radius-container);
   --fin-shadow: none;
-  --fin-shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.22);
+  --fin-shadow-hover: none;
 
-  --fin-success: #7fdcaa;
-  --fin-success-bg: #133d33;
-  --fin-success-line: #2f7a57;
-  --fin-clay: #f4a48f;
-  --fin-clay-bg: #42262a;
-  --fin-clay-line: #8f4a3c;
-  --fin-ai: #bdb9ff;
-  --fin-ai-bg: #2a2c6b;
-  --fin-ai-line: #5b58b8;
-  --fin-warn: #ffd27a;
-  --fin-warn-bg: #3d3016;
-  --fin-warn-line: #a8791f;
-  --fin-danger: #ffaaa1;
-  --fin-danger-bg: #4a1f24;
-  --fin-danger-line: #b4473f;
-  --fin-neutral: #c4d4e8;
-  --fin-neutral-bg: #18406f;
-  --fin-neutral-line: rgba(157, 202, 255, 0.3);
+  --fin-success: var(--color-success);
+  --fin-success-bg: var(--color-success-bg);
+  --fin-success-line: var(--color-success-line);
+  --fin-clay: var(--color-clay);
+  --fin-clay-bg: var(--color-clay-bg);
+  --fin-clay-line: var(--color-clay-line);
+  --fin-ai: var(--color-ai);
+  --fin-ai-bg: var(--color-ai-bg);
+  --fin-ai-line: var(--color-ai-line);
+  --fin-warn: var(--color-warn);
+  --fin-warn-bg: var(--color-warn-bg);
+  --fin-warn-line: var(--color-warn-line);
+  --fin-danger: var(--color-danger);
+  --fin-danger-bg: var(--color-danger-bg);
+  --fin-danger-line: var(--color-danger-line);
+  --fin-neutral: var(--color-neutral);
+  --fin-neutral-bg: var(--color-neutral-bg);
+  --fin-neutral-line: var(--color-neutral-line);
 }
 
 /* Feature pages keep their own token names; their meaning colours now come from the shared tokens, so "good" and
