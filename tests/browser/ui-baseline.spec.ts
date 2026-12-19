@@ -21,6 +21,8 @@ import { dirname } from "node:path";
 import { answer, USERS, type Role } from "./ui-baseline.fixtures";
 
 /**
+ * `heading`: a screen that first shows a loader for a fixed time (the landing page's opening scene, 1.45 s) settles
+ * after the network does, so the test waits for its heading before it measures or takes a picture.
  * `scrollTo`: a screen that scrolls itself on load (the review focuses its first field to check) lands a pixel apart
  * from run to run. Once it has settled, the test scrolls this element to the top so every run frames it alike.
  */
@@ -28,7 +30,7 @@ type Screen = { name: string; url: string; role: Role | null; heading?: RegExp; 
 
 /** The reference screens (plan 7.1: "16 reference screens at two widths and both themes"). */
 const SCREENS: Screen[] = [
-  { name: "public-landing", url: "/", role: null },
+  { name: "public-landing", url: "/", role: null, heading: /^Accountants check/ },
   { name: "public-sign-in", url: "/login", role: null },
   { name: "acc-dashboard", url: "/workspace/dashboard", role: "ACCOUNTANT" },
   { name: "acc-documents", url: "/workspace/documents", role: "ACCOUNTANT" },

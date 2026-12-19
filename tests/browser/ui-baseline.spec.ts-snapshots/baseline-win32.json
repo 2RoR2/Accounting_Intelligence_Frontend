@@ -281,7 +281,20 @@
   },
   "public-landing dark": {
     "animationsRunning": 0,
-    "axe": {}
+    "axe": {
+      "color-contrast": {
+        "impact": "serious",
+        "nodes": 14
+      },
+      "link-in-text-block": {
+        "impact": "serious",
+        "nodes": 1
+      },
+      "svg-img-alt": {
+        "impact": "serious",
+        "nodes": 1
+      }
+    }
   },
   "public-landing light": {
     "animationsRunning": 0,
