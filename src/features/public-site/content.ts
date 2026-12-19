@@ -28,6 +28,9 @@ export const ROUTES = {
   faq: "/faq",
   about: "/about-us",
   help: "/help",
+  // LEGAL-01: the privacy notice and the terms of use, each in English and Bahasa Malaysia.
+  privacy: "/privacy",
+  terms: "/terms",
   login: "/login",
   // /company-registration redirects here; link to the target to skip the extra hop.
   register: "/request-access",

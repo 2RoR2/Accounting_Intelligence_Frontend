@@ -805,6 +805,11 @@ export function PublicPage({ page }: { page: string }) {
                     {" · "}
                     <Link href="/help">Need help?</Link>
                   </p>
+                  <p className="form-bottom">
+                    <Link href="/privacy" className="form-legal-link">Privacy notice</Link>
+                    {" · "}
+                    <Link href="/terms" className="form-legal-link">Terms of use</Link>
+                  </p>
                 </>
               )}
               {page === "forgot-password" && (

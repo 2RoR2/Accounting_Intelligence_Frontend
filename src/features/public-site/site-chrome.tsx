@@ -7,7 +7,7 @@ import { Menu, X } from "lucide-react";
 import accordAiLogo from "@/images/AccordAI_logo.png";
 import { CONTACT_EMAIL, ROUTES } from "./content";
 
-export type SitePage = "home" | "features" | "faq" | "about";
+export type SitePage = "home" | "features" | "faq" | "about" | "legal";
 
 const NAV_LINKS: { page: SitePage; href: string; label: string }[] = [
   { page: "home", href: ROUTES.home, label: "Home" },
@@ -135,7 +135,11 @@ export function FullFooter({ onPage }: { onPage: boolean }) {
       <div className="ps-wrap ps-footer-base">
         <span>© 2026 AccordAI · v1.0 · final demo 2 Dec 2026</span>
         <span>Accounting Intelligence platform</span>
-        <span>Privacy · Terms</span>
+        <span>
+          <Link href={ROUTES.privacy}>Privacy</Link>
+          {" · "}
+          <Link href={ROUTES.terms}>Terms</Link>
+        </span>
       </div>
     </footer>
   );
