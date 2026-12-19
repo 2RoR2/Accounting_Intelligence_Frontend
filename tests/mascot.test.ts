@@ -141,7 +141,10 @@ test("CSS keyframes animate only transform and opacity, and transitions only tra
     const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((match) => match[1]);
     for (const prop of props) assert.ok(prop === "transform" || prop === "opacity", `${name} animates ${prop}`);
   }
-  for (const [, value] of css.matchAll(/transition:\s*([^;]+);/g)) assert.match(value, /^(transform [\d.]+s ease|none !important)$/);
+  // UI-03 put the timing on the motion tokens.
+  for (const [, value] of css.matchAll(/transition:\s*([^;]+);/g)) {
+    assert.match(value, /^(transform ([\d.]+s|var\(--duration-[a-z]+\)) (ease|var\(--ease-[a-z-]+\))|none !important)$/);
+  }
   // Every animation named in a rule is defined.
   const defined = new Set(frames.map((frame) => frame[1]));
   for (const [, list] of css.matchAll(/animation(?:-name)?:\s*([^;]+);/g)) {

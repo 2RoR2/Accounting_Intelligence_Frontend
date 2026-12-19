@@ -5,9 +5,9 @@
 
 @layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .sr-card .ib-card-title { flex: 1; }
-.sr-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 700; color: var(--ib-muted); }
-.sr-title { margin: 3px 0 0; font-size: 15px; line-height: 1.35; }
-.sr-decided { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.sr-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: var(--text-xs); font-weight: var(--font-weight-semibold); color: var(--ib-muted); }
+.sr-title { margin: 2px 0 0; font-size: var(--text-base); line-height: 1.35; }
+.sr-decided { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--radius-full); font-size: var(--text-xs); font-weight: var(--font-weight-semibold); }
 .sr-decided.is-needs_follow_up { background: var(--ib-warn-bg); color: var(--ib-warn); border: 1px solid var(--ib-warn-line); }
 .sr-decided.is-looks_fine { background: var(--ib-good-bg); color: var(--ib-good); border: 1px solid var(--ib-good-line); }
 .ib-meta > .sr-decided::before { content: none; }
@@ -15,52 +15,52 @@
 
 .sr-visual { display: grid; gap: 8px; }
 .sr-bars { display: grid; gap: 6px; }
-.sr-bar-row { display: grid; grid-template-columns: minmax(120px, 34%) minmax(60px, 1fr) max-content; align-items: center; gap: 10px; font-size: 13px; }
-.sr-bar-label { display: grid; color: var(--ib-ink); font-weight: 600; overflow-wrap: anywhere; }
-.sr-bar-label small { font-weight: 500; color: var(--ib-muted); font-size: 12px; }
-.sr-bar { display: block; height: 10px; overflow: hidden; border-radius: 999px; background: var(--ib-soft); border: 1px solid var(--ib-line); }
+.sr-bar-row { display: grid; grid-template-columns: minmax(120px, 34%) minmax(60px, 1fr) max-content; align-items: center; gap: 10px; font-size: var(--text-sm); }
+.sr-bar-label { display: grid; color: var(--ib-ink); font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }
+.sr-bar-label small { font-weight: var(--font-weight-medium); color: var(--ib-muted); font-size: var(--text-xs); }
+.sr-bar { display: block; height: 10px; overflow: hidden; border-radius: var(--radius-full); background: var(--ib-soft); border: 1px solid var(--ib-line); }
 .sr-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ib-accent); }
 .sr-bar-row.is-this .sr-bar > span { background: var(--ib-medium); }
 .sr-card[data-severity="high"] .sr-bar-row.is-this .sr-bar > span { background: var(--ib-high); }
 .sr-bar-row.is-usual .sr-bar > span { background: var(--ib-good); }
-.sr-bar-value { font-variant-numeric: tabular-nums; font-size: 13.5px; }
-.sr-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; }
+.sr-bar-value { font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
+.sr-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: var(--font-weight-semibold); }
 
 .sr-spark { margin: 0; display: grid; gap: 4px; }
-.sr-spark-cols { display: flex; align-items: flex-end; gap: 4px; height: 44px; padding: 4px 6px; border-radius: 8px; background: var(--ib-soft); }
-.sr-spark-cols > span { flex: 1 1 0; max-width: 22px; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--ib-good); opacity: .75; }
+.sr-spark-cols { display: flex; align-items: flex-end; gap: 4px; height: 44px; padding: 4px 6px; border-radius: var(--radius-control); background: var(--ib-soft); }
+.sr-spark-cols > span { flex: 1 1 0; max-width: 22px; min-height: 2px; border-top-left-radius: var(--radius-control); border-top-right-radius: var(--radius-control); border-bottom-right-radius: 0; border-bottom-left-radius: 0; background: var(--ib-good); opacity: .75; }
 .sr-spark-cols > span.is-this { background: var(--ib-medium); opacity: 1; }
 .sr-card[data-severity="high"] .sr-spark-cols > span.is-this { background: var(--ib-high); }
-.sr-spark figcaption { font-size: 12px; color: var(--ib-muted); }
+.sr-spark figcaption { font-size: var(--text-xs); color: var(--ib-muted); }
 
 .ib-tags li.sr-tag-warn { background: var(--ib-warn-bg); color: var(--ib-warn); border: 1px solid var(--ib-warn-line); }
-.sr-round .sr-big { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.sr-round .sr-big { font-size: var(--text-lg); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 
-.sr-balance { display: grid; grid-template-columns: max-content minmax(80px, 1fr) max-content; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ib-muted); }
-.sr-balance-end.is-wrong { color: var(--ib-high); font-weight: 700; }
-.sr-balance-track { position: relative; display: block; height: 12px; border-radius: 999px; background: var(--ib-soft); border: 1px solid var(--ib-line); }
-.sr-balance-fill { position: absolute; top: 0; bottom: 0; right: 50%; width: 32%; border-radius: 999px 0 0 999px; background: var(--ib-high); }
+.sr-balance { display: grid; grid-template-columns: max-content minmax(80px, 1fr) max-content; align-items: center; gap: 10px; font-size: var(--text-xs); color: var(--ib-muted); }
+.sr-balance-end.is-wrong { color: var(--ib-high); font-weight: var(--font-weight-semibold); }
+.sr-balance-track { position: relative; display: block; height: 12px; border-radius: var(--radius-full); background: var(--ib-soft); border: 1px solid var(--ib-line); }
+.sr-balance-fill { position: absolute; top: 0; bottom: 0; right: 50%; width: 32%; border-top-left-radius: var(--radius-full); border-top-right-radius: 0; border-bottom-right-radius: 0; border-bottom-left-radius: var(--radius-full); background: var(--ib-high); }
 .sr-balance-zero { position: absolute; top: -3px; bottom: -3px; left: 50%; width: 2px; background: var(--ib-ink); }
-.sr-balance-text { margin: 0; font-size: 13.5px; }
+.sr-balance-text { margin: 0; font-size: var(--text-sm); }
 
-.sr-journal { width: 100%; border-collapse: collapse; font-size: 13px; }
-.sr-journal th, .sr-journal td { padding: 5px 8px; border-bottom: 1px solid var(--ib-line); text-align: left; }
-.sr-journal thead th { font-size: 12px; color: var(--ib-muted); font-weight: 700; }
+.sr-journal { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.sr-journal th, .sr-journal td { padding: 4px 8px; border-bottom: 1px solid var(--ib-line); text-align: left; }
+.sr-journal thead th { font-size: var(--text-xs); color: var(--ib-muted); font-weight: var(--font-weight-semibold); }
 .sr-journal td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sr-journal thead th:not(:first-child) { text-align: right; }
-.sr-journal tbody th { font-weight: 500; }
+.sr-journal tbody th { font-weight: var(--font-weight-medium); }
 .sr-journal tr.is-flagged { background: var(--ib-warn-bg); }
-.sr-flag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 6px; background: var(--ib-high-bg); color: var(--ib-high); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+.sr-flag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--radius-control); background: var(--ib-high-bg); color: var(--ib-high); font-size: var(--text-xs); font-weight: var(--font-weight-semibold); text-transform: uppercase; letter-spacing: .03em; }
 
-.sr-next { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--ib-accent-soft); color: var(--ib-ink); font-size: 13px; line-height: 1.45; }
-.sr-prev-note { margin: 6px 0 0; font-size: 13px; color: var(--ib-muted); }
-.sr-note { display: grid; gap: 4px; margin: 10px 0 0; font-size: 12.5px; }
-.sr-note label { font-weight: 600; color: var(--ib-ink); }
-.sr-note label small { font-weight: 500; color: var(--ib-muted); }
-.sr-note textarea { width: 100%; min-height: 38px; padding: 6px 8px; border: 1px solid var(--ib-line); border-radius: 8px; background: var(--ib-card); color: var(--ib-ink); font: inherit; resize: vertical; }
+.sr-next { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-control); background: var(--ib-accent-soft); color: var(--ib-ink); font-size: var(--text-sm); line-height: 1.45; }
+.sr-prev-note { margin: 6px 0 0; font-size: var(--text-sm); color: var(--ib-muted); }
+.sr-note { display: grid; gap: 4px; margin: 10px 0 0; font-size: var(--text-xs); }
+.sr-note label { font-weight: var(--font-weight-semibold); color: var(--ib-ink); }
+.sr-note label small { font-weight: var(--font-weight-medium); color: var(--ib-muted); }
+.sr-note textarea { width: 100%; min-height: 38px; padding: 6px 8px; border: 1px solid var(--ib-line); border-radius: var(--radius-control); background: var(--ib-card); color: var(--ib-ink); font: inherit; resize: vertical; }
 .sr-note textarea:focus-visible { outline: 2px solid var(--ib-accent); outline-offset: 1px; }
 .sr-follow { border-color: var(--ib-warn-line); }
-.sr-why-foot { margin: 0; font-size: 12px; color: var(--ib-muted); }
+.sr-why-foot { margin: 0; font-size: var(--text-xs); color: var(--ib-muted); }
 
 /* The app's dark theme forces span/strong/small in .content near-white (see ai-inbox.css); keep the muted and status colours. */
 .app-shell.theme-dark .ai-inbox :is(.sr-check, .sr-bar-label small, .sr-spark figcaption, .sr-balance-end:not(.is-wrong), .sr-note label small, .sr-why-foot, .sr-prev-note, .sr-journal thead th) { color: var(--ib-muted) !important; }
@@ -74,11 +74,11 @@
   .sr-balance { grid-template-columns: 1fr 1fr; }
   .sr-balance-track { grid-column: 1 / -1; grid-row: 2; }
   .sr-balance-end:last-child { text-align: right; }
-  .sr-journal th, .sr-journal td { padding: 4px 5px; }
+  .sr-journal th, .sr-journal td { padding: 4px 4px; }
 }
 
 /* The app's global table styles uppercase and shade header cells; the journal's row headers are account names. */
-.ai-inbox .sr-journal th { text-transform: none; letter-spacing: normal; background: transparent; color: var(--ib-ink); font-size: 13px; }
-.ai-inbox .sr-journal thead th { font-size: 12px; color: var(--ib-muted); font-weight: 700; }
+.ai-inbox .sr-journal th { text-transform: none; letter-spacing: normal; background: transparent; color: var(--ib-ink); font-size: var(--text-sm); }
+.ai-inbox .sr-journal thead th { font-size: var(--text-xs); color: var(--ib-muted); font-weight: var(--font-weight-semibold); }
 .ai-inbox .sr-journal tr.is-flagged > * { background: var(--ib-warn-bg); }
 } /* end @layer legacy */

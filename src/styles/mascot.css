@@ -7,9 +7,9 @@
 @layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .mascot { display: inline-block; flex: none; line-height: 0; vertical-align: middle; }
 .mascot > svg { display: block; overflow: visible; }
-.mascot .m-head { transform-origin: 60px 74px; transition: transform 0.3s ease; }
-.mascot .m-tail { transform-origin: 83px 95px; transition: transform 0.3s ease; }
-.mascot .m-ear { transition: transform 0.3s ease; }
+.mascot .m-head { transform-origin: 60px 74px; transition: transform var(--duration-slow) var(--ease-out); }
+.mascot .m-tail { transform-origin: 83px 95px; transition: transform var(--duration-slow) var(--ease-out); }
+.mascot .m-ear { transition: transform var(--duration-slow) var(--ease-out); }
 .mascot .m-ear-l { transform-origin: 39px 29px; }
 .mascot .m-ear-r { transform-origin: 81px 29px; }
 .mascot .m-eyes { transform-origin: 60px 50px; }
@@ -23,55 +23,55 @@
 .mascot { transform-origin: 50% 92%; }
 
 /* idle: bob; on the tick a blink and a couple of tail wags */
-.mascot.is-idle, .mascot.is-hello { animation: m-bob 3.2s ease-in-out infinite; }
-.mascot.is-idle[data-tick] .m-eyes { animation: m-blink 0.36s ease-in-out 0.5s 2; }
-.mascot.is-idle[data-tick] .m-tail { animation: m-wag 0.8s ease-in-out 2; }
+.mascot.is-idle, .mascot.is-hello { animation: m-bob var(--duration-data) var(--ease-in-out) 1; }
+.mascot.is-idle[data-tick] .m-eyes { animation: m-blink var(--duration-data) var(--ease-in-out) 0.5s 2; }
+.mascot.is-idle[data-tick] .m-tail { animation: m-wag var(--duration-data) var(--ease-in-out) 2; }
 
 /* hello: wave, ears lifted, ID badge */
-.mascot.is-hello .m-wave { animation: m-wave 0.9s ease-in-out infinite; }
-.mascot.is-hello .m-tail { animation: m-wag 0.8s ease-in-out infinite; }
+.mascot.is-hello .m-wave { animation: m-wave var(--duration-data) var(--ease-in-out) 1; }
+.mascot.is-hello .m-tail { animation: m-wag var(--duration-data) var(--ease-in-out) 1; }
 .mascot.is-hello .m-ear-l { transform: rotate(7deg); }
 .mascot.is-hello .m-ear-r { transform: rotate(-7deg); }
 
 /* thinking: head tilt, sniffing, magnifier scanning */
-.mascot.is-thinking .m-head { animation: m-tilt 2.4s ease-in-out infinite; }
-.mascot.is-thinking .m-nose { animation: m-sniff 0.55s ease-in-out infinite; }
-.mascot.is-thinking .m-glass { animation: m-scan 2.4s ease-in-out infinite; }
+.mascot.is-thinking .m-head { animation: m-tilt var(--duration-data) var(--ease-in-out) 1; }
+.mascot.is-thinking .m-nose { animation: m-sniff var(--duration-data) var(--ease-in-out) 1; }
+.mascot.is-thinking .m-glass { animation: m-scan var(--duration-data) var(--ease-in-out) 1; }
 
 /* answered: happy hop, fast wag */
-.mascot.is-answered, .mascot.is-celebrate { animation: m-hop 0.9s ease-out infinite; }
-.mascot.is-answered .m-tail, .mascot.is-celebrate .m-tail { animation: m-wag 0.32s ease-in-out infinite; }
+.mascot.is-answered, .mascot.is-celebrate { animation: m-hop var(--duration-data) var(--ease-out) 1; }
+.mascot.is-answered .m-tail, .mascot.is-celebrate .m-tail { animation: m-wag var(--duration-slow) var(--ease-in-out) 1; }
 
 /* sorry: ears droop, head down, sweat drop */
 .mascot.is-sorry .m-ear-l, .mascot.is-offline .m-ear-l, .mascot.is-sleeping .m-ear-l { transform: rotate(-12deg); }
 .mascot.is-sorry .m-ear-r, .mascot.is-offline .m-ear-r, .mascot.is-sleeping .m-ear-r { transform: rotate(12deg); }
 .mascot.is-sorry .m-head, .mascot.is-offline .m-head { transform: translateY(2px) rotate(4deg); }
 .mascot.is-sorry .m-tail, .mascot.is-offline .m-tail { transform: rotate(48deg); }
-.mascot.is-sorry .m-sweat { animation: m-drip 1.8s ease-in infinite; }
+.mascot.is-sorry .m-sweat { animation: m-drip var(--duration-data) var(--ease-in-out) 1; }
 
 /* alert: ears perk, short shake, "!" pops in; on the tick it throbs */
-.mascot.is-alert { animation: m-shake 0.45s ease-in-out 3; }
+.mascot.is-alert { animation: m-shake var(--duration-data) var(--ease-in-out) 3; }
 .mascot.is-alert .m-ear-l { transform: rotate(30deg); }
 .mascot.is-alert .m-ear-r { transform: rotate(-30deg); }
-.mascot.is-alert .m-bubble { animation: m-pop 0.35s ease-out both; }
-.mascot.is-alert[data-tick] .m-bubble { animation: m-throb 0.6s ease-in-out 3; }
+.mascot.is-alert .m-bubble { animation: m-pop var(--duration-slow) var(--ease-out) both; }
+.mascot.is-alert[data-tick] .m-bubble { animation: m-throb var(--duration-data) var(--ease-in-out) 3; }
 
 /* sleeping: slow breathing; on the tick the z's drift up and come back */
-.mascot.is-sleeping { animation: m-breathe 3.6s ease-in-out infinite; }
+.mascot.is-sleeping { animation: m-breathe var(--duration-data) var(--ease-in-out) 1; }
 .mascot.is-sleeping .m-tail { transform: rotate(40deg); }
-.mascot.is-sleeping[data-tick] .m-zs path { animation: m-float 1.4s ease-in-out; }
+.mascot.is-sleeping[data-tick] .m-zs path { animation: m-float var(--duration-data) var(--ease-in-out); }
 .mascot.is-sleeping[data-tick] .m-zs path:nth-child(2) { animation-delay: 0.2s; }
 .mascot.is-sleeping[data-tick] .m-zs path:nth-child(3) { animation-delay: 0.4s; }
 
 /* celebrate: hop (above) plus falling confetti */
-.mascot.is-celebrate .m-conf rect { animation: m-fall-a 1.8s linear infinite; }
+.mascot.is-celebrate .m-conf rect { animation: m-fall-a var(--duration-data) linear 1; }
 .mascot.is-celebrate .m-conf rect:nth-child(even) { animation-name: m-fall-b; }
 .mascot.is-celebrate .m-conf rect:nth-child(3n) { animation-delay: 0.6s; }
 .mascot.is-celebrate .m-conf rect:nth-child(3n+1) { animation-delay: 1.2s; }
 
 /* offline: grey palette (markup), droopy, slow breath; on the tick the low battery blinks */
-.mascot.is-offline { animation: m-breathe 5s ease-in-out infinite; }
-.mascot.is-offline[data-tick] .m-low { animation: m-blinkop 0.6s steps(2, jump-none) 3; }
+.mascot.is-offline { animation: m-breathe var(--duration-data) var(--ease-in-out) 1; }
+.mascot.is-offline[data-tick] .m-low { animation: m-blinkop var(--duration-data) steps(2, jump-none) 3; }
 
 /* Root keyframes use % so they scale with the puppy's size; part keyframes are in SVG user units. */
 @keyframes m-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2%); } }
@@ -110,9 +110,9 @@
 
 /* Ask AccordAI launcher: the puppy sits in a white porthole so it reads on the blue button. */
 .ask-trigger .ask-pup {
-  display: grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; border-radius: 999px; flex: none;
+  display: grid; place-items: center; width: 28px; height: 28px; margin-left: -6px; border-radius: var(--radius-full); flex: none;
   background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 70%, #d6e8fc 100%);
-  box-shadow: inset 0 -1px 0 rgba(36, 101, 184, 0.18), 0 1px 3px rgba(9, 30, 66, 0.18);
+  box-shadow: none;
 }
 .ask-trigger .ask-pup .mascot { margin-top: 1px; }
 /* The dark theme strokes every svg in the button (lucide icons); the puppy draws its own strokes. */
@@ -124,23 +124,23 @@
 }
 
 /* Panel header avatar. */
-.ask-mark.ask-mark-pup { background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 65%, #cfe4fd 100%); box-shadow: 0 4px 12px rgba(36, 101, 184, 0.18), inset 0 0 0 1px rgba(60, 146, 247, 0.18); overflow: visible; }
+.ask-mark.ask-mark-pup { background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 65%, #cfe4fd 100%); box-shadow: none; overflow: visible; }
 .app-shell.theme-dark .ask-mark.ask-mark-pup { background: radial-gradient(circle at 35% 30%, #e8f3ff 0%, #b9d9ff 70%, #8fc1ff 100%); }
 
 /* Buttons that open the assistant ("Explain this report"): a still puppy in a small porthole. Icon rules for buttons
    (stroke, fill, colour) must not reach the drawing, which sets its own. */
-.mascot-chip { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; margin: -3px 0 -3px -4px; border-radius: 999px; vertical-align: middle;
-  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 70%, #d6e8fc 100%); box-shadow: 0 1px 3px rgba(9, 30, 66, 0.16); }
+.mascot-chip { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; margin: -2px 0 -2px -4px; border-radius: var(--radius-full); vertical-align: middle;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 70%, #d6e8fc 100%); box-shadow: none; }
 .app-shell .mascot-chip .mascot svg, .mascot-chip .mascot svg { stroke: none !important; color: inherit !important; }
 
 /* Avatar beside each reply: a small porthole (the error avatar keeps assistant.css's red tint). */
-.ask-avatar.ask-avatar-mascot { width: 34px; height: 34px; margin-top: 0; border-radius: 999px; overflow: visible; }
+.ask-avatar.ask-avatar-mascot { width: 34px; height: 34px; margin-top: 0; border-radius: var(--radius-full); overflow: visible; }
 .ask-avatar.ask-avatar-mascot:not(.is-error) { background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecf5ff 70%, #d6e8fc 100%); border-color: rgba(60, 146, 247, 0.22); }
 .app-shell.theme-dark .ask-avatar.ask-avatar-mascot:not(.is-error) { background: radial-gradient(circle at 35% 30%, #e8f3ff 0%, #b9d9ff 70%, #8fc1ff 100%); border-color: transparent; }
 
 /* Empty panel hero: the puppy replaces the sparkle tile (no tile, no extra float: the puppy bobs on its own). */
 .ask-orb.ask-orb-mascot, .app-shell.theme-dark .ask-orb.ask-orb-mascot {
-  width: 104px; height: 104px; border-radius: 999px; margin-bottom: 10px; animation: none;
+  width: 104px; height: 104px; border-radius: var(--radius-full); margin-bottom: 10px; animation: none;
   background: radial-gradient(circle at 50% 55%, rgba(103, 173, 255, 0.22) 0%, rgba(103, 173, 255, 0.08) 55%, rgba(103, 173, 255, 0) 72%);
   box-shadow: none;
 }
@@ -151,9 +151,9 @@
 
 /* Dev preview page (/dev/mascot, development builds only). */
 .mascot-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; padding: 16px; }
-.mascot-gallery figure { display: grid; justify-items: center; gap: 6px; margin: 0; padding: 14px 8px 10px; border-radius: 16px; background: #f6f8fb; border: 1px solid #dfe5ed; }
+.mascot-gallery figure { display: grid; justify-items: center; gap: 6px; margin: 0; padding: 14px 8px 10px; border-radius: var(--radius-container); background: #f6f8fb; border: 1px solid #dfe5ed; }
 .mascot-gallery figcaption { font: 600 13px/1.3 system-ui, sans-serif; color: #172337; text-align: center; }
-.mascot-gallery figcaption small { display: block; font-weight: 400; color: #526176; }
+.mascot-gallery figcaption small { display: block; font-weight: var(--font-weight-normal); color: #526176; }
 .mascot-gallery.is-dark figure { background: #0c2a52; border-color: rgba(157, 202, 255, 0.3); }
 .mascot-gallery.is-dark figcaption { color: #ecf5ff; }
 .mascot-gallery.is-dark figcaption small { color: #b9d5f2; }
