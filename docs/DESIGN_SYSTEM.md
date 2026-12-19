@@ -217,8 +217,8 @@ its ceiling in the script and in this table, in the same pull request. Nobody ra
 
 | Count | Ceiling | The audit's figure |
 |---|---|---|
-| Different corner radii | 73 | 87 |
-| Different shadows | 334 | 342 |
+| Different corner radii | 71 | 87 |
+| Different shadows | 328 | 342 |
 | Different font sizes | 121 | 131 |
 | Font sizes under 12 px (places) | 241 | 222 in the app |
 | Different font weights | 9 | 11 |
@@ -234,7 +234,8 @@ its ceiling in the script and in this table, in the same pull request. Nobody ra
 | Different easing curves | 12 | 7 |
 
 - **Why the figures differ from the audit's.** The script reads values, not words. A custom property's definition
-  (`--x: #fff`) is a token and counts only as a variable, so a new token never raises a ceiling; comments and
+  (`--x: #fff`) is a token and counts only as a variable, and a value that is only a token (`var(--text-sm)`) is
+  not a written-out radius, shadow, size or weight, so a new token never raises a ceiling; comments and
   `@font-face` blocks are left out; durations include animations as well as transitions, and every media-query
   width is counted, `em` widths included. A dark selector is counted only when its rule sets an ordinary
   property: a dark block that only redefines variables is the pattern UI-02 brings in.

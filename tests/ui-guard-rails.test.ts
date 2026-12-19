@@ -16,6 +16,14 @@ test("a token's definition is not a written-out value, and a new token never rai
   assert.equal(counts.variablesDefined, 2);
 });
 
+test("a value that is only a token is not a written-out radius, shadow, size or weight", () => {
+  const counts = css(".a { border-radius: var(--radius-control); box-shadow: var(--shadow-overlay); font-size: var(--text-sm); font-weight: var(--font-weight-medium); } .b { font-size: calc(var(--text-sm) * 2); }");
+  assert.equal(counts.radiusValues, 0);
+  assert.equal(counts.shadowValues, 0);
+  assert.equal(counts.fontWeightValues, 0);
+  assert.equal(counts.fontSizeValues, 1, "a value built from a token is still a value of its own");
+});
+
 test("written-out values are counted once each, uses every time", () => {
   const counts = css(".a { color: #FFF; border-radius: 6px; } .b { color: #fff; border-radius: 10px !important; } .c { border-radius: 6px }");
   assert.equal(counts.colourValues, 1);

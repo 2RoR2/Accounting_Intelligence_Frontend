@@ -13,6 +13,8 @@
 // How it counts (a deliberately simple reader, so its numbers differ a little from the audit's own script):
 // - Comments and @font-face blocks are left out; a declaration is `property: value` ended by `;` or `}`.
 // - A custom property's definition (`--x: #fff`) is a token, not a use: it counts towards `variables` only.
+// - A value that is only a token (`font-size: var(--text-sm)`) is not a written-out radius, shadow, size or weight,
+//   so moving a value onto a token lowers those counts instead of adding one.
 // - "Distinct" compares values after lower-casing, collapsing spaces and dropping `!important`.
 // - A dark selector is a selector that names the dark theme and sets at least one ordinary property. A dark block
 //   that only redefines variables is the intended pattern (UI-02) and is not counted.
@@ -27,8 +29,8 @@ import { fileURLToPath } from "node:url";
 const CEILINGS = {
   cssFiles: null,
   cssLines: null,
-  radiusValues: 73,
-  shadowValues: 334,
+  radiusValues: 71,
+  shadowValues: 328,
   fontSizeValues: 121,
   fontSizesUnder12px: 241,
   fontWeightValues: 9,
@@ -95,7 +97,8 @@ const COLOUR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([^()
 const TIME = /(?<![\w-])(\d*\.?\d+)(ms|s)\b/gi;
 const EASING = /cubic-bezier\([^()]*\)|steps\([^()]*\)|\b(?:ease-in-out|ease-in|ease-out|ease|linear|step-start|step-end)\b/gi;
 const DARK = /data-theme\s*[~|^$*]?=\s*["']?dark|\.theme-dark\b|(?:^|[\s,>+~(])\.dark\b/i;
-const KEYFRAME_STEP = /^(from|to|\d*\.?\d+%)(\s*,\s*(from|to|\d*\.?\d+%))*$/i;
+const TOKEN = /^var\(\s*--[\w-]+\s*\)$/;
+const KEYFRAME_STEP =/^(from|to|\d*\.?\d+%)(\s*,\s*(from|to|\d*\.?\d+%))*$/i;
 
 /** Rules as [selector, body], nested at-rules included. Good enough for counting; not a CSS parser. */
 function rules(css) {
@@ -166,14 +169,15 @@ export function measure(files) {
           counts.colourUses += 1;
         }
         counts.gradients += value.match(/(?:repeating-)?(?:linear|radial|conic)-gradient\(/g)?.length ?? 0;
-        if (/^border(-(top|bottom)-(left|right))?-radius$|^border-(start|end)-(start|end)-radius$/.test(property)) distinct.radius.add(value);
-        if (property === "box-shadow") distinct.shadow.add(value);
+        const written = !TOKEN.test(value);
+        if (written && /^border(-(top|bottom)-(left|right))?-radius$|^border-(start|end)-(start|end)-radius$/.test(property)) distinct.radius.add(value);
+        if (written && property === "box-shadow") distinct.shadow.add(value);
         if (property === "font-size") {
-          distinct.fontSize.add(value);
+          if (written) distinct.fontSize.add(value);
           const size = value.match(/^(\d*\.?\d+)(px|rem|em)$/);
           if (size && (size[2] === "px" ? Number(size[1]) < 12 : Number(size[1]) < 0.75)) counts.fontSizesUnder12px += 1;
         }
-        if (property === "font-weight") distinct.fontWeight.add(value);
+        if (written && property === "font-weight") distinct.fontWeight.add(value);
         if ((property === "backdrop-filter" || property === "-webkit-backdrop-filter") && value !== "none") counts.backdropFilters += 1;
         if ((property === "animation" || property === "animation-name") && value !== "none") counts.animations += 1;
         if (/^animation(-iteration-count)?$/.test(property) && /\binfinite\b/.test(value)) counts.infiniteAnimations += 1;
