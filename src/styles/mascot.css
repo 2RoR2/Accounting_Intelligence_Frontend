@@ -2,6 +2,9 @@
    runs it on the compositor; there is no JS loop. Still pose under prefers-reduced-motion or .is-still; paused while the
    tab is hidden (html.mascot-paused). Origins are in the SVG's 120x120 user space. */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .mascot { display: inline-block; flex: none; line-height: 0; vertical-align: middle; }
 .mascot > svg { display: block; overflow: visible; }
 .mascot .m-head { transform-origin: 60px 74px; transition: transform 0.3s ease; }
@@ -154,3 +157,4 @@
 .mascot-gallery.is-dark figure { background: #0c2a52; border-color: rgba(157, 202, 255, 0.3); }
 .mascot-gallery.is-dark figcaption { color: #ecf5ff; }
 .mascot-gallery.is-dark figcaption small { color: #b9d5f2; }
+} /* end @layer legacy */

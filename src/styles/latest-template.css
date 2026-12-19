@@ -1,4 +1,8 @@
 /* Extracted from origin/latest_update (c9191f4) src/styles/{common,dashboard,theme}.css: dashboard and sidebar-submenu rules only. */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .nav-subitem { padding-left: 22px; font-size: 13px; }
 .app-shell:not(.theme-dark) .nav-subitem { color:#24384f !important; }
 .app-shell:not(.theme-dark) .nav-subitem:hover { color:#0b5aa3 !important; }
@@ -288,3 +292,4 @@
 @media (min-width: 761px) {
   .table-scroll td:has(small) { white-space:normal; min-width:160px; max-width:380px; }
 }
+} /* end @layer legacy */

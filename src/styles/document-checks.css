@@ -1,4 +1,8 @@
 /* Document checks panel and the fields it highlights (document-form.tsx). */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .checks-panel { border: 1px solid var(--line, #d8dee8); border-left: 4px solid #2f8f5b; border-radius: 10px; background: var(--panel, #fff); margin: 0 0 16px; padding: 12px 16px; }
 .checks-panel.checks-warn { border-left-color: #d99a27; }
 .checks-panel.checks-block { border-left-color: #c2413b; }
@@ -31,3 +35,4 @@
 .app-shell.theme-dark .check-item.check-warn { background: #3b2e14; }
 .app-shell.theme-dark .checks-head span, .app-shell.theme-dark .checks-note, .app-shell.theme-dark .check-fix { color: #b8cde6; }
 @media (prefers-reduced-motion: reduce) { .check-jumped { animation: none; } }
+} /* end @layer legacy */

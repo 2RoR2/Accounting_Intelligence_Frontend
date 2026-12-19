@@ -1,3 +1,6 @@
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 :root {
   --color-0: #3C92F7;
   --color-1: #67ADFF;
@@ -1200,3 +1203,4 @@ body:has(.welcome-wash) {
   .welcome-continue { margin-top: 14px; min-height: 42px; }
   .welcome-switch { margin-top: 10px; }
 }
+} /* end @layer legacy */

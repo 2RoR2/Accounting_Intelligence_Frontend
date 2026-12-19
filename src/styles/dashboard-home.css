@@ -1,5 +1,9 @@
 /* Dashboard (plan v3, R0): the team's banner and cards, laid out as headline numbers, attention list,
    month-end progress, money due and recent documents. Colours come from the theme variables. */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .dash-home { display: grid; gap: 18px; min-width: 0; }
 .dash-headline { margin: 6px 0 0; max-width: 560px; color: var(--ui-text-2); font-size: 14px; line-height: 1.5; }
 
@@ -111,3 +115,4 @@ a.dash-money:hover { border-color: var(--ui-primary-hover); }
 .dash-close-foot a { display: inline-flex; align-items: center; gap: 4px; }
 .app-shell.theme-dark .dash-close-checks li { background: rgba(157,202,255,.08); }
 @media (max-width: 560px) { .dash-close-checks li { grid-template-columns: auto 1fr; } .dash-close-checks li .btn { grid-column: 2; justify-self: start; } }
+} /* end @layer legacy */

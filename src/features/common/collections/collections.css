@@ -1,4 +1,8 @@
 /* Collections page. Colours follow the app tokens (brand blue ramp, navy); .theme-dark mirrors the shell. */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .collections {
   --col-ink: #1f2d3d;
   --col-muted: #5b6b7f;
@@ -177,3 +181,4 @@
   .col-note-row { grid-template-columns: minmax(0, 1fr); }
   .col-drawer-head, .col-drawer-body { padding-left: 14px; padding-right: 14px; }
 }
+} /* end @layer legacy */

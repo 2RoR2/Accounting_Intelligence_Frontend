@@ -1,4 +1,8 @@
 /* Trace panel and top-bar search (plan P1). Colours come from the theme variables so dark mode follows the shell. */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .trace-chain { list-style: none; margin: 0; padding: 12px 20px 18px; display: grid; gap: 0; }
 .trace-step {
   position: relative; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
@@ -106,3 +110,4 @@
   .app-shell.theme-dark .global-search-toggle { background: #102f57; border-color: rgba(157, 202, 255, 0.42); color: #f5f9ff; }
   .app-shell.theme-dark .global-search.is-expanded .global-search-field { background: #143a69; }
 }
+} /* end @layer legacy */

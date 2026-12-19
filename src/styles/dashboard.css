@@ -3,6 +3,9 @@
    Mixed feature rows, solid KPI cards, stacked side cards.
    Full width. Import after common.css. */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .dashboard-page {
   display: flex;
   flex-direction: column;
@@ -425,3 +428,4 @@
     grid-template-columns: 1fr;
   }
 }
+} /* end @layer legacy */

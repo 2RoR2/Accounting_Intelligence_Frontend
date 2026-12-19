@@ -1,4 +1,8 @@
 /* Business summary (Reports). Colours come from the app theme; print rules make the page a clean A4 sheet. */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .biz-summary {
   --biz-ink: #1f2d3d;
   --biz-muted: #5b6b7f;
@@ -124,3 +128,4 @@
 
 /* Audit 29 Nov (#7): the basis under each owed figure, in small print. */
 .biz-basis { font-size: 12px; line-height: 1.45; margin-bottom: 8px; }
+} /* end @layer legacy */

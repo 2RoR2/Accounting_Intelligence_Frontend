@@ -1,4 +1,8 @@
 /* Assisted entry on typed sales and purchase documents: the "type or pick" combobox, the contact card and line sums. */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .combo { position: relative; width: 100%; }
 .combo > input { width: 100%; }
 .combo-list {
@@ -77,3 +81,4 @@
 .app-shell.theme-dark .list-note.warning, .app-shell.theme-dark .issue-reminders li { color: #f0c46c; }
 .app-shell.theme-dark .list-note.danger { color: #f5958b; }
 .app-shell.theme-dark .list-note.ok { color: #7fdcaa; }
+} /* end @layer legacy */

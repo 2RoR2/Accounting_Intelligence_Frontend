@@ -1,6 +1,9 @@
 /* Sidebar navigation cleanup (29 Nov): section separators, and on the collapsed rail a label on hover/focus,
    fly-outs for groups, badges on the icons and a clear focus ring. Loaded last, so these rules win. */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* Sections are separated by a thin line (the platform menu keeps its headings). */
 .app-shell .sidebar nav > .nav-group { margin: 0; }
 .app-shell .sidebar nav > .nav-group + .nav-group {
@@ -128,3 +131,4 @@
 @media (max-width: 760px) {
   .app-shell .sidebar .nav-submenu.rail-only { display: none !important; }
 }
+} /* end @layer legacy */

@@ -1,5 +1,8 @@
 /* Month-end close assistant page (features/common/close) and its AI Inbox cards (inbox/close-cards.tsx). */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* ------------------------------------------------------------------ tokens (light, then dark) */
 .close-page, .ai-inbox {
   --cl-card: #ffffff;
@@ -185,3 +188,4 @@
   .cl-period select { width: 100%; }
   .cl-header-actions .btn { flex: none; }
 }
+} /* end @layer legacy */

@@ -1,4 +1,8 @@
 /* Report catalog and report pack pages (Reports). Colours come from tokens so the dark theme only swaps tokens. */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .rp-page {
   --rp-ink: #1f2d3d;
   --rp-muted: #5b6b7f;
@@ -156,3 +160,4 @@
 .app-shell.theme-dark .rp-more-menu { background: #10243f; border-color: #2b3a50; }
 @media (max-width: 760px) { .rp-more-menu { right: auto; left: 0; } }
 @media print { .rp-more { display: none !important; } }
+} /* end @layer legacy */

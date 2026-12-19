@@ -17,6 +17,9 @@
  * the rules here do too, scoped to `.app-shell` so the public pages are untouched.
  */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* ------------------------------------------------------------------ tokens */
 /* Since UI-02 each name points at a token of src/styles/tokens.css. The tokens hold both themes (their dark values
    sit under html[data-theme="dark"]), so this file no longer has a dark block. The status colours are unchanged. */
@@ -297,3 +300,4 @@
 .app-shell .content .bank-transaction-row.is-attention { box-shadow: inset 3px 0 0 var(--fin-clay) !important; }
 .app-shell .content .reconciliation-card.is-attention { border-left: 3px solid var(--fin-clay) !important; }
 .app-shell .content .fin-overdue { color: var(--fin-clay) !important; }
+} /* end @layer legacy */

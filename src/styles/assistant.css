@@ -2,6 +2,9 @@
    Tokens follow the app's blue ramp (#3C92F7) and navy; dark mode is under .app-shell.theme-dark.
    Links carry !important because the app sets `.app-shell a:not(.nav-item):not(.btn)` to the primary colour. */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .ask-panel, .ask-trigger, .ask-explain {
   --ask-bg: #ffffff;
   --ask-surface: #f6f8fb;
@@ -389,3 +392,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .ask-panel.is-full { animation: none; } }
 .ask-ratio-inputs dd a, .ask-ratio-inputs dd span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+} /* end @layer legacy */

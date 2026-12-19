@@ -1,6 +1,9 @@
+/* UI-03: the cascade layers, in order. The old CSS is in `legacy`, below Tailwind's utilities. */
+@layer properties, theme, base, legacy, components, utilities;
 @import "tailwindcss";
 @import "./tokens.css";
 
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* The older names, kept so the existing rules work; each points at a token of tokens.css (UI-02).
    These do not change with the theme, as before. New work uses the token names. */
 :root {
@@ -10399,3 +10402,4 @@ dialog > .modal-heading + form:not([class]) { display: grid; gap: 12px; padding:
 dialog > .modal-heading + form:not([class]) > p { margin: 0; }
 dialog > .modal-heading + form:not([class]) > .modal-actions { margin: 6px -24px 0; }
 dialog > .modal-heading ~ p { padding: 0 24px; }
+} /* end @layer legacy */

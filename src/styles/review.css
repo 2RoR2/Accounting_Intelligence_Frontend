@@ -1,6 +1,9 @@
 /* Side-by-side review (plan v3 task B4b). Builds on the shoebox-*, doc-viewer and image-viewer-* classes in common.css;
    only what those do not cover lives here. Colours come from the theme tokens in common.css. */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* Signal beside each field, in plain words. */
 .review-signal { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 2px 8px; border-radius: 999px; font-weight: 600; font-size: 12px; }
 .review-signal::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -172,3 +175,4 @@
 .app-shell.theme-dark .shoebox-field-state.review-signal.is-verified { color: #bbf7d0; background: #14391f; }
 /* Dark theme: --ink turns light while --color-4 stays light, so the line above the original was unreadable. */
 .app-shell.theme-dark .review-source-caption { background: #12263f; color: #dbeafe; border-bottom-color: #23415f; }
+} /* end @layer legacy */

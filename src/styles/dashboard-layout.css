@@ -1,6 +1,9 @@
 /* Dashboard layout: panels the user can reorder (drag handle, move buttons, Reset layout).
    Only theme tokens (--ui-*) are used, so light and dark both follow the theme. */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* Reset layout, in the filter strip */
 .dash-layout-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 12px; margin-left: auto; }
 .dash-layout-hint { color: var(--ui-text-2); font-size: 12px; }
@@ -59,3 +62,4 @@
 @media (pointer: coarse) {
   .dash-widget-grip, .dash-widget-step { min-width: 36px; height: 36px; }
 }
+} /* end @layer legacy */

@@ -1,4 +1,8 @@
 /* Accord AI theme contract: the final light/dark surface and navigation layer. */
+
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 html, body { min-height:100%; }
 .app-shell:not(.theme-dark), .app-shell:not(.theme-dark) .app-main, .app-shell:not(.theme-dark) .content { background:linear-gradient(135deg,#f4f8fc 0%,#eaf3fc 48%,#dcecff 100%) !important; }
 .app-shell:not(.theme-dark) .sidebar { background:linear-gradient(180deg,#c5def7 0%,#a9ccee 54%,#8db7e3 100%) !important; border-right:1px solid #8eb9e7 !important; box-shadow:8px 0 24px rgba(35,91,150,.18) !important; }
@@ -307,3 +311,4 @@ html:has(.app-shell.theme-dark) dialog[aria-label="Help & support"] .modal-headi
   stroke:#0b5fbc !important;
   color:#0b5fbc !important;
 }
+} /* end @layer legacy */

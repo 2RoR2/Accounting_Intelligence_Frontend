@@ -4,6 +4,9 @@
  * text #ecf5ff, muted text #b9d5f2, border rgba(157,202,255,.3), accent #67adff.
  */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* Legacy light tokens: anything still reading var(--ink), var(--muted), var(--border) or var(--surface) follows the theme. */
 .app-shell.theme-dark {
   --ink: #ecf5ff;
@@ -187,3 +190,4 @@ html[data-theme="dark"] .access-gate .btn.primary, html[data-theme="dark"] .acce
 .app-shell.theme-dark :is(.dashboard-widget-metrics, .validation-overview-page) .widget-metric-grid a:nth-child(2) { background: linear-gradient(145deg, #2369ae 0%, #2a74c6 100%) !important; }
 .app-shell.theme-dark :is(.dashboard-widget-metrics, .validation-overview-page) .widget-metric-grid a:nth-child(2) :is(strong, span, small) { color: #fff !important; }
 .app-shell.theme-dark :is(.dashboard-widget-metrics, .validation-overview-page) .widget-metric-grid a:nth-child(n+3) :is(strong, span, small) { color: #071a36 !important; }
+} /* end @layer legacy */
