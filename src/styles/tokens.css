@@ -1,0 +1,189 @@
+/* The design tokens (UI-02). Imported by common.css right after Tailwind, so Tailwind turns them into utility
+ * classes (bg-surface, text-ink-muted, rounded-control, text-sm, ease-out) as well as CSS variables.
+ *
+ * One set of variables: the light values sit in @theme, the dark values of the same names under
+ * html[data-theme="dark"]. A rule that reads a semantic token needs no dark selector of its own.
+ * The raw ramps (grey, blue) do not change with the theme; use the semantic names in new work.
+ *
+ * Contrast is a test: tests/tokens.test.ts computes every text pair (4.5:1 or more) and every chart colour
+ * (3:1 or more against the surfaces) in both themes. Change a value here and run it.
+ * The whole scale is in docs/DESIGN_SYSTEM.md, section 2.
+ */
+
+@theme static {
+  /* Tailwind's default palette is closed: only these colours exist as classes. */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* ------------------------------------------------------------ raw ramps */
+  --color-grey-0: #ffffff;
+  --color-grey-50: #f6f8fb;
+  --color-grey-100: #eef2f7;
+  --color-grey-200: #dfe5ed;
+  --color-grey-300: #cfd9e6;
+  --color-grey-400: #a7b5c8;
+  --color-grey-500: #8092aa;
+  --color-grey-600: #5e6d83;
+  --color-grey-700: #526176;
+  --color-grey-750: #3b4b63;
+  --color-grey-800: #2b3a50;
+  --color-grey-850: #1a283b;
+  --color-grey-900: #172337;
+  --color-grey-925: #121d2d;
+  --color-grey-950: #0b1220;
+
+  --color-blue-50: #ecf5ff;
+  --color-blue-100: #cce3ff;
+  --color-blue-200: #9dcaff;
+  --color-blue-400: #67adff;
+  --color-blue-500: #3c92f7;
+  --color-blue-700: #2465b8;
+  --color-blue-800: #12345d;
+  --color-blue-900: #0b2d55;
+  --color-blue-950: #071a36;
+
+  /* ------------------------------------------------------- surfaces, text */
+  --color-page: var(--color-grey-50);
+  --color-surface: var(--color-grey-0);
+  --color-surface-inset: var(--color-grey-100);
+  --color-surface-raised: var(--color-grey-0);
+  --color-line: var(--color-grey-200);
+  --color-line-strong: var(--color-grey-300);
+  --color-ink: var(--color-grey-900);
+  --color-ink-muted: var(--color-grey-700);
+  --color-ink-faint: var(--color-grey-600);
+
+  /* ------------------------------------------------------------- brand */
+  --color-brand: var(--color-blue-700);
+  --color-brand-hover: var(--color-blue-500);
+  --color-on-brand: var(--color-grey-0);
+  --color-focus: var(--color-blue-500);
+  --color-info: var(--color-blue-700);
+
+  /* ------------------------------------- status: the five kept as they are */
+  --color-success: #1d7348;
+  --color-success-bg: #e9f6ef;
+  --color-success-line: #b5dcc6;
+  --color-clay: #a3452e;
+  --color-clay-bg: #fbefea;
+  --color-clay-line: #ecc4b7;
+  --color-ai: #4b45c6;
+  --color-ai-bg: #efeefd;
+  --color-ai-line: #cdcaf6;
+  --color-warn: #8a5300;
+  --color-warn-bg: #fff5e1;
+  --color-warn-line: #efd29a;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-danger-line: #f0b4ae;
+  --color-neutral: #4f6079;
+  --color-neutral-bg: #eef2f7;
+  --color-neutral-line: #dbe3ee;
+
+  /* -------------------------------------------- charts: fixed order, 1 to 5 */
+  --color-chart-1: #2a78d6;
+  --color-chart-2: #d4621a;
+  --color-chart-3: #0f8a7a;
+  --color-chart-4: #8a6d00;
+  --color-chart-5: #c2457f;
+  --color-chart-grid: var(--color-line);
+  --color-chart-axis: var(--color-ink-muted);
+
+  /* ----------------------------------------------------------------- type */
+  --font-*: initial;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 20px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-md: 16px;
+  --text-md--line-height: 24px;
+  --text-lg: 20px;
+  --text-lg--line-height: 28px;
+  --text-xl: 28px;
+  --text-xl--line-height: 36px;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* ------------------------------------------------- radius, shadow, rows */
+  --radius-*: initial;
+  --radius: 6px; /* bare `rounded`: a control */
+  --radius-control: 6px;
+  --radius-container: 10px;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-overlay: 0 8px 26px rgb(23 35 55 / 0.07);
+  --shadow-focus: 0 0 0 3px rgb(60 146 247 / 0.4);
+
+  --row-height: 40px;
+  --row-height-compact: 32px;
+
+  /* --------------------------------------------------------------- motion */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --duration-data: 400ms;
+  --ease-*: initial;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The same variables, dark. The status colours are finance.css's dark values, unchanged. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-page: var(--color-grey-950);
+  --color-surface: var(--color-grey-925);
+  --color-surface-inset: var(--color-grey-900);
+  --color-surface-raised: var(--color-grey-850);
+  --color-line: var(--color-grey-800);
+  --color-line-strong: var(--color-grey-750);
+  --color-ink: var(--color-grey-50);
+  --color-ink-muted: var(--color-grey-400);
+  --color-ink-faint: var(--color-grey-500);
+
+  --color-brand: var(--color-blue-400);
+  --color-brand-hover: var(--color-blue-200);
+  --color-on-brand: var(--color-grey-950);
+  --color-focus: var(--color-blue-200);
+  --color-info: var(--color-blue-400);
+
+  --color-success: #7fdcaa;
+  --color-success-bg: #133d33;
+  --color-success-line: #2f7a57;
+  --color-clay: #f4a48f;
+  --color-clay-bg: #42262a;
+  --color-clay-line: #8f4a3c;
+  --color-ai: #bdb9ff;
+  --color-ai-bg: #2a2c6b;
+  --color-ai-line: #5b58b8;
+  --color-warn: #ffd27a;
+  --color-warn-bg: #3d3016;
+  --color-warn-line: #a8791f;
+  --color-danger: #ffaaa1;
+  --color-danger-bg: #4a1f24;
+  --color-danger-line: #b4473f;
+  --color-neutral: #c4d4e8;
+  --color-neutral-bg: #18406f;
+  --color-neutral-line: rgb(157 202 255 / 0.3);
+
+  --color-chart-1: #4593ec;
+  --color-chart-2: #e2773a;
+  --color-chart-3: #1fa992;
+  --color-chart-4: #c49522;
+  --color-chart-5: #e2669b;
+
+  --shadow-overlay: 0 12px 30px rgb(0 0 0 / 0.24);
+  --shadow-focus: 0 0 0 3px rgb(157 202 255 / 0.45);
+}

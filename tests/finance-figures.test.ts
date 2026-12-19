@@ -85,8 +85,11 @@ test("badge colours carry one meaning: success, clay for exceptions, AI accent f
 });
 
 test("semantic tokens exist for both themes, and danger red is kept for Fraud Shield only", () => {
-  for (const token of ["--fin-success", "--fin-clay", "--fin-ai", "--fin-warn", "--fin-danger"]) {
-    assert.equal(css.split(`${token}:`).length - 1, 2, `${token} has a light and a dark value`);
+  // Since UI-02 the light and dark values live once, in tokens.css; finance.css's names point at them.
+  const tokens = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
+  for (const name of ["success", "clay", "ai", "warn", "danger"]) {
+    assert.equal(tokens.split(`--color-${name}:`).length - 1, 2, `--color-${name} has a light and a dark value`);
+    assert.match(css, new RegExp(`--fin-${name}: var\\(--color-${name}\\);`), `--fin-${name} points at the token`);
   }
   assert.match(css, /\.ib-card:not\(\[data-kind="fraud"\]\)[\s\S]*?--ib-high: var\(--fin-clay\)/);
 });

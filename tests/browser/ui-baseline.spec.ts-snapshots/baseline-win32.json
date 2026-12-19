@@ -370,7 +370,7 @@
     "axe": {
       "color-contrast": {
         "impact": "serious",
-        "nodes": 8
+        "nodes": 7
       },
       "label-content-name-mismatch": {
         "impact": "serious",

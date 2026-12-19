@@ -27,56 +27,85 @@ These hold for every new screen from FIX-01 on, and for every change to an exist
    visible focus ring, and colour never the only sign of a status.
 9. **No glass or gradient behind text or figures.** Figures and tables sit on opaque surfaces.
 
-## 2. Tokens that exist today
+## 2. The tokens (UI-02)
 
-Several palettes sit side by side. For new work use the two semantic sets first, then the brand set. None of
-them is a Tailwind `@theme` block yet; UI-02 adds the scale of section 4.2 and points the old names at it.
+`src/styles/tokens.css` holds the whole scale, once. It is a Tailwind `@theme` block, imported by `common.css`
+right after Tailwind, so each token is both a CSS variable (`var(--color-ink)`) and a utility class (`text-ink`,
+`bg-surface`, `rounded-control`, `text-sm`, `ease-out`). Tailwind's own default colours, sizes, weights, radii,
+shadows and curves are switched off (`--color-*: initial` and so on): only these exist.
 
-**Surfaces and text: `--ui-*`** (`src/styles/common.css`, the block headed "Semantic AccordAI theme contract").
-Light values sit on `:root`, dark values on `html[data-theme="dark"]`, so a rule that reads them needs no dark
-selector of its own.
+**One set of variables for both themes.** The light values sit in `@theme`; the dark values of the same names sit
+under `html[data-theme="dark"]` in the same file. A rule that reads a semantic token needs no dark selector of its
+own. The raw ramps (`--color-grey-*`, `--color-blue-*`) do not change with the theme: use the semantic names.
 
-| Token | Light | Use |
-|---|---|---|
-| `--ui-page`, `--ui-surface`, `--ui-surface-2`, `--ui-elevated` | `#f6f8fb`, `#ffffff`, `#eef2f7`, `#ffffff` | Page, card, inset, menu or dialog |
-| `--ui-text`, `--ui-text-2`, `--ui-text-3` | `#172337`, `#526176`, `#718096` | Body, secondary, faint |
-| `--ui-border` | `#dfe5ed` | Hairlines |
-| `--ui-primary`, `--ui-primary-hover`, `--ui-focus` | `#2465b8`, `#3c92f7`, `#3c92f7` | Main action and focus ring |
-| `--ui-info`, `--ui-success`, `--ui-warning`, `--ui-danger` | `#3c92f7`, `#27815b`, `#b7791f`, `#c2413b` | Plain status text |
-| `--ui-shadow` | one soft shadow | Menus and dialogs only |
-| `--chart-grid`, `--chart-muted` | `#dfe5ed`, `#526176` | Chart grid and axis text |
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--color-page` | `#f6f8fb` | `#0b1220` | The page behind the cards |
+| `--color-surface`, `--color-surface-raised` | `#ffffff`, `#ffffff` | `#121d2d`, `#1a283b` | A card; a menu or dialog |
+| `--color-surface-inset` | `#eef2f7` | `#172337` | An inset well, a hovered row |
+| `--color-line`, `--color-line-strong` | `#dfe5ed`, `#cfd9e6` | `#2b3a50`, `#3b4b63` | Hairlines |
+| `--color-ink`, `--color-ink-muted`, `--color-ink-faint` | `#172337`, `#526176`, `#5e6d83` | `#f6f8fb`, `#a7b5c8`, `#8092aa` | Body, secondary and faint text |
+| `--color-brand`, `--color-brand-hover`, `--color-on-brand` | `#2465b8`, `#3c92f7`, `#ffffff` | `#67adff`, `#9dcaff`, `#0b1220` | The main action and links; a label on it |
+| `--color-focus`, `--color-info` | `#3c92f7`, `#2465b8` | `#9dcaff`, `#67adff` | The focus ring; plain information text |
+| `--color-chart-1` to `-5` | `#2a78d6` `#d4621a` `#0f8a7a` `#8a6d00` `#c2457f` | `#4593ec` `#e2773a` `#1fa992` `#c49522` `#e2669b` | Chart series, in this order, never cycled |
+| `--color-chart-grid`, `--color-chart-axis` | the line and muted ink | | Chart grid and axis text |
 
-**Status colours: `--fin-*`** (`src/styles/finance.css`). Each has a text colour, a `-bg` and a `-line`, in
-both themes. Every text and background pair meets 4.5:1 (`docs/screenshots/finance-polish/README.md`).
+**The five status colours** are the ones `finance.css` already used, unchanged. Each has a text colour, a `-bg`
+and a `-line`, in both themes.
 
 | Token | Means |
 |---|---|
-| `--fin-success` | Matched, paid, posted, a positive change |
-| `--fin-clay` | Overdue, variance, exceptions, a negative shown as a debit (a muted clay, not alarm red) |
-| `--fin-ai` | Anything the AI suggested. Keep this indigo for AI and nothing else |
-| `--fin-warn` | Waiting or pending |
-| `--fin-danger` | Fraud Shield high severity only |
-| `--fin-neutral` | Everything else |
+| `--color-success` | Matched, paid, posted, a positive change |
+| `--color-clay` | Overdue, variance, exceptions, a negative shown as a debit (a muted clay, not alarm red) |
+| `--color-ai` | Anything the AI suggested. Keep this indigo for AI and nothing else |
+| `--color-warn` | Waiting or pending |
+| `--color-danger` | Fraud Shield high severity only |
+| `--color-neutral` | Everything else |
 
-The same file holds `--fin-ink`, `--fin-muted`, `--fin-hairline`, `--fin-hairline-strong`, `--fin-head-bg`,
-`--fin-head-ink`, `--fin-row-hover`, `--fin-radius` (14px), `--fin-radius-sm` (10px), `--fin-shadow` and
-`--fin-shadow-hover`. The feature sets `--rp-*`, `--cl-*`, `--col-*` and `--ib-*` point at `--fin-*`.
+**Contrast is a test.** `tests/tokens.test.ts` computes, in both themes, every text colour above (inks, brand,
+info and the status colours) on every surface (4.5:1 or more), each status colour on its own tint and a label on the
+brand colour (4.5:1 or more), and every chart colour on every surface (3:1 or more). The lowest text pair is faint
+ink on an inset well, 4.68:1 light. The chart colours also pass a colour-blind separation check for neighbouring
+series; still give every chart a legend or labels and a table view, as section 4.3 asks.
 
-**Brand** (`src/styles/common.css`, the first `:root`): the blues `--color-0` to `--color-4` (`#3C92F7`,
-`#67ADFF`, `#9DCAFF`, `#CCE3FF`, `#ECF5FF`), `--navy-deep` (`#0b2d55`), `--navy-dark`, `--navy-surface`,
-`--blue-brand`, `--blue-bright`, `--blue-light` and `--blue-tint`. The same block holds older names that new
-work should not spread: `--ink`, `--muted`, `--border`, `--surface`, `--role-accent*`, `--shadow-xs` to
-`--shadow-lg`, `--glass-*`, `--ease-smooth` and `--transition-fast`, `--transition-normal`, `--transition-slow`.
+**Type.** One typeface, Geist (SIL Open Font License, `src/app/fonts/OFL.txt`), served from the repository with
+`next/font/local` in `src/app/layout.tsx`: one variable file of the Latin characters, weights 100 to 900, tabular
+figures. `--font-sans` reads it; `--font-mono` is the system's monospace.
 
-**Other sets:** `--polish-*` (`common.css`) and `--fig-*` (`figures.css`) belong to one feature each. Add no new
-palette.
+| Token | Values |
+|---|---|
+| Sizes | `--text-xs` 12 px, `--text-sm` 13 px (the app's body), `--text-base` 14 px, `--text-md` 16 px, `--text-lg` 20 px, `--text-xl` 28 px, each with its line height |
+| Weights | `--font-weight-normal` 400, `--font-weight-medium` 500, `--font-weight-semibold` 600 |
+| Radius | `--radius-control` 6 px (bare `rounded` too), `--radius-container` 10 px, `--radius-full` |
+| Shadow | `--shadow-overlay` for menus and dialogs only; `--shadow-focus`, the focus ring. Cards have none |
+| Rows | `--row-height` 40 px, `--row-height-compact` 32 px |
+| Space, breakpoints | Tailwind's 4 px scale with its 2 px half steps, and its default breakpoints |
+| Motion | `--duration-fast` 120 ms, `--duration-base` 200 ms, `--duration-slow` 300 ms, `--duration-data` 400 ms; `--ease-out` `cubic-bezier(0.2, 0, 0, 1)`, `--ease-in-out` `cubic-bezier(0.4, 0, 0.2, 1)`, and `linear` for fades and progress (section 4.4) |
+
+**The older names still work and point at the tokens.** UI-02 re-pointed every variable block of `common.css` and
+`finance.css`, so the existing rules picked up the scale without being rewritten (`theme.css` has no variables).
+Do not spread them in new work; UI-03 moves their uses onto the token names.
+
+| Older names | Now |
+|---|---|
+| `--ui-*` (`common.css`) | The semantic tokens, both themes: `--ui-text` is `--color-ink`, `--ui-surface-2` is `--color-surface-inset`, `--ui-shadow` is `--shadow-overlay` |
+| `--fin-*` (`finance.css`) | The same, both themes; its dark block is gone. `--fin-radius` is the container radius; `--fin-shadow` is `none` |
+| `--dash-*` (`common.css`, the dashboard) | The semantic tokens; the cards are opaque |
+| `--color-0` to `--color-4`, `--navy-*`, `--blue-*`, `--green*`, `--ink`, `--muted`, `--border*`, `--surface`, `--white`, `--polish-*` | The raw ramps. These never changed with the theme, and still do not |
+| `--shadow-xs`, `--shadow-sm`; `--shadow-md`, `--shadow-lg`, `--shadow-glow` | `none`; `--shadow-overlay` |
+| `--ease-smooth`, `--polish-ease`, `--transition-fast`, `--transition-normal`, `--transition-slow` | `--ease-out`, with 120, 200 and 300 ms |
+
+Left as they were: `--glass-*` (UI-06 makes the glass top bar and sidebar flat), `--sidebar` (a width), the feature
+sets that already point at `--fin-*` (`--rp-*`, `--cl-*`, `--col-*`, `--ib-*`), and the blocks of files outside
+UI-02 (`--fig-*` in `figures.css`, the variables in `dark-surfaces.css`), which UI-03 moves.
 
 **The theme switch.** An inline script in `src/app/layout.tsx` reads `localStorage['accordai-theme']` (light,
-dark or system) and sets `data-theme` on `<html>`. Some older CSS uses `.app-shell.theme-dark` instead.
+dark or system) and sets `data-theme` on `<html>`; the tokens follow it. Some older CSS uses `.app-shell.theme-dark`
+instead; the app shell sets both together.
 
-**Tailwind 4** is imported at the top of `common.css` but used in about 5% of class names. Its spacing scale is
-the target (section 4.2). The old CSS sits in no cascade layer, so an old rule beats a Tailwind class whatever
-its specificity; UI-03 moves the old CSS into a layer below Tailwind's.
+**Tailwind 4** is imported at the top of `common.css` but used in about 5% of class names. The old CSS sits in no
+cascade layer, so an old rule beats a Tailwind class whatever its specificity; UI-03 moves the old CSS into a layer
+below Tailwind's.
 
 ## 3. Shared components
 
@@ -121,7 +150,7 @@ parts, screen by screen.
 10. Accessibility is a gate: WCAG 2.2 level AA, checked by a tool and by hand.
 11. Motion has a job, is short, can be switched off and never moves a figure someone is reading.
 
-### 4.2 The target scale (UI-02 builds it; not in the code yet)
+### 4.2 The scale (built by UI-02; the values are in section 2)
 
 | Token | Target |
 |---|---|
@@ -133,7 +162,7 @@ parts, screen by screen.
 | Rows | 40 px, 32 px compact |
 | Breakpoints | Tailwind's defaults |
 
-Until UI-02 lands, a new rule uses the nearest existing token and, for spacing, a multiple of 4 px.
+A new rule uses these tokens (section 2) and, for spacing, Tailwind's 4 px scale.
 
 ### 4.3 Components and charts
 
@@ -156,8 +185,8 @@ CSS only before UAT; the Motion library is held in reserve. `common.css` already
 `prefers-reduced-motion` rule.
 
 1. Every animation has a job: feedback, orientation or status. No decoration inside the app.
-2. Durations and curves come from tokens. Until UI-02 adds the ones below, use `--transition-fast`,
-   `--transition-normal` and `--transition-slow`.
+2. Durations and curves come from the tokens below (`src/styles/tokens.css`). The older `--transition-fast`,
+   `--transition-normal` and `--transition-slow` now read 120, 200 and 300 ms with `--ease-out`.
 3. Every animation honours reduced motion: movement stops, a short fade may stay, a count-up shows its final value.
 4. A money figure is still while it is read. A dashboard total may count up once, on first load. Never in a
    table, form, review, approval or report. The true value is in the page text from the first frame.
@@ -166,7 +195,7 @@ CSS only before UAT; the Motion library is held in reserve. `common.css` already
 7. Motion never makes anyone wait. Frequent actions (typing, tabbing, sorting, paging) stay still.
 8. Only opacity and position animate. No `transition: all`.
 
-| Token (UI-02) | Value | For |
+| Token | Value | For |
 |---|---|---|
 | `--duration-fast` | 120 ms | Hover, focus, press |
 | `--duration-base` | 200 ms | Menus, read-outs, a row entering, anything leaving |
