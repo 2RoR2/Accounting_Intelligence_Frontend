@@ -1,18 +1,27 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import {
   BookOpen,
-  CheckCircle2,
   ClipboardCheck,
   FileCheck2,
   Headphones,
   LifeBuoy,
+  Mail,
   PhoneCall,
   ScanLine,
   ShieldCheck,
   Upload,
 } from "lucide-react";
-import { Badge, Field, ErrorState } from "@/components/common/ui";
+import { Badge } from "@/components/common/ui";
+import { CONTACT_EMAIL } from "@/features/public-site/content";
+
+/**
+ * Where the helpline points (FIX-02): the host's setting `NEXT_PUBLIC_SUPPORT_EMAIL` (read at build time), or, without
+ * it, the contact address the public site already shows. There is no form: nothing here sends anything, so nothing
+ * here may say that a request was received. A backend route that emails the team is a later choice (plan, FIX-02).
+ */
+const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || CONTACT_EMAIL;
+const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("AccordAI helpline")}`;
 
 const TUTORIAL_STEPS = [
   {
@@ -52,42 +61,11 @@ type HelpTab = "tutorial" | "helpline";
 export function HelpCenter({
   compact = false,
   defaultTab = "tutorial",
-  onSubmitted,
 }: {
   compact?: boolean;
   defaultTab?: HelpTab;
-  onSubmitted?: () => void;
 }) {
   const [tab, setTab] = useState<HelpTab>(defaultTab);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
-
-  async function submitHelpline(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") ?? "").trim();
-    const email = String(form.get("email") ?? "").trim();
-    const topic = String(form.get("topic") ?? "").trim();
-    const message = String(form.get("message") ?? "").trim();
-    if (!name || !email || !topic || !message) {
-      setError("Please complete all required fields before submitting.");
-      setBusy(false);
-      return;
-    }
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 450));
-      setSuccess(true);
-      onSubmitted?.();
-      event.currentTarget.reset();
-    } catch {
-      setError("Unable to submit your helpline request. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className={`help-center ${compact ? "compact" : ""}`}>
@@ -99,8 +77,8 @@ export function HelpCenter({
           <div>
             <h2>What do you need help with?</h2>
             <p>
-              Follow the guided tutorial for Accounting Intelligence, or request
-              a helpline callback from the AccordAI support team.
+              Follow the guided tutorial for Accounting Intelligence, or email
+              the AccordAI support team.
             </p>
           </div>
         </div>
@@ -123,7 +101,7 @@ export function HelpCenter({
           className={tab === "helpline" ? "active" : ""}
           onClick={() => setTab("helpline")}
         >
-          <Headphones size={15} /> Request helpline
+          <Headphones size={15} /> Helpline
         </button>
       </div>
 
@@ -156,78 +134,27 @@ export function HelpCenter({
             })}
           </ol>
         </div>
-      ) : success ? (
-        <div className="success-state help-success" role="tabpanel">
-          <CheckCircle2 size={36} />
-          <h2>Helpline request received</h2>
-          <p>
-            A AccordAI support specialist will review your request. Your submission
-            has been recorded and the AccordAI support team will follow up using your preferred
-            contact method.
-          </p>
-          <button className="btn" type="button" onClick={() => setSuccess(false)}>
-            Submit another request
-          </button>
-        </div>
       ) : (
-        <form className="help-helpline" role="tabpanel" onSubmit={submitHelpline}>
+        <div className="help-helpline grid gap-4" role="tabpanel">
           <div className="help-helpline-banner">
             <PhoneCall size={18} />
             <div>
               <strong>Company helpline</strong>
               <span>
-                Share your workspace issue and preferred contact details. Typical
-                response window: next business day.
+                Email the AccordAI support team. Typical response window: next
+                business day.
               </span>
             </div>
           </div>
-          {error && <ErrorState message={error} />}
-          <div className="form-grid">
-            <Field label="Full name *">
-              <input name="name" required placeholder="Your name" />
-            </Field>
-            <Field label="Work email *">
-              <input
-                name="email"
-                type="email"
-                required
-                placeholder="you@company.com"
-              />
-            </Field>
-            <Field label="Topic *">
-              <select name="topic" required defaultValue="">
-                <option value="" disabled>
-                  Select a topic
-                </option>
-                <option value="access">Access & login</option>
-                <option value="enterprise">Company registration</option>
-                <option value="documents">Document processing</option>
-                <option value="exceptions">Exceptions & validation</option>
-                <option value="billing">Accounts & licences</option>
-                <option value="other">Other</option>
-              </select>
-            </Field>
-            <Field label="Urgency">
-              <select name="urgency" defaultValue="normal">
-                <option value="low">Low</option>
-                <option value="normal">Normal</option>
-                <option value="high">High — blocking work</option>
-              </select>
-            </Field>
-          </div>
-          <Field label="What do you need help with? *">
-            <textarea
-              name="message"
-              rows={compact ? 3 : 4}
-              required
-              placeholder="Describe the issue, tenant, and any document or user IDs if relevant."
-            />
-          </Field>
-          <button className="btn primary full" disabled={busy} type="submit">
-            {busy ? "Submitting…" : "Request helpline support"}
-            <Headphones size={15} />
-          </button>
-        </form>
+          <p className="text-sm">
+            Write to <strong>{SUPPORT_EMAIL}</strong>. Say which page you were
+            on, what you expected and what happened. Do not send passwords,
+            one-time codes or client documents by email.
+          </p>
+          <a className="btn primary full" href={SUPPORT_MAILTO}>
+            Email support <Mail size={15} />
+          </a>
+        </div>
       )}
     </div>
   );
