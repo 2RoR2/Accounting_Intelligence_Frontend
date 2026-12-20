@@ -46,7 +46,7 @@ export function badgeTone(text: string): BadgeTone {
   return "neutral";
 }
 // Badge, StatusBadge, Panel and Field render through the shadcn parts with `unstyled` and their old class names:
-// about 160 old rules (some with !important) draw them, and the look must not change in UI-04 (docs/specs/UI-04.md).
+// about 160 old rules (some marked important) draw them, and the look must not change in UI-04 (docs/specs/UI-04.md).
 export function Badge({ children }: { children: ReactNode }) {
   const value = String(children);
   const tone = badgeTone(value);
