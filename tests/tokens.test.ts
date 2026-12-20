@@ -100,7 +100,8 @@ test("the scale is the plan's: six sizes from 12 px, three weights, two radii an
 });
 
 test("the tokens load with Tailwind, the typeface is served from the repository, and the old names point at them", () => {
-  assert.match(common, /^@import "tailwindcss";\r?\n@import "\.\/tokens\.css";/);
+  // UI-03 states the cascade-layer order (with its comment) before the imports; nothing else may come first.
+  assert.match(common, /^(\/\*[^*]*\*\/\r?\n)?@layer [\w, -]+;\r?\n@import "tailwindcss";\r?\n@import "\.\/tokens\.css";/);
   assert.match(layout, /localFont\(\{\s*src: "\.\/fonts\/geist-latin\.woff2"/);
   assert.match(layout, /<html lang="en" className=\{geist\.variable\}/);
   assert.match(light.get("--font-sans") ?? "", /^var\(--font-geist\),/);

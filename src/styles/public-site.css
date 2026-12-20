@@ -5,6 +5,9 @@
  * These marketing pages are light-only, like the landing page they replace.
  */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 html:has(.ps) { color-scheme: light !important; }
 /* common.css sets overflow-x:hidden on html and body, which turns body into a scroll
    container and stops position:sticky (the Features section bar). clip keeps the
@@ -540,3 +543,4 @@ html:has(.ps), html:has(.ps) body { overflow-x: clip; }
   .ps .ps-lift, .ps .ps-cursor, .ps .ps-screen-stack img, .ps .ps-round, .ps .ps-video-play, .ps .ps-topic, .ps .ps-dot, .ps .ps-btn { transition: none; }
   .ps .ps-lift:hover, .ps .ps-topic:hover, .ps .ps-round:hover, .ps .ps-video-play:hover { transform: none; }
 }
+} /* end @layer legacy */

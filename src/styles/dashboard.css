@@ -3,6 +3,9 @@
    Mixed feature rows, solid KPI cards, stacked side cards.
    Full width. Import after common.css. */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 .dashboard-page {
   display: flex;
   flex-direction: column;
@@ -22,15 +25,15 @@
 }
 .dashboard-intro h1 {
   margin: 0;
-  font-size: 22px;
-  font-weight: 650;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.02em;
   color: var(--color-0);
 }
 .dashboard-intro p {
   margin: 4px 0 0;
   color: #5e7384;
-  font-size: 13.5px;
+  font-size: var(--text-sm);
 }
 .dashboard-intro-actions {
   display: flex;
@@ -40,9 +43,9 @@
 .dashboard-intro-actions .btn {
   min-height: 36px;
   padding: 0 14px;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 13.5px;
+  border-radius: var(--radius-control);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--text-sm);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -65,8 +68,8 @@
 
 .dashboard-section-title {
   margin: 6px 0 0;
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #7a90a3;
@@ -90,9 +93,9 @@
 .stat-card {
   background: #fff;
   border: 1px solid #e6eef5;
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   padding: 16px 16px 14px;
-  box-shadow: 0 1px 2px rgba(42, 58, 74, 0.03);
+  box-shadow: none;
   color: var(--color-0);
 }
 .stat-card .stat-top {
@@ -100,16 +103,16 @@
   align-items: center;
   justify-content: space-between;
   color: #5e7384;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
 .stat-card .stat-value {
   display: block;
   margin-top: 8px;
-  font-size: 26px;
-  font-weight: 700;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.02em;
   color: var(--color-0);
   line-height: 1;
@@ -118,13 +121,13 @@
 .stat-card .stat-detail {
   margin-top: 6px;
   color: #7a90a3;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 .stat-card .stat-icon {
   background: var(--color-3);
   color: var(--color-0);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-container);
   width: 34px;
   height: 34px;
   display: grid;
@@ -138,7 +141,7 @@
 .pipeline-health-grid .stat-card.stat-card-solid {
   border: 0 !important;
   color: var(--color-4) !important;
-  box-shadow: 0 2px 8px rgba(42, 58, 74, 0.1) !important;
+  box-shadow: none !important;
 }
 .stat-card.stat-card-solid .stat-top,
 .stat-card.stat-card-solid .stat-value,
@@ -149,13 +152,13 @@
 .stat-card.stat-card-solid .stat-top {
   opacity: 0.9;
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
 }
 .stat-card.stat-card-solid .stat-foot,
 .stat-card.stat-card-solid .stat-detail {
   opacity: 0.8;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 .stat-card.stat-card-solid .stat-icon {
   background: rgba(246, 241, 232, 0.2) !important;
@@ -201,20 +204,20 @@
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   color: var(--color-4);
-  box-shadow: 0 2px 6px rgba(42, 58, 74, 0.08);
+  box-shadow: none;
 }
 .side-card strong {
   display: block;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.01em;
 }
 .side-card span {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   opacity: 0.85;
 }
 .side-card-icon {
@@ -222,7 +225,7 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-container);
   background: rgba(246, 241, 232, 0.18);
   flex-shrink: 0;
 }
@@ -244,8 +247,8 @@
 .panel {
   background: #fff;
   border: 1px solid #e6eef5;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(42, 58, 74, 0.03);
+  border-radius: var(--radius-container);
+  box-shadow: none;
   overflow: hidden;
 }
 .panel-head,
@@ -256,8 +259,8 @@
 .panel-head h3,
 .panel header h3 {
   margin: 0;
-  font-size: 14.5px;
-  font-weight: 650;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-0);
 }
 .panel-body { padding: 14px 18px 16px; }
@@ -267,17 +270,17 @@
 .outstanding-bar {
   display: flex;
   height: 8px;
-  border-radius: 99px;
+  border-radius: var(--radius-full);
   overflow: hidden;
   background: #eef4f8;
 }
 .outstanding-bar span { height: 100%; min-width: 2px; }
 .outstanding-total {
   margin-top: 12px;
-  font-size: 13.5px;
+  font-size: var(--text-sm);
   color: #5e7384;
 }
-.outstanding-total strong { color: var(--color-0); font-weight: 700; }
+.outstanding-total strong { color: var(--color-0); font-weight: var(--font-weight-semibold); }
 .outstanding-legend {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -289,13 +292,13 @@
   grid-template-columns: 8px 1fr auto;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--text-xs);
   color: #5e7384;
 }
-.outstanding-legend i { width: 8px; height: 8px; border-radius: 2px; }
-.outstanding-legend b { font-weight: 600; color: var(--color-0); }
+.outstanding-legend i { width: 8px; height: 8px; border-radius: var(--radius-control); }
+.outstanding-legend b { font-weight: var(--font-weight-semibold); color: var(--color-0); }
 .outstanding-legend em { font-style: normal; font-variant-numeric: tabular-nums; color: var(--color-0); }
-.outstanding-legend small { grid-column: 2 / -1; color: #7a90a3; font-size: 11.5px; }
+.outstanding-legend small { grid-column: 2 / -1; color: #7a90a3; font-size: var(--text-xs); }
 
 /* Quick actions */
 .detail-list { 
@@ -308,12 +311,12 @@
   background: var(--color-4);
   color: var(--color-0);
   border: 1px solid #e8e0d4;
-  border-radius: 8px;
-  font-weight: 600;
+  border-radius: var(--radius-control);
+  font-weight: var(--font-weight-semibold);
   min-height: 40px;
   padding: 0 14px;
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--text-sm);
 }
 .detail-list .btn.full:hover {
   background: var(--color-3);
@@ -341,10 +344,10 @@
   display: block;
   width: 100%;
   max-width: 24px;
-  border-radius: 4px 4px 2px 2px;
+  border-radius: var(--radius-control);
   background: linear-gradient(180deg, var(--color-1) 0%, var(--color-0) 100%);
 }
-.dashboard-trend-placeholder span { font-size: 11px; color: #7a90a3; }
+.dashboard-trend-placeholder span { font-size: var(--text-xs); color: #7a90a3; }
 
 /* Attention banner */
 .attention-banner {
@@ -355,7 +358,7 @@
   background: #fff8f0;
   border: 1px solid #f0dcc0;
   border-left: 3px solid var(--color-1);
-  border-radius: 10px;
+  border-radius: var(--radius-container);
   color: var(--color-0);
   text-decoration: none;
 }
@@ -365,20 +368,20 @@
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--color-4);
   color: var(--color-1);
   flex-shrink: 0;
 }
-.attention-banner strong { display: block; font-size: 14px; font-weight: 650; }
-.attention-banner p { margin: 2px 0 0; font-size: 13px; color: #5e7384; }
+.attention-banner strong { display: block; font-size: var(--text-base); font-weight: var(--font-weight-semibold); }
+.attention-banner p { margin: 2px 0 0; font-size: var(--text-sm); color: #5e7384; }
 .attention-action {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-0);
   white-space: nowrap;
 }
@@ -390,7 +393,7 @@
   align-items: center;
   gap: 8px;
   color: #7a90a3;
-  font-size: 13px;
+  font-size: var(--text-sm);
   margin-top: -6px;
 }
 
@@ -425,3 +428,4 @@
     grid-template-columns: 1fr;
   }
 }
+} /* end @layer legacy */

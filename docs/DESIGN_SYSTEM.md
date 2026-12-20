@@ -241,26 +241,26 @@ inline style string of `src/components/common/ui/index.tsx`. The largest are `co
 
 `scripts/ui-metrics.mjs` counts the style values of the UI audit in every stylesheet under `src/` and fails when a
 guarded count rises above its ceiling. CI runs it after the build (`npm run metrics` locally). The ceilings are
-the counts on `features` at `e7238fd`, 19 December 2026. They may only go down: a change that lowers one lowers
+the counts on `features` at `e7238fd`, 19 December 2026, lowered by UI-03 on 20 December 2026 (most of what remains is the public site's, which UI-03 leaves alone). They may only go down: a change that lowers one lowers
 its ceiling in the script and in this table, in the same pull request. Nobody raises one.
 
 | Count | Ceiling | The audit's figure |
 |---|---|---|
-| Different corner radii | 71 | 87 |
-| Different shadows | 328 | 342 |
-| Different font sizes | 121 | 131 |
-| Font sizes under 12 px (places) | 241 | 222 in the app |
-| Different font weights | 9 | 11 |
-| Different colours written out | 1,625 | 1,773 |
-| Colours written out (places) | 4,609 | 5,070 |
+| Different corner radii | 34 | 87 |
+| Different shadows | 58 | 342 |
+| Different font sizes | 89 | 131 |
+| Font sizes under 12 px (places) | 16 | 222 in the app |
+| Different font weights | 7 | 11 |
+| Different colours written out | 1,441 | 1,773 |
+| Colours written out (places) | 4,261 | 5,070 |
 | Dark-theme selectors that set a property | 1,404 | 1,432 |
 | Different media-query widths | 30 | at least 12 |
 | Glass (`backdrop-filter`) | 72 | 90 |
 | Gradients | 348 | 289 |
-| Animations that loop for ever | 68 | 66 |
-| `transition: all` | 19 | 19 |
-| Different durations | 57 | 23 |
-| Different easing curves | 12 | 7 |
+| Animations that loop for ever | 28 | 66 |
+| `transition: all` | 0 | 19 |
+| Different durations | 30 | 23 |
+| Different easing curves | 7 | 7 |
 
 - **Why the figures differ from the audit's.** The script reads values, not words. A custom property's definition
   (`--x: #fff`) is a token and counts only as a variable, and a value that is only a token (`var(--text-sm)`) is

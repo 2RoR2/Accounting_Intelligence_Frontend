@@ -551,10 +551,8 @@ export function AppShell({
             <ArrowLeftRight size={18} aria-hidden="true" />
             <span>Switch account</span>
           </button>
-          <div className="sidebar-version">
-            <span>AccordAI · Accounting Intelligence</span>
-            <span>v1.0</span>
-          </div>
+          {/* One line at 12 px: a longer label wraps and takes the room of a sidebar item (UI-03). */}
+          <div className="sidebar-version">AccordAI v1.0</div>
         </div>
       </aside>
       {rail && railTip && (

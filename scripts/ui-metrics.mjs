@@ -23,19 +23,19 @@ import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * The ceilings: the counts on `features` at e7238fd, 19 December 2026. `null` means recorded, not guarded (a count
+ * The ceilings: the counts on `features` at e7238fd, 19 December 2026, lowered by UI-03 (the snap, 20 December 2026). `null` means recorded, not guarded (a count
  * that legitimately grows, such as the number of tokens, or one with its own check, such as `!important`).
  */
 const CEILINGS = {
   cssFiles: null,
   cssLines: null,
-  radiusValues: 71,
-  shadowValues: 328,
-  fontSizeValues: 121,
-  fontSizesUnder12px: 241,
-  fontWeightValues: 9,
-  colourValues: 1625,
-  colourUses: 4609,
+  radiusValues: 34,
+  shadowValues: 58,
+  fontSizeValues: 89,
+  fontSizesUnder12px: 16,
+  fontWeightValues: 7,
+  colourValues: 1441,
+  colourUses: 4261,
   variablesDefined: null,
   variableUses: null,
   important: null,
@@ -45,11 +45,11 @@ const CEILINGS = {
   gradients: 348,
   animations: null,
   keyframes: null,
-  infiniteAnimations: 68,
+  infiniteAnimations: 28,
   transitions: null,
-  transitionAll: 19,
-  durationValues: 57,
-  easingValues: 12,
+  transitionAll: 0,
+  durationValues: 30,
+  easingValues: 7,
 };
 
 const LABELS = {

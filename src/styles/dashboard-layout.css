@@ -1,9 +1,12 @@
 /* Dashboard layout: panels the user can reorder (drag handle, move buttons, Reset layout).
    Only theme tokens (--ui-*) are used, so light and dark both follow the theme. */
 
+@layer properties, theme, base, legacy, components, utilities;
+
+@layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* Reset layout, in the filter strip */
 .dash-layout-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 12px; margin-left: auto; }
-.dash-layout-hint { color: var(--ui-text-2); font-size: 12px; }
+.dash-layout-hint { color: var(--ui-text-2); font-size: var(--text-xs); }
 .dash-reset-layout { display: inline-flex; align-items: center; gap: 6px; }
 .dash-reset-layout[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 
@@ -18,12 +21,12 @@
 /* The handle bar sits on the panel's top edge, clear of the panel's own heading and links */
 .dash-widget-tools {
   position: absolute; top: -15px; right: 16px; z-index: 3; display: inline-flex; align-items: center; gap: 2px; padding: 2px;
-  border: 1px solid var(--ui-border); border-radius: 10px; background: var(--ui-surface); color: var(--ui-text-2);
-  box-shadow: var(--ui-shadow); opacity: .6; transition: opacity .15s ease;
+  border: 1px solid var(--ui-border); border-radius: var(--radius-container); background: var(--ui-surface); color: var(--ui-text-2);
+  box-shadow: var(--ui-shadow); opacity: .6; transition: opacity var(--duration-fast) var(--ease-out);
 }
 .dash-widget:hover .dash-widget-tools, .dash-widget:focus-within .dash-widget-tools, .dash-widget.is-dragging .dash-widget-tools { opacity: 1; }
 .dash-widget-grip, .dash-widget-step {
-  display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+  display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-control);
   background: transparent; color: inherit; cursor: pointer;
 }
 .dash-widget-grip { cursor: grab; touch-action: none; }
@@ -32,12 +35,12 @@
 .dash-widget-grip:focus-visible, .dash-widget-step:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 1px; }
 .dash-widget-step[aria-disabled="true"] { opacity: .35; cursor: default; }
 .dash-widget-step[aria-disabled="true"]:hover { background: transparent; color: inherit; }
-.dash-grip-dots { display: grid; grid-template-columns: repeat(2, 3px); gap: 3px; }
+.dash-grip-dots { display: grid; grid-template-columns: repeat(2, 3px); gap: 2px; }
 .dash-grip-dots i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
 
 /* While dragging: the moved panel dims, the panel under the pointer shows where the drop lands */
 .dash-widget.is-dragging > :not(.dash-widget-tools) { opacity: .45; }
-.dash-widget::after { content: ""; position: absolute; left: 0; right: 0; height: 4px; border-radius: 3px; background: var(--ui-primary); opacity: 0; pointer-events: none; }
+.dash-widget::after { content: ""; position: absolute; left: 0; right: 0; height: 4px; border-radius: var(--radius-control); background: var(--ui-primary); opacity: 0; pointer-events: none; }
 .dash-widget.drop-before::after { top: -11px; opacity: 1; }
 .dash-widget.drop-after::after { bottom: -11px; opacity: 1; }
 .dash-widget.drop-before > :not(.dash-widget-tools), .dash-widget.drop-after > :not(.dash-widget-tools) { outline: 2px dashed var(--ui-primary); outline-offset: 3px; }
@@ -59,3 +62,4 @@
 @media (pointer: coarse) {
   .dash-widget-grip, .dash-widget-step { min-width: 36px; height: 36px; }
 }
+} /* end @layer legacy */
