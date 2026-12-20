@@ -2,12 +2,29 @@
 import {
   cloneElement,
   isValidElement,
+  useCallback,
   useEffect,
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { Dialog, DialogPortal } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge as BadgePart } from "@/components/ui/badge";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field as FieldPart, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   ArrowDownToLine,
   Check,
@@ -28,26 +45,29 @@ export function badgeTone(text: string): BadgeTone {
   if (/PENDING|INVITED|LOW|WARNING|REVIEW|CORRECTED/.test(value)) return "amber";
   return "neutral";
 }
+// Badge, StatusBadge, Panel and Field render through the shadcn parts with `unstyled` and their old class names:
+// about 160 old rules (some marked important) draw them, and the look must not change in UI-04 (docs/specs/UI-04.md).
 export function Badge({ children }: { children: ReactNode }) {
   const value = String(children);
   const tone = badgeTone(value);
   return (
-    <span className={`badge ${tone}`}>
+    <BadgePart unstyled variant={tone} className={`badge ${tone}`}>
       <span className="badge-dot" />
       {value.replaceAll("_", " ")}
-    </span>
+    </BadgePart>
   );
 }
 /** A document, exception, job or bank-line status in accountant words; the colour follows the raw status. */
 export function StatusBadge({ status, ready, role }: { status: string | null | undefined; ready?: boolean | null; role?: string | null }) {
   const label = documentStatusLabel(status, ready, role);
   const passed = label !== statusLabel(status);
+  const tone = passed ? "green" : statusTone(status);
   return (
-    <span className={`badge ${passed ? "green" : statusTone(status)}`}
+    <BadgePart unstyled variant={tone} className={`badge ${tone}`}
       title={status ? `Status code: ${status}${passed ? ". Every check passed and nothing is open." : ""}` : undefined}>
       <span className="badge-dot" />
       {label}
-    </span>
+    </BadgePart>
   );
 }
 export function PageHeader({
@@ -86,18 +106,18 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`panel ${className}`}>
+    <Card unstyled render={<section />} className={`panel ${className}`}>
       {title && (
-        <div className="panel-heading">
+        <CardHeader unstyled className="panel-heading">
           <div>
-            <h2>{title}</h2>
-            {subtitle && <p>{subtitle}</p>}
+            <CardTitle unstyled render={<h2 />}>{title}</CardTitle>
+            {subtitle && <CardDescription unstyled render={<p />}>{subtitle}</CardDescription>}
           </div>
           {action}
-        </div>
+        </CardHeader>
       )}
       {children}
-    </section>
+    </Card>
   );
 }
 export function StatCard({
@@ -393,6 +413,25 @@ export function DataTable<T>({
     </>
   );
 }
+const subscribeToNothing = () => () => {};
+/** True in the browser; false on the server and while the page hydrates. */
+function useInBrowser() {
+  return useSyncExternalStore(subscribeToNothing, () => true, () => false);
+}
+/** The dialog opens on the motion tokens: a fade and a rise of 8 px in --duration-slow, its backdrop fading in with it. */
+const modalMotion =
+  "transition-[opacity,translate] duration-(--duration-slow) ease-out data-starting-style:translate-y-2 data-starting-style:opacity-0 backdrop:transition-opacity backdrop:duration-(--duration-slow) backdrop:ease-out data-starting-style:backdrop:opacity-0 motion-reduce:transition-none motion-reduce:backdrop:transition-none";
+/**
+ * A dialog, on Base UI's Dialog (UI-04): Base UI names the dialog by its title, moves the focus in and back out, and
+ * sets the attributes the opening motion runs on.
+ *
+ * It is still a <dialog> element shown with showModal(), rendered where the page renders it. So it opens in the
+ * browser's top layer, above every stacking context and out of reach of an ancestor's transform, and the old rules
+ * keep styling it (about 118 of them select `dialog`, the dark ones through `.app-shell.theme-dark dialog`).
+ *
+ * The page decides when it closes, as before: Escape, the backdrop and the close button call `onClose`, and the dialog
+ * goes when the page stops rendering it. That is why it has no closing motion.
+ */
 export function Modal({
   title,
   children,
@@ -404,55 +443,188 @@ export function Modal({
   onClose: (event: React.SyntheticEvent) => void;
   closeDisabled?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
+  const inBrowser = useInBrowser();
+  // The dialog is portalled into this element, where the page renders it. Base UI reads the container before a ref
+  // would be attached, so the element is passed itself, once it exists.
+  const [host, setHost] = useState<HTMLSpanElement | null>(null);
+  const dialog = useRef<HTMLDialogElement | null>(null);
+  const attach = useCallback((node: HTMLElement | null) => {
+    dialog.current = node instanceof HTMLDialogElement ? node : null;
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
+  useEffect(() => () => dialog.current?.close(), []);
+  // On the server (and in tests that render to a string) the dialog is the plain markup it always was.
+  if (!inBrowser) {
+    return (
+      <dialog aria-label={title}>
+        <div className="modal-heading">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" aria-label="Close dialog" disabled={closeDisabled} onClick={onClose}>
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </dialog>
+    );
+  }
   return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => {
-        if (closeDisabled) e.preventDefault();
-        else onClose(e);
-      }}
-      onClick={(e) => {
-        if (!closeDisabled && e.target === ref.current) onClose(e);
-      }}
-      aria-label={title}
-    >
-      <div className="modal-heading">
-        <h2>{title}</h2>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Close dialog"
-          disabled={closeDisabled}
-          onClick={onClose}
-        >
-          <X size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
+    <span ref={setHost} style={{ display: "contents" }}>
+      {/* modal={false}: showModal() already makes the page inert and keeps the focus in the dialog. Base UI's own
+          modal mode would also set aria-hidden on the whole page, which the native dialog does not do. */}
+      {/* Escape stays with the browser: Base UI's own Escape handler would prevent the keypress, so the dialog's
+          `cancel` event (below), which closes it unless the page says not to, would never fire. */}
+      {host && <Dialog open modal={false} onOpenChange={(_open, details) => {
+        if (details.reason !== "escape-key") return;
+        details.cancel();
+        details.allowPropagation();
+      }}>
+        <DialogPortal container={host}>
+          <DialogPrimitive.Popup
+            ref={attach}
+            // The browser places the focus as it always did: on an autoFocus field, else the first one it can take.
+            initialFocus={false}
+            render={
+              <dialog
+                onCancel={(e) => {
+                  // Escape: the page decides. The dialog never closes by itself while the page still renders it.
+                  e.preventDefault();
+                  if (!closeDisabled) onClose(e);
+                }}
+                onClose={() => {
+                  // The browser closes a dialog itself on a second Escape it may not refuse; show it again while it is here.
+                  const node = dialog.current;
+                  if (node?.isConnected && !node.open) node.showModal();
+                }}
+              />
+            }
+            className={modalMotion}
+            onClick={(e: React.MouseEvent) => {
+              if (!closeDisabled && e.target === dialog.current) onClose(e);
+            }}
+          >
+            <div className="modal-heading">
+              <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Close
+                render={<button type="button" className="icon-btn" aria-label="Close dialog" />}
+                disabled={closeDisabled}
+                onClick={onClose}
+              >
+                <X size={20} />
+              </DialogPrimitive.Close>
+            </div>
+            {children}
+          </DialogPrimitive.Popup>
+        </DialogPortal>
+      </Dialog>}
+    </span>
   );
 }
+export type ConfirmOptions = {
+  /** The question, which also names the box for screen readers. */
+  title: string;
+  description?: ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** "danger" for an action that removes or cannot be undone. */
+  tone?: "default" | "danger";
+};
+
+/**
+ * The confirm box that replaces the browser's confirm(): an alert dialog that asks one question. The focus starts on
+ * Cancel; Escape and Cancel answer no. Most callers use `useConfirm`.
+ */
+export function ConfirmDialog({
+  open,
+  options,
+  onAnswer,
+  onClosed,
+}: {
+  open: boolean;
+  options: ConfirmOptions;
+  onAnswer: (confirmed: boolean) => void;
+  onClosed?: () => void;
+}) {
+  const { title, description, confirmLabel = "Confirm", cancelLabel = "Cancel", tone = "default" } = options;
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => { if (!next) onAnswer(false); }}
+      onOpenChangeComplete={(next) => { if (!next) onClosed?.(); }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction variant={tone === "danger" ? "destructive" : "default"} onClick={() => onAnswer(true)}>
+            {confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/**
+ * `const { confirm, confirmBox } = useConfirm();` then `if (await confirm({ title: "Remove this?" })) ...`, and render
+ * `{confirmBox}` once in the component. The promise answers true only on the confirm button.
+ */
+export function useConfirm() {
+  const [request, setRequest] = useState<{ options: ConfirmOptions; open: boolean } | null>(null);
+  const answer = useRef<((confirmed: boolean) => void) | null>(null);
+  // A component that goes away with the box open answers no, so no caller waits for ever.
+  useEffect(() => () => answer.current?.(false), []);
+  const confirm = useCallback(
+    (options: ConfirmOptions) =>
+      new Promise<boolean>((resolve) => {
+        answer.current?.(false);
+        answer.current = resolve;
+        setRequest({ options, open: true });
+      }),
+    [],
+  );
+  const onAnswer = useCallback((confirmed: boolean) => {
+    const resolve = answer.current;
+    answer.current = null;
+    resolve?.(confirmed);
+    setRequest((current) => (current ? { ...current, open: false } : current));
+  }, []);
+  const confirmBox = request ? (
+    <ConfirmDialog
+      open={request.open}
+      options={request.options}
+      onAnswer={onAnswer}
+      onClosed={() => setRequest((current) => (current && !current.open ? null : current))}
+    />
+  ) : null;
+  return { confirm, confirmBox };
+}
+
+/**
+ * A labelled form control. The label names the control and the hint describes it. `error`, when given, is read out
+ * at once (role="alert"), described with the control, and marks it invalid; no screen passes one yet.
+ */
 export function Field({
   label,
   children,
   hint,
+  error,
 }: {
   label: string;
   children: ReactNode;
   hint?: string;
+  error?: string;
 }) {
   const fieldId = useId();
   const required = label.trimEnd().endsWith("*");
   const labelText = required ? label.trimEnd().slice(0, -1).trimEnd() : label;
+  const describedBy = [hint && `${fieldId}-hint`, error && `${fieldId}-error`].filter(Boolean).join(" ") || undefined;
   return (
-    <div className="field">
-      <label htmlFor={fieldId}>
+    // role={undefined}: the old markup had no group role, and a group with no name adds nothing for a screen reader.
+    <FieldPart unstyled role={undefined} className="field" data-invalid={error ? true : undefined}>
+      <FieldLabel unstyled htmlFor={fieldId}>
         {labelText}
         {required && (
           <span className="field-required" aria-hidden="true">
@@ -460,15 +632,17 @@ export function Field({
             *
           </span>
         )}
-      </label>
-      {isValidElement<{ id?: string; "aria-describedby"?: string }>(children)
+      </FieldLabel>
+      {isValidElement<{ id?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }>(children)
         ? cloneElement(children, {
             id: fieldId,
-            "aria-describedby": hint ? `${fieldId}-hint` : undefined,
+            "aria-describedby": describedBy,
+            ...(error ? { "aria-invalid": true } : {}),
           })
         : children}
-      {hint && <small id={`${fieldId}-hint`}>{hint}</small>}
-    </div>
+      {hint && <FieldDescription unstyled render={<small />} id={`${fieldId}-hint`}>{hint}</FieldDescription>}
+      {error && <FieldError id={`${fieldId}-error`}>{error}</FieldError>}
+    </FieldPart>
   );
 }
 export function AccountUsage({ used, limit }: { used: number; limit: number }) {

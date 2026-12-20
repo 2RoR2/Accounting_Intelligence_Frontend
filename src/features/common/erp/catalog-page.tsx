@@ -3,7 +3,7 @@ import { useId, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { User } from "@/types";
-import { Badge, DataTable, ErrorState, Field, LoadingState, Modal, PageHeader, Panel, type Column } from "@/components/common/ui";
+import { Badge, DataTable, ErrorState, Field, LoadingState, Modal, PageHeader, Panel, useConfirm, type Column } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
   DOCUMENT_LABELS, createCatalogEntry, listCatalog, removeCatalogEntry, updateCatalogEntry,
@@ -59,6 +59,7 @@ function CatalogListPanel({ kind, canEdit, userId }: { kind: VisibleCatalogKind;
   const [showInactive, setShowInactive] = useState(false);
   const [editing, setEditing] = useState<CatalogEntry | "new" | null>(null);
   const [actionError, setActionError] = useState("");
+  const { confirm, confirmBox } = useConfirm();
   const { data, error, loading, refresh } = useResource(async () => {
     const [entries, accounts] = await Promise.all([
       listCatalog(kind, showInactive && !permanent),
@@ -68,10 +69,10 @@ function CatalogListPanel({ kind, canEdit, userId }: { kind: VisibleCatalogKind;
   }, `erp-catalog:${userId}:${kind}:${showInactive}`);
 
   const remove = async (entry: CatalogEntry) => {
-    const question = permanent
-      ? `Delete “${entry.name}”? This cannot be undone.`
-      : `Deactivate “${entry.name}”? It will no longer be offered on new documents.`;
-    if (!window.confirm(question)) return;
+    const confirmed = await confirm(permanent
+      ? { title: `Delete “${entry.name}”?`, description: "This cannot be undone.", confirmLabel: "Delete", tone: "danger" }
+      : { title: `Deactivate “${entry.name}”?`, description: "It will no longer be offered on new documents.", confirmLabel: "Deactivate" });
+    if (!confirmed) return;
     setActionError("");
     try {
       await removeCatalogEntry(kind, entry.id);
@@ -110,6 +111,7 @@ function CatalogListPanel({ kind, canEdit, userId }: { kind: VisibleCatalogKind;
     <DataTable rows={data.entries} rowKey={(row) => row.id} columns={columns} />
     {editing && <CatalogEntryModal kind={kind} entry={editing === "new" ? null : editing} accounts={data.accounts}
       onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} />}
+    {confirmBox}
   </Panel>;
 }
 

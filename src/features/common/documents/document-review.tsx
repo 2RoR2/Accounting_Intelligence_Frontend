@@ -40,6 +40,7 @@ import {
   StatusBadge,
   Toast,
   formatDate,
+  useConfirm,
 } from "@/components/common/ui";
 import { checkSentence, documentKindLabel, duplicateState, evidenceLabel, extractionStateLabel, readingFacts, readingReason, reviewSignalLabel, ruleCode, typePendingCheck } from "@/lib/glossary";
 import { ChooseTypeControl, DocumentTypeNotice } from "./choose-type";
@@ -415,6 +416,7 @@ function DocumentReviewPage({
 
   /* ---------- Keyboard review (task B4b) ---------- */
   const router = useRouter();
+  const { confirm: confirmLeave, confirmBox: leaveBox } = useConfirm();
   const { queue, reload: reloadQueue, entry: laneEntry } = useReviewQueue(documentId);
   // Spot check (roadmap P1-lite guardrail): a ready document picked at random opens with every field shown, so a
   // value wrongly marked "read from the document" still gets a person's look.
@@ -635,9 +637,16 @@ function DocumentReviewPage({
   // No other document opens while a save or submit runs: its continuation would act on a page the accountant left.
   const previousId = documentTarget(queue, documentId, -1, busy);
   const nextId = documentTarget(queue, documentId, 1, busy);
-  const openDocument = (id: string) => {
+  const openDocument = async (id: string) => {
     if (busy) return;
-    if (unsaved.length && !window.confirm(`Leave this document without saving ${unsaved.length} change${unsaved.length === 1 ? "" : "s"}?`)) return;
+    if (unsaved.length) {
+      const leave = await confirmLeave({
+        title: `Leave this document without saving ${unsaved.length} change${unsaved.length === 1 ? "" : "s"}?`,
+        confirmLabel: "Leave without saving",
+        cancelLabel: "Stay",
+      });
+      if (!leave) return;
+    }
     router.push(`${base}/documents/${encodeURIComponent(id)}`);
   };
   const canSubmit = user.role === "ACCOUNTANT" && canRevalidate && !readonly;
@@ -706,7 +715,7 @@ function DocumentReviewPage({
     if (shortcut === "submit") { event.preventDefault(); void saveAndSubmit(); }
     if (shortcut === "next-document" || shortcut === "previous-document") {
       const target = shortcut === "next-document" ? nextId : previousId;
-      if (target) { event.preventDefault(); openDocument(target); }
+      if (target) { event.preventDefault(); void openDocument(target); }
     }
   };
 
@@ -721,9 +730,9 @@ function DocumentReviewPage({
             <ShieldChip shield={shield} onOpen={() => setShieldOpen(true)} />
             <StatusBadge status={data.doc.status} />
             {queue.length > 1 && <span className="review-queue-nav" role="group" aria-label="Documents in this list">
-              <button type="button" className="btn small" disabled={!previousId} aria-keyshortcuts="Alt+ArrowLeft" title="Previous document (Alt+Left)" onClick={() => previousId && openDocument(previousId)}>Previous</button>
+              <button type="button" className="btn small" disabled={!previousId} aria-keyshortcuts="Alt+ArrowLeft" title="Previous document (Alt+Left)" onClick={() => previousId && void openDocument(previousId)}>Previous</button>
               <span className="review-queue-position">{queueIndex >= 0 ? `${queueIndex + 1} of ${queue.length}` : `${queue.length} to review`}</span>
-              <button type="button" className="btn small" disabled={!nextId} aria-keyshortcuts="Alt+ArrowRight" title="Next document (Alt+Right)" onClick={() => nextId && openDocument(nextId)}>Next</button>
+              <button type="button" className="btn small" disabled={!nextId} aria-keyshortcuts="Alt+ArrowRight" title="Next document (Alt+Right)" onClick={() => nextId && void openDocument(nextId)}>Next</button>
             </span>}
             <Link href={`${base}/documents`} className="btn">
               All documents
@@ -1107,6 +1116,7 @@ function DocumentReviewPage({
         </>
       )}
       <Toast message={toast} />
+      {leaveBox}
     </>
   );
 }
