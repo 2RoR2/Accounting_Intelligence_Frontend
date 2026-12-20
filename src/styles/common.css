@@ -1672,9 +1672,11 @@ hr {
 
 .sidebar-version {
   display: block;
-  padding: 10px;
+  /* UI-03: one 12 px line with little height, so the sidebar's items keep their room at 1440 x 1000. */
+  padding: 4px 10px;
   color: #7084a7;
   font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .app-main {
