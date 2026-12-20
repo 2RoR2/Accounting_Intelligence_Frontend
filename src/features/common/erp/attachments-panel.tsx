@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { EmptyState, Field, LoadingState, Panel, formatDate } from "@/components/common/ui";
+import { EmptyState, Field, LoadingState, Panel, formatDate, useConfirm } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { openInNewTab } from "@/lib/api/client";
 import {
@@ -41,6 +41,7 @@ function AttachmentsBox({ type, id }: { type: string; id: string }) {
   const [actionError, setActionError] = useState("");
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  const { confirm, confirmBox } = useConfirm();
   const picker = useRef<HTMLInputElement>(null);
   const items = data?.items ?? [];
   const full = !!data && items.length >= data.maxItems;
@@ -90,7 +91,14 @@ function AttachmentsBox({ type, id }: { type: string; id: string }) {
   }
 
   async function remove(item: Attachment) {
-    if (busy || !window.confirm(`Remove "${item.name}" from this record? It will no longer be listed.`)) return;
+    if (busy) return;
+    const confirmed = await confirm({
+      title: `Remove "${item.name}" from this record?`,
+      description: "It will no longer be listed.",
+      confirmLabel: "Remove",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     await run(() => removeAttachment(item.id), "Unable to remove the attachment.");
   }
 
@@ -135,6 +143,7 @@ function AttachmentsBox({ type, id }: { type: string; id: string }) {
           </form>
         </>}
     </div>}
+    {confirmBox}
   </Panel>;
 }
 

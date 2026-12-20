@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import {
-  DataTable, EmptyState, Field, LoadingState, Modal, PageHeader, Panel, StatusBadge, formatDate, money,
+  DataTable, EmptyState, Field, LoadingState, Modal, PageHeader, Panel, StatusBadge, formatDate, money, useConfirm,
 } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
@@ -179,6 +179,7 @@ function ExistingDocument({ id, ...props }: FormProps & { id: string }) {
 
 function DocumentEditor({ base, group, type, role, initialDocument }: FormProps & { initialDocument: TypedDocument | null }) {
   const router = useRouter();
+  const { confirm: confirmLeave, confirmBox: leaveBox } = useConfirm();
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const [document, setDocument] = useState(initialDocument);
@@ -378,10 +379,18 @@ function DocumentEditor({ base, group, type, role, initialDocument }: FormProps 
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!anchor || !leavesPage({ href: anchor.href, target: anchor.target, download: anchor.hasAttribute("download") }, globalThis.location)) return;
-      if (!globalThis.confirm("Leave without saving? Your changes stay on this device and are offered back when you return.")) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      // The confirm box answers later, so the click is held here and the page moves on only on "Leave".
+      event.preventDefault();
+      event.stopPropagation();
+      const target = new URL(anchor.href, globalThis.location.origin);
+      void confirmLeave({
+        title: "Leave without saving?",
+        description: "Your changes stay on this device and are offered back when you return.",
+        confirmLabel: "Leave",
+        cancelLabel: "Stay",
+      }).then((leave) => {
+        if (leave) router.push(`${target.pathname}${target.search}${target.hash}`);
+      });
     };
     globalThis.addEventListener("beforeunload", warn);
     globalThis.document.addEventListener("click", onClick, true);
@@ -389,7 +398,7 @@ function DocumentEditor({ base, group, type, role, initialDocument }: FormProps 
       globalThis.removeEventListener("beforeunload", warn);
       globalThis.document.removeEventListener("click", onClick, true);
     };
-  }, [dirty]);
+  }, [dirty, confirmLeave, router]);
 
   function restoreDraft() {
     if (!restore) return;
@@ -904,6 +913,7 @@ function DocumentEditor({ base, group, type, role, initialDocument }: FormProps 
     </Modal>}
     {delivering && document && <DeliveredDialog document={document} onClose={() => setDelivering(false)}
       onSaved={(saved) => { setDelivering(false); acceptSaved(saved); }} />}
+    {leaveBox}
   </>;
 }
 

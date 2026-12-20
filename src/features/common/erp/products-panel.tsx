@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Badge, DataTable, ErrorState, Field, LoadingState, Modal, Panel, SearchInput, money } from "@/components/common/ui";
+import { Badge, DataTable, ErrorState, Field, LoadingState, Modal, Panel, SearchInput, money, useConfirm } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
   createProduct, deactivateProduct, listCatalog, listProducts, updateProduct, type CatalogEntry, type Product, type ProductKind,
@@ -18,6 +18,7 @@ export function ProductsPanel({ userId }: { userId: string }) {
   const [showInactive, setShowInactive] = useState(false);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [actionError, setActionError] = useState("");
+  const { confirm, confirmBox } = useConfirm();
   const { data, error, loading, refresh } = useResource(async () => {
     const [products, accounts, taxCodes] = await Promise.all([
       listProducts({ search: search.trim() || undefined, kind: kind || undefined, includeInactive: showInactive }),
@@ -28,7 +29,12 @@ export function ProductsPanel({ userId }: { userId: string }) {
   }, `erp-products:${userId}:${search.trim()}:${kind}:${showInactive}`);
 
   const deactivate = async (product: Product) => {
-    if (!window.confirm(`Deactivate “${product.name}”? It will no longer be offered on new documents.`)) return;
+    const confirmed = await confirm({
+      title: `Deactivate “${product.name}”?`,
+      description: "It will no longer be offered on new documents.",
+      confirmLabel: "Deactivate",
+    });
+    if (!confirmed) return;
     setActionError("");
     try {
       await deactivateProduct(product.id);
@@ -73,6 +79,7 @@ export function ProductsPanel({ userId }: { userId: string }) {
     ]} />
     {editing && <ProductModal product={editing === "new" ? null : editing} accounts={data.accounts} taxCodes={data.taxCodes}
       onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} />}
+    {confirmBox}
   </Panel>;
 }
 

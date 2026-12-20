@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { DataTable, EmptyState, Field, LoadingState, Modal, Panel, formatDate } from "@/components/common/ui";
+import { DataTable, EmptyState, Field, LoadingState, Modal, Panel, formatDate, useConfirm } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
   createDocumentShare, getSharingStatus, listDocumentShares, revokeDocumentShare,
@@ -38,6 +38,7 @@ function EnabledShareLinks({ type, id }: { type: DocumentType; id: string }) {
   const [newUrl, setNewUrl] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  const { confirm, confirmBox } = useConfirm();
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -58,7 +59,14 @@ function EnabledShareLinks({ type, id }: { type: DocumentType; id: string }) {
   }
 
   async function revoke(share: DocumentShare) {
-    if (busy || !window.confirm("Revoke this share link? Anyone with the link will lose access.")) return;
+    if (busy) return;
+    const confirmed = await confirm({
+      title: "Revoke this share link?",
+      description: "Anyone with the link will lose access.",
+      confirmLabel: "Revoke",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setBusy(true);
     setActionError("");
     try {
@@ -104,6 +112,7 @@ function EnabledShareLinks({ type, id }: { type: DocumentType; id: string }) {
       <button type="submit" className="btn primary" disabled={busy}>Create share link</button>
     </form>
     {newUrl && <NewShareLink url={newUrl} onClose={() => setNewUrl(undefined)} />}
+    {confirmBox}
   </Panel>;
 }
 
