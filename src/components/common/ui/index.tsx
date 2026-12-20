@@ -2,12 +2,16 @@
 import {
   cloneElement,
   isValidElement,
+  useCallback,
   useEffect,
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { Dialog, DialogPortal } from "@/components/ui/dialog";
 import {
   ArrowDownToLine,
   Check,
@@ -393,6 +397,25 @@ export function DataTable<T>({
     </>
   );
 }
+const subscribeToNothing = () => () => {};
+/** True in the browser; false on the server and while the page hydrates. */
+function useInBrowser() {
+  return useSyncExternalStore(subscribeToNothing, () => true, () => false);
+}
+/** The dialog opens on the motion tokens: a fade and a rise of 8 px in --duration-slow, its backdrop fading in with it. */
+const modalMotion =
+  "transition-[opacity,translate] duration-(--duration-slow) ease-out data-starting-style:translate-y-2 data-starting-style:opacity-0 backdrop:transition-opacity backdrop:duration-(--duration-slow) backdrop:ease-out data-starting-style:backdrop:opacity-0 motion-reduce:transition-none motion-reduce:backdrop:transition-none";
+/**
+ * A dialog, on Base UI's Dialog (UI-04): Base UI names the dialog by its title, moves the focus in and back out, and
+ * sets the attributes the opening motion runs on.
+ *
+ * It is still a <dialog> element shown with showModal(), rendered where the page renders it. So it opens in the
+ * browser's top layer, above every stacking context and out of reach of an ancestor's transform, and the old rules
+ * keep styling it (about 118 of them select `dialog`, the dark ones through `.app-shell.theme-dark dialog`).
+ *
+ * The page decides when it closes, as before: Escape, the backdrop and the close button call `onClose`, and the dialog
+ * goes when the page stops rendering it. That is why it has no closing motion.
+ */
 export function Modal({
   title,
   children,
@@ -404,38 +427,74 @@ export function Modal({
   onClose: (event: React.SyntheticEvent) => void;
   closeDisabled?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
+  const inBrowser = useInBrowser();
+  // The dialog is portalled into this element, where the page renders it. Base UI reads the container before a ref
+  // would be attached, so the element is passed itself, once it exists.
+  const [host, setHost] = useState<HTMLSpanElement | null>(null);
+  const dialog = useRef<HTMLDialogElement | null>(null);
+  const attach = useCallback((node: HTMLElement | null) => {
+    dialog.current = node instanceof HTMLDialogElement ? node : null;
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
+  useEffect(() => () => dialog.current?.close(), []);
+  // On the server (and in tests that render to a string) the dialog is the plain markup it always was.
+  if (!inBrowser) {
+    return (
+      <dialog aria-label={title}>
+        <div className="modal-heading">
+          <h2>{title}</h2>
+          <button type="button" className="icon-btn" aria-label="Close dialog" disabled={closeDisabled} onClick={onClose}>
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </dialog>
+    );
+  }
   return (
-    <dialog
-      ref={ref}
-      onCancel={(e) => {
-        if (closeDisabled) e.preventDefault();
-        else onClose(e);
-      }}
-      onClick={(e) => {
-        if (!closeDisabled && e.target === ref.current) onClose(e);
-      }}
-      aria-label={title}
-    >
-      <div className="modal-heading">
-        <h2>{title}</h2>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Close dialog"
-          disabled={closeDisabled}
-          onClick={onClose}
-        >
-          <X size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
+    <span ref={setHost} style={{ display: "contents" }}>
+      {/* modal={false}: showModal() already makes the page inert and keeps the focus in the dialog. Base UI's own
+          modal mode would also set aria-hidden on the whole page, which the native dialog does not do. */}
+      {host && <Dialog open modal={false}>
+        <DialogPortal container={host}>
+          <DialogPrimitive.Popup
+            ref={attach}
+            // The browser places the focus as it always did: on an autoFocus field, else the first one it can take.
+            initialFocus={false}
+            render={
+              <dialog
+                onCancel={(e) => {
+                  // Escape: the page decides. The dialog never closes by itself while the page still renders it.
+                  e.preventDefault();
+                  if (!closeDisabled) onClose(e);
+                }}
+                onClose={() => {
+                  // The browser closes a dialog itself on a second Escape it may not refuse; show it again while it is here.
+                  const node = dialog.current;
+                  if (node?.isConnected && !node.open) node.showModal();
+                }}
+              />
+            }
+            className={modalMotion}
+            onClick={(e: React.MouseEvent) => {
+              if (!closeDisabled && e.target === dialog.current) onClose(e);
+            }}
+          >
+            <div className="modal-heading">
+              <DialogPrimitive.Title>{title}</DialogPrimitive.Title>
+              <DialogPrimitive.Close
+                render={<button type="button" className="icon-btn" aria-label="Close dialog" />}
+                disabled={closeDisabled}
+                onClick={onClose}
+              >
+                <X size={20} />
+              </DialogPrimitive.Close>
+            </div>
+            {children}
+          </DialogPrimitive.Popup>
+        </DialogPortal>
+      </Dialog>}
+    </span>
   );
 }
 export function Field({
