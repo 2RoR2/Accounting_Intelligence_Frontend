@@ -20,3 +20,6 @@ export const ROUTES_BEFORE_UI06 = [
   "/workspace/ledger", "/workspace/money-in", "/workspace/money-out", "/workspace/profile", "/workspace/records",
   "/workspace/reports", "/workspace/today", "/workspace/upload",
 ];
+/** Pages added by later packages, each with its own page file. FE-01: the local admin's agent console (the
+ *  accountant's /workspace/agents is served by the catch-all, so it adds no page file). */
+export const ROUTES_ADDED_AFTER_UI06 = ["/company/agents"];

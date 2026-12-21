@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { isAllowedWorkspaceRoute } from "../src/lib/constants/routes";
-import { ROUTES_BEFORE_UI06 } from "./ui06-route-list";
+import { ROUTES_ADDED_AFTER_UI06, ROUTES_BEFORE_UI06 } from "./ui06-route-list";
 
 /** The address of each page.tsx under src/app: route groups "(name)" and private folders "_name" are not in it. */
 function servedRoutes(dir = join(process.cwd(), "src", "app"), segments: string[] = []): string[] {
@@ -25,9 +25,10 @@ function servedRoutes(dir = join(process.cwd(), "src", "app"), segments: string[
   return routes;
 }
 
-test("every page address from before UI-06 is still served, and no page was added", () => {
+test("every page address from before UI-06 is still served, and no page was added by accident", () => {
   assert.equal(ROUTES_BEFORE_UI06.length, 80);
-  assert.deepEqual(servedRoutes().sort(), [...ROUTES_BEFORE_UI06].sort());
+  // A later package adds its page to ROUTES_ADDED_AFTER_UI06 on purpose (FE-01: /company/agents).
+  assert.deepEqual(servedRoutes().sort(), [...ROUTES_BEFORE_UI06, ...ROUTES_ADDED_AFTER_UI06].sort());
 });
 
 test("no two pages claim the same address (a page moved into a group must leave its old folder)", () => {

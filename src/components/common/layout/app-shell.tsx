@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Sun,
+  Bot,
   Users,
   UserRound,
   X,
@@ -82,6 +83,7 @@ const adminNav = [
 export const NAV_ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, // overview of the business
   "ai-inbox": Inbox, // things the AI wants you to look at (count badge)
+  agents: Bot, // FE-01: what the agents proposed and why (read-only)
   documents: FileScan, // capture and review what the client sends
   sales: Receipt, // what the business issues to customers
   purchases: ShoppingCart, // what the business buys from suppliers
