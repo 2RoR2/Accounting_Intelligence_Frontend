@@ -11,9 +11,11 @@ export const WORKSPACE_PAGES: Record<string, ReadonlySet<string>> = {
   "approvals", "contacts", "reconciliation",
   "records", "users", "validation-overview", "validation-rules", "reports", "insights", "audit", "evaluation",
   "settings", "profile", "money-in", "money-out", "ledger", "bank-accounts",
-  "sales", "purchases", "bank-entries", "catalog", "myinvois", "ai-inbox", "close", "collections"
+  "sales", "purchases", "bank-entries", "catalog", "myinvois", "ai-inbox", "close", "collections",
+  // FE-01: the agent console (Activity, Shadow report, Tier map). Read-only; the backend refuses a Super Admin.
+  "agents",
 ]),
-  workspace: new Set(["ai-inbox", "insights", "today", "dashboard","evaluation", "documents", "upload", "exceptions", "contacts", "records", "reports", "settings", "help", "profile", "money-in", "money-out", "reconciliation", "ledger", "bank-accounts", "sales", "purchases", "bank-entries", "catalog", "close", "collections"]),
+  workspace: new Set(["ai-inbox", "insights", "today", "dashboard","evaluation", "documents", "upload", "exceptions", "contacts", "records", "reports", "settings", "help", "profile", "money-in", "money-out", "reconciliation", "ledger", "bank-accounts", "sales", "purchases", "bank-entries", "catalog", "close", "collections", "agents"]),
 };
 const DETAIL_PAGES = new Set(["documents", "records", "tenants", "contacts", "sales", "purchases", "bank-entries"]);
 export const isPublicRoute = (path: string[]) => path.length === 1 && PUBLIC_ROUTES.has(path[0]);

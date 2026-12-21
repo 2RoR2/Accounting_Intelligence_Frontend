@@ -6,7 +6,7 @@
  */
 export type NavIcon =
   | "dashboard" | "ai-inbox" | "documents" | "sales" | "purchases" | "bank" | "accounting" | "month-end"
-  | "reports" | "insights" | "contacts" | "admin" | "settings";
+  | "reports" | "insights" | "contacts" | "admin" | "settings" | "agents";
 export interface NavItem {
   label: string;
   /** Second path segment, e.g. "documents" in /company/documents. */
@@ -77,8 +77,14 @@ const REPORTS: NavItem = { label: "Reports", page: "reports", icon: "reports", c
   leaf("Performance evaluation", "evaluation"),
 ] };
 
+/**
+ * FE-01: the agent console, for the local admin and the accountant whether or not the assistant is on (the agent
+ * routes do not depend on AI_ASSIST). Read-only: it shows what agents proposed and why.
+ */
+const AGENTS: NavItem = { label: "Agents", page: "agents", icon: "agents" };
+
 const SECTIONS: NavSection[] = [
-  { label: "Home", items: [DASHBOARD] },
+  { label: "Home", items: [DASHBOARD, AGENTS] },
   { label: "Capture and review", items: [DOCUMENTS] },
   { label: "Sales, purchases and bank", items: [SALES, PURCHASES, BANK] },
   { label: "Books and month-end", items: [ACCOUNTING, MONTH_END] },
@@ -109,8 +115,8 @@ const INSIGHTS: NavItem = { label: "Insights", page: "insights", icon: "insights
 export function jobNavigation(role?: string, ai = false): NavSection[] {
   if (role !== "LOCAL_ADMIN" && !ai) return SECTIONS;
   const sections = SECTIONS.map((section) => {
-    // AI Inbox sits right under Dashboard; Insights right after Reports.
-    if (ai && section.label === "Home") return { ...section, items: [...section.items, AI_INBOX] };
+    // AI Inbox sits right under Dashboard (Agents after it); Insights right after Reports.
+    if (ai && section.label === "Home") return { ...section, items: [DASHBOARD, AI_INBOX, ...section.items.slice(1)] };
     if (ai && section.label === "Reports and insights") return { ...section, items: [...section.items, INSIGHTS] };
     return section;
   });

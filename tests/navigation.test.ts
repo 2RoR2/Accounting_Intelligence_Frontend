@@ -12,7 +12,8 @@ const children = (group: string) => topLevel.find((item) => item.label === group
 test("the menu follows the accountant's day, in sections (29 Nov nav cleanup)", () => {
   assert.deepEqual(menu.map(({ label }) => label), ["Home", "Capture and review", "Sales, purchases and bank", "Books and month-end",
     "Reports and insights", "Contacts", "Settings"]);
-  assert.deepEqual(topLevel.map(({ label }) => label), ["Dashboard", "Documents", "Sales", "Purchases", "Bank", "Accounting", "Month-end", "Reports", "Contacts", "Settings"]);
+  // FE-01 added Agents (the agent console) under Dashboard.
+  assert.deepEqual(topLevel.map(({ label }) => label), ["Dashboard", "Agents", "Documents", "Sales", "Purchases", "Bank", "Accounting", "Month-end", "Reports", "Contacts", "Settings"]);
   assert.deepEqual(children("Documents"), ["Upload & capture", "All documents", "To review", "Exceptions", "Approved records"]);
   assert.deepEqual(children("Sales"), ["Quotations", "Sales orders", "Delivery orders", "Invoices", "Credit notes", "Debit notes",
     "Payments received", "Collections"]);
@@ -150,7 +151,7 @@ test("the highlighted entry follows the page", () => {
 test("the local admin's menu has an Admin group with the approval queue (24 Nov demo: approve could not be found)", () => {
   const admin = jobNavigation("LOCAL_ADMIN");
   const top = navTopLevel(admin).map(({ label }) => label);
-  assert.deepEqual(top, ["Dashboard", "Documents", "Sales", "Purchases", "Bank", "Accounting", "Month-end", "Reports", "Contacts", "Admin", "Settings"]);
+  assert.deepEqual(top, ["Dashboard", "Agents", "Documents", "Sales", "Purchases", "Bank", "Accounting", "Month-end", "Reports", "Contacts", "Admin", "Settings"]);
   assert.equal(admin.at(-2)?.label, "Company admin");
   const group = navTopLevel(admin).find(({ label }) => label === "Admin");
   assert.deepEqual(group?.children?.map(({ label }) => label), ["Approval queue", "Users & roles", "Check rules", "Audit trail", "System"]);
@@ -163,11 +164,11 @@ test("the local admin's menu has an Admin group with the approval queue (24 Nov 
 test("with the assistant on, AI Inbox sits under Dashboard and Insights after Reports; no page left the menu", () => {
   for (const role of ["ACCOUNTANT", "LOCAL_ADMIN"] as const) {
     const sections = jobNavigation(role, true);
-    assert.deepEqual(sections[0].items.map(({ label }) => label), ["Dashboard", "AI Inbox"]);
+    assert.deepEqual(sections[0].items.map(({ label }) => label), ["Dashboard", "AI Inbox", "Agents"]);
     assert.deepEqual(sections.find(({ label }) => label === "Reports and insights")?.items.map(({ label }) => label), ["Reports", "Insights"]);
     // Every page the menu opened before the 29 Nov cleanup is still in it.
     const hrefs = navLeaves(sections).map((item) => navHref("x", item));
-    for (const page of ["dashboard", "ai-inbox", "insights", "close", "upload", "documents", "documents?lane=to-review", "exceptions", "records",
+    for (const page of ["dashboard", "ai-inbox", "agents", "insights", "close", "upload", "documents", "documents?lane=to-review", "exceptions", "records",
       "collections", "ledger?section=accounts", "ledger?section=journals", "ledger?section=general", "ledger?section=periods",
       // Bare "reports" (the old Financial reports) left the menu in audit R2: it redirects to the catalog.
       "reports?view=catalog", "reports?view=business-summary", "reports?view=month-pack", "evaluation", "contacts", "settings"]) {
