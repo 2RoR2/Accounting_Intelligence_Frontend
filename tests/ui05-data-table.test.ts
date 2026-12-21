@@ -107,9 +107,11 @@ test("the new options render: a sort button with aria-sort, page sizes, compact 
       allLabel: "Select all",
       label: (row) => `Select ${row.name}`,
       canSelect: (row) => row.id !== "r3",
+      onClear: () => {},
       actions: createElement("button", { type: "button" }, "Act"),
     },
   });
+  assert.match(full, /Clear selection/);
   assert.match(full, /aria-sort="none"[^>]*><button type="button"[^>]*>Name/);
   assert.match(full, /Rows per page<select/);
   assert.match(full, /class="table-scroll [^"]*density-compact"/);
@@ -118,6 +120,23 @@ test("the new options render: a sort button with aria-sort, page sizes, compact 
   // A row that may not be picked has no box; only one box is in the Tab order.
   assert.doesNotMatch(full, /Select Synthetic 3"/);
   assert.equal((full.match(/data-select-key="[^"]+"[^>]*tabindex="0"|tabindex="0"[^>]*data-select-key/g) ?? []).length, 1);
+});
+
+test("with selection on but nothing picked, the bar and its actions are not rendered; select-all still is", () => {
+  const none = html({
+    selection: {
+      selected: new Set(),
+      onToggle: () => {},
+      onToggleAll: () => {},
+      allSelected: false,
+      allLabel: "Select all",
+      label: (row) => `Select ${row.name}`,
+      onClear: () => {},
+      actions: createElement("button", { type: "button" }, "Act"),
+    },
+  });
+  assert.doesNotMatch(none, /data-table-bulk-bar|>Act<|Clear selection/);
+  assert.match(none, /aria-label="Select all"/);
 });
 
 test("the row fade uses @starting-style classes, the duration token and stops with reduced motion", () => {

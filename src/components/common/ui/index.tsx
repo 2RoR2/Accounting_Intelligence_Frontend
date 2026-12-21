@@ -375,7 +375,7 @@ export interface DataTableSelection<T> {
   disabled?: (row: T, checked: boolean) => boolean;
   allDisabled?: boolean;
   onClear?: () => void;
-  /** The bar's buttons; each acts on the rows the caller holds as picked. */
+  /** The bar's buttons; each acts on the rows the caller holds as picked. The bar shows only while one is picked. */
   actions: ReactNode;
 }
 export function DataTable<T>({
@@ -469,11 +469,12 @@ export function DataTable<T>({
 
   return (
     <>
-      {selection && (
+      {/* The bar is there only while rows are picked, so its actions cannot run on none; select-all is in the header. */}
+      {selection && picked > 0 && (
         <div className="filter-bar" role="group" aria-label="Selected rows" data-slot="data-table-bulk-bar">
           <span role="status">{picked} selected</span>
           {selection.actions}
-          {selection.onClear && picked > 0 && (
+          {selection.onClear && (
             <button type="button" className="btn small" onClick={selection.onClear}>Clear selection</button>
           )}
         </div>

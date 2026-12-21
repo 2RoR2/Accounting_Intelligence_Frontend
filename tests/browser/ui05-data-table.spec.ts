@@ -147,6 +147,9 @@ test("sorting, the page size and paging never change which rows the bar's action
 
   // Select all takes the first 100 rows of the list, whatever page is shown, and the rest of the boxes stop.
   await page.getByRole("button", { name: "Clear selection" }).click();
+  // With nothing picked the bar is gone, so its action cannot run on none.
+  await expect(page.locator('[data-slot="data-table-bulk-bar"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark selected" })).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Select all (first 100)" }).check();
   await expect(page.getByRole("status")).toHaveText("100 selected");
   await page.getByRole("button", { name: "Next page" }).click();
@@ -165,8 +168,12 @@ test("the header stays in view while the rows scroll, and compact density makes 
   await region.evaluate((el) => { el.scrollTop = 600; });
   const regionBox = (await region.boundingBox())!;
   const after = (await head.boundingBox())!;
-  expect(Math.round(after.y)).toBe(Math.round(regionBox.y));
+  // The header sits at the top of the scrolled region (to a pixel: borders round differently), and the first row
+  // has gone up under it.
   expect(before).not.toBeNull();
+  expect(Math.abs(after.y - regionBox.y)).toBeLessThanOrEqual(1.5);
+  const firstRow = (await page.locator("tbody tr").first().boundingBox())!;
+  expect(firstRow.y).toBeLessThan(regionBox.y);
 
   const rowHeight = () => page.locator("tbody tr").first().evaluate((el) => el.getBoundingClientRect().height);
   const comfortable = await rowHeight();

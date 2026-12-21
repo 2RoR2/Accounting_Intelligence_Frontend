@@ -2,10 +2,14 @@
  * UI-05: selection and the bulk bar on a real calling screen. Approved records opened from the Today tile
  * ("posting=to-post") let a company admin pick records and post them as journals in one request. The table now draws
  * the checkboxes, the select-all box and the bar; these tests check that the request carries exactly the records the
- * person picked, because a bulk action that picks the wrong rows is the main risk of the rebuild:
- *   - picks on two pages, with paging back and forth in between: the POST names exactly those records;
- *   - a filter drops the picks (the selection belongs to the list it was made in), and select-all takes the rows shown;
- *   - the keyboard alone (Tab, arrow keys, Space) picks rows.
+ * person picked, because a bulk action that picks the wrong rows is the main risk of the rebuild. Each test checks the
+ * ids in the request, not only how many:
+ *   - picks, then a sort, then more picks: the order changes, the picks do not;
+ *   - a filter that hides some picks clears the whole selection (the selection belongs to the list it was made in,
+ *     useBulkSelection), so a row the person can no longer see is never posted; select-all takes the rows shown;
+ *   - picks carry across pages; select-all takes the first 100 rows of the filtered list, whatever page is shown;
+ *   - "Clear selection" empties it, the bar and its button go, and nothing can be posted;
+ *   - the keyboard alone (arrow keys, Home, End, Space) picks rows.
  *
  * The backend is a fake inside the page (page.route) answering from ui-baseline.fixtures.ts, with the records list
  * replaced by 20 synthetic records below: synthetic data only, no backend or database.
@@ -71,9 +75,13 @@ async function open(page: Page) {
 }
 
 const bar = (page: Page) => page.locator('[data-slot="data-table-bulk-bar"]');
-// The records table's own pager (the page has a second table, the exports list, with its own).
-const pager = (page: Page) => bar(page).locator("xpath=following-sibling::div[contains(concat(' ', @class, ' '), ' pagination ')][1]");
+// The records table's own pager, right after its scroll region (the page has a second table, the exports list).
+const pager = (page: Page) => page.locator(".table-scroll:has(input[data-select-key]) + .pagination");
 const box = (page: Page, code: string) => page.getByRole("checkbox", { name: `Select ${code}` });
+const sorted = (ids: readonly string[]) => [...ids].sort();
+const ids = (...codes: string[]) => sorted(codes.map(id));
+const shownCodes = (page: Page) => page.locator("tbody input[data-select-key]").evaluateAll((boxes) =>
+  boxes.map((input) => (input.getAttribute("aria-label") ?? "").replace("Select ", "")));
 
 /** Presses "Post selected", checks the confirm box's count and confirms. */
 async function post(page: Page, count: number) {
@@ -84,18 +92,73 @@ async function post(page: Page, count: number) {
   await expect(dialog).toHaveCount(0);
 }
 
-test("picks on two pages survive paging, and the post names exactly those records", async ({ page }) => {
+test("picks, then a sort, then more picks: the post names exactly the picked records", async ({ page }) => {
   const { posts, problems } = await open(page);
-  await expect(bar(page).getByRole("status")).toHaveText("0 selected");
-  await expect(bar(page).getByRole("button", { name: "Post selected" })).toBeDisabled();
+  // Nothing picked: no bar, so nothing to post.
+  await expect(bar(page)).toHaveCount(0);
 
+  await box(page, "REC-0002").check();
+  await box(page, "REC-0005").check();
+  await expect(bar(page).getByRole("status")).toHaveText("2 selected");
+
+  // Sort by total, highest first: the rows move, the picks stay with their records. The totals are fixed
+  // (records() above), so page 1 is REC-0004, 0008, 0012, 0016, 0020, 0001, 0005, 0009 and REC-0002 moves to page 2.
+  const total = page.getByRole("columnheader", { name: "Total" });
+  await total.getByRole("button").click();
+  await total.getByRole("button").click();
+  await expect(total).toHaveAttribute("aria-sort", "descending");
+  expect(await shownCodes(page)).toEqual(["REC-0004", "REC-0008", "REC-0012", "REC-0016", "REC-0020", "REC-0001", "REC-0005", "REC-0009"]);
+  await expect(box(page, "REC-0005")).toBeChecked();
+  await expect(box(page, "REC-0004")).not.toBeChecked();
+  await box(page, "REC-0004").check();
+  await box(page, "REC-0005").uncheck();
+  await pager(page).getByRole("button", { name: "Next page" }).click();
+  await expect(box(page, "REC-0002")).toBeChecked();
+  const expected = ["REC-0002", "REC-0004"];
+  await expect(bar(page).getByRole("status")).toHaveText("2 selected");
+
+  await post(page, expected.length);
+  expect(posts).toHaveLength(1);
+  expect(sorted(posts[0])).toEqual(ids(...expected));
+  // After the post the selection is cleared and the bar is gone.
+  await expect(bar(page)).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test("a filter that hides some picks clears the selection; select-all then takes only the rows shown", async ({ page }) => {
+  const { posts, problems } = await open(page);
+  // REC-0002 stays visible under the filter below (even numbers: SUPPLIERS[0]); REC-0003 is hidden by it.
+  await box(page, "REC-0002").check();
+  await box(page, "REC-0003").check();
+  await expect(bar(page).getByRole("status")).toHaveText("2 selected");
+
+  await page.getByLabel("Suppliers").selectOption(SUPPLIERS[0]);
+  await expect(box(page, "REC-0003")).toHaveCount(0);
+  // The whole selection is cleared, the visible pick too, so the action cannot reach the hidden row.
+  await expect(bar(page)).toHaveCount(0);
+  await expect(box(page, "REC-0002")).not.toBeChecked();
+
+  // Select-all takes the 10 rows the filter shows, on both of its pages.
+  await page.getByRole("checkbox", { name: /^Select all/ }).check();
+  await expect(bar(page).getByRole("status")).toHaveText("10 selected");
+  await pager(page).getByRole("button", { name: "Next page" }).click();
+  await expect(box(page, "REC-0018")).toBeChecked();
+
+  await post(page, 10);
+  const shown = RECORDS.filter((record) => record.supplier === SUPPLIERS[0]).map((record) => record.id as string);
+  expect(posts).toHaveLength(1);
+  expect(sorted(posts[0])).toEqual(sorted(shown));
+  // None of the other supplier's records, REC-0003 among them.
+  expect(posts[0]).not.toContain(id("REC-0003"));
+  expect(problems).toEqual([]);
+});
+
+test("picks carry across pages, and the post names exactly those records", async ({ page }) => {
+  const { posts, problems } = await open(page);
   await box(page, "REC-0002").check();
   await box(page, "REC-0005").check();
   await pager(page).getByRole("button", { name: "Next page" }).click();
   await box(page, "REC-0011").check();
-  await expect(bar(page).getByRole("status")).toHaveText("3 selected");
-
-  // Paging changes what is shown, not what is picked.
   await pager(page).getByRole("button", { name: "Next page" }).click();
   await box(page, "REC-0017").check();
   await pager(page).getByRole("button", { name: "Previous page" }).click();
@@ -107,29 +170,30 @@ test("picks on two pages survive paging, and the post names exactly those record
 
   await post(page, 3);
   expect(posts).toHaveLength(1);
-  expect(new Set(posts[0])).toEqual(new Set([id("REC-0002"), id("REC-0011"), id("REC-0017")]));
-  expect(posts[0]).toHaveLength(3);
-  // After the post the selection is cleared.
-  await expect(bar(page).getByRole("status")).toHaveText("0 selected");
+  expect(sorted(posts[0])).toEqual(ids("REC-0002", "REC-0011", "REC-0017"));
   expect(problems).toEqual([]);
 });
 
-test("a filter drops the picks, and select-all takes only the rows the filter shows", async ({ page }) => {
+test("Clear selection empties it, the bar goes, and nothing can be posted", async ({ page }) => {
   const { posts, problems } = await open(page);
   await box(page, "REC-0001").check();
-  await box(page, "REC-0002").check();
+  await pager(page).getByRole("button", { name: "Next page" }).click();
+  await box(page, "REC-0012").check();
   await expect(bar(page).getByRole("status")).toHaveText("2 selected");
 
-  await page.getByLabel("Suppliers").selectOption(SUPPLIERS[0]);
-  await expect(bar(page).getByRole("status")).toHaveText("0 selected");
-  await page.getByRole("checkbox", { name: /^Select all/ }).check();
-  await expect(bar(page).getByRole("status")).toHaveText("10 selected");
+  await bar(page).getByRole("button", { name: "Clear selection" }).click();
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Post selected" })).toHaveCount(0);
+  await expect(box(page, "REC-0012")).not.toBeChecked();
+  await pager(page).getByRole("button", { name: "Previous page" }).click();
+  await expect(box(page, "REC-0001")).not.toBeChecked();
+  await page.waitForTimeout(500);
+  expect(posts).toEqual([]);
 
-  await post(page, 10);
-  const shown = RECORDS.filter((record) => record.supplier === SUPPLIERS[0]).map((record) => record.id);
-  expect(posts).toHaveLength(1);
-  expect(new Set(posts[0])).toEqual(new Set(shown));
-  expect(posts[0]).toHaveLength(10);
+  // A new pick after clearing posts only itself.
+  await box(page, "REC-0004").check();
+  await post(page, 1);
+  expect(posts).toEqual([[id("REC-0004")]]);
   expect(problems).toEqual([]);
 });
 
@@ -150,5 +214,5 @@ test("the keyboard alone picks rows: one box in the Tab order, arrows move, Spac
   expect(tabbable).toBe(1);
   await expect(bar(page).getByRole("status")).toHaveText("3 selected");
   await post(page, 3);
-  expect(new Set(posts[0])).toEqual(new Set([id("REC-0001"), id("REC-0003"), id("REC-0008")]));
+  expect(sorted(posts[0])).toEqual(ids("REC-0001", "REC-0003", "REC-0008"));
 });

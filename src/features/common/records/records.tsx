@@ -94,6 +94,12 @@ export function RecordDetail({
   );
 }
 
+/** A record's total as a number to sort by; a missing or unreadable total sorts last. */
+export function recordTotal(value: unknown): number | undefined {
+  const total = Number(String(value ?? "").replace(/,/g, ""));
+  return value === undefined || value === null || value === "" || Number.isNaN(total) ? undefined : total;
+}
+
 export function RecordsPage({
   user,
   tenantId,
@@ -424,6 +430,7 @@ export function RecordsPage({
               allDisabled: posting || !eligible.length,
               label: (record) => `Select ${record.code || record.id}`,
               disabled: (_record, checked) => posting || !currentList || (selection.atLimit && !checked),
+              onClear: posting ? undefined : selection.clear,
               actions: (
                 <button className="btn primary" type="button" disabled={posting || !selection.ids.length} onClick={() => {
                   setPostError("");
@@ -452,16 +459,20 @@ export function RecordsPage({
               {
                 label: "Supplier",
                 render: (r) => (r.extraction.fields.supplier?.value ?? ""),
+                // UI-05: sorting is on where records are picked for posting; the other record lists stay as they were.
+                sortValue: canPost ? (r) => r.extraction.fields.supplier?.value : undefined,
               },
               {
                 label: "Invoice date",
                 render: (r) => (r.extraction.fields.date?.value ?? ""),
+                sortValue: canPost ? (r) => r.extraction.fields.date?.value : undefined,
               },
               {
                 label: "Total",
                 render: (r) => (
                   <strong>{money((r.extraction.fields.total?.value ?? ""))}</strong>
                 ),
+                sortValue: canPost ? (r) => recordTotal(r.extraction.fields.total?.value) : undefined,
               },
               {
                 label: "Currency",
