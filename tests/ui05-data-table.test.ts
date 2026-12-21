@@ -1,0 +1,130 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { renderToStaticMarkup } from "react-dom/server";
+import React, { createElement } from "react";
+import { DataTable, type Column } from "../src/components/common/ui";
+import {
+  DEFAULT_PAGE_SIZE,
+  FADE_ROWS,
+  clampPage,
+  columnDefs,
+  columnKey,
+  compareSortValues,
+  nextFocusIndex,
+  pageAfterResize,
+  sameKeys,
+} from "../src/components/common/ui/data-table-model";
+
+// UI-05: DataTable on TanStack Table 9. The pure rules behind it, and its server-rendered markup.
+
+type Row = { id: string; name: string; amount: number };
+const rows: Row[] = Array.from({ length: 20 }, (_, index) => ({ id: `r${index + 1}`, name: `Synthetic ${index + 1}`, amount: index * 10 }));
+const columns: Column<Row>[] = [
+  { label: "Name", render: (row) => row.name, sortValue: (row) => row.name },
+  { label: "Amount", render: (row) => String(row.amount) },
+];
+// tsx compiles JSX with the classic runtime; the shared UI kit relies on Next's automatic one.
+(globalThis as { React?: typeof React }).React = React;
+const html = (props: Partial<Parameters<typeof DataTable<Row>>[0]> = {}) =>
+  renderToStaticMarkup(createElement(DataTable<Row>, { columns, rows, rowKey: (row) => row.id, ...props }));
+
+test("pages: eight rows a page by default, the page kept inside the pages that exist", () => {
+  assert.equal(DEFAULT_PAGE_SIZE, 8);
+  assert.equal(clampPage(0, 0, 8), 0);
+  assert.equal(clampPage(5, 20, 8), 2);
+  assert.equal(clampPage(-1, 20, 8), 0);
+  assert.equal(clampPage(1, 9, 8), 1);
+  // A bigger page keeps the first row the reader was looking at on screen.
+  assert.equal(pageAfterResize(3, 8, 25), 0);
+  assert.equal(pageAfterResize(4, 8, 25), 1);
+  assert.equal(pageAfterResize(1, 25, 8), 3);
+});
+
+test("sorting: numbers by size, text in reading order with numbers inside it by size", () => {
+  assert.ok(compareSortValues(2, 10) < 0);
+  assert.ok(compareSortValues("INV-2", "INV-10") < 0);
+  assert.ok(compareSortValues("apple", "Banana") < 0);
+  assert.equal(compareSortValues("a", "A"), 0);
+  const order = ["2026-12-01", "2026-01-15", "2026-06-30"].sort(compareSortValues);
+  assert.deepEqual(order, ["2026-01-15", "2026-06-30", "2026-12-01"]);
+});
+
+test("column definitions follow the labels and the sortable columns, not the render functions", () => {
+  const key = columnKey(columns);
+  assert.equal(key, columnKey([{ ...columns[0], render: () => "other" }, columns[1]]));
+  assert.notEqual(key, columnKey([columns[0], { ...columns[1], sortValue: (row: Row) => row.amount }]));
+  const defs = columnDefs(key, { columns });
+  assert.equal(defs.length, 2);
+  assert.equal((defs[0] as { enableSorting?: boolean }).enableSorting, true);
+  assert.equal((defs[1] as { enableSorting?: boolean }).enableSorting, false);
+  // An empty sort value is read as missing, so it goes last either way.
+  const accessor = (defs[0] as unknown as { accessorFn: (row: unknown) => unknown }).accessorFn;
+  const empty = columnDefs(columnKey([{ label: "Due", render: () => "", sortValue: () => "" }]), {
+    columns: [{ label: "Due", render: () => "", sortValue: () => "" }],
+  })[0] as unknown as { accessorFn: (row: unknown) => unknown; sortUndefined: string };
+  assert.equal(accessor(rows[0]), "Synthetic 1");
+  assert.equal(empty.accessorFn({}), undefined);
+  assert.equal(empty.sortUndefined, "last");
+});
+
+test("the fade arms only when the set of rows changes, and covers ten rows", () => {
+  assert.equal(FADE_ROWS, 10);
+  assert.equal(sameKeys(new Set(["a", "b"]), ["b", "a"]), true);
+  assert.equal(sameKeys(new Set(["a", "b"]), ["a"]), false);
+  assert.equal(sameKeys(new Set(["a", "b"]), ["a", "c"]), false);
+  assert.equal(sameKeys(new Set(["a"]), ["a", "a"]), true);
+});
+
+test("the arrow keys, Home and End move between the row boxes and stop at the ends", () => {
+  assert.equal(nextFocusIndex("ArrowDown", 0, 3), 1);
+  assert.equal(nextFocusIndex("ArrowDown", 2, 3), 2);
+  assert.equal(nextFocusIndex("ArrowUp", 0, 3), 0);
+  assert.equal(nextFocusIndex("Home", 2, 3), 0);
+  assert.equal(nextFocusIndex("End", 0, 3), 2);
+  assert.equal(nextFocusIndex("Enter", 0, 3), undefined);
+  assert.equal(nextFocusIndex("ArrowDown", 0, 0), undefined);
+});
+
+test("without the new options the table renders as before: 8 rows, no sort, size, selection or bar", () => {
+  const plain = html({ columns: columns.map(({ label, render }) => ({ label, render })) });
+  assert.equal((plain.match(/<tr>/g) ?? []).length, 1 + 8);
+  assert.match(plain, /1–8<!-- --> <!-- -->of 20 results|1–8 of 20 results/);
+  assert.doesNotMatch(plain, /aria-sort|Rows per page|type="checkbox"|data-table-bulk-bar|density-compact/);
+  assert.match(plain, /<th scope="col">Name<\/th>/);
+  assert.ok(plain.includes('class="table-scroll [&amp;_th]:sticky [&amp;_th]:top-0 [&amp;_th]:z-2"'));
+});
+
+test("the new options render: a sort button with aria-sort, page sizes, compact density and selection", () => {
+  const full = html({
+    pageSizes: [8, 25],
+    density: "compact",
+    selection: {
+      selected: new Set(["r2"]),
+      onToggle: () => {},
+      onToggleAll: () => {},
+      allSelected: false,
+      allLabel: "Select all",
+      label: (row) => `Select ${row.name}`,
+      canSelect: (row) => row.id !== "r3",
+      actions: createElement("button", { type: "button" }, "Act"),
+    },
+  });
+  assert.match(full, /aria-sort="none"[^>]*><button type="button"[^>]*>Name/);
+  assert.match(full, /Rows per page<select/);
+  assert.match(full, /class="table-scroll [^"]*density-compact"/);
+  assert.match(full, /data-slot="data-table-bulk-bar"[^>]*><span role="status">1(<!-- -->)? selected/);
+  assert.match(full, /aria-label="Select Synthetic 2"[^>]*checked=""/);
+  // A row that may not be picked has no box; only one box is in the Tab order.
+  assert.doesNotMatch(full, /Select Synthetic 3"/);
+  assert.equal((full.match(/data-select-key="[^"]+"[^>]*tabindex="0"|tabindex="0"[^>]*data-select-key/g) ?? []).length, 1);
+});
+
+test("the row fade uses @starting-style classes, the duration token and stops with reduced motion", () => {
+  const source = readFileSync("src/components/common/ui/index.tsx", "utf8");
+  assert.match(source, /starting:translate-y-1 starting:opacity-0/);
+  assert.match(source, /duration-\(--duration-base\)/);
+  assert.match(source, /motion-reduce:transition-none/);
+  // Money is never moved by anything else: only rows that enter after a filter get the class.
+  assert.match(source, /fade\.current && rowIndex < FADE_ROWS/);
+});
