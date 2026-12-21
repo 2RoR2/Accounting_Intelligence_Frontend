@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -35,6 +36,8 @@ import {
 } from "lucide-react";
 import { documentStatusLabel, statusLabel, statusTone, type BadgeTone } from "@/lib/glossary";
 import { moneyClass, numericColumn } from "@/lib/figures";
+import { useTable, type PaginationState, type RowData } from "@tanstack/react-table";
+import { DEFAULT_PAGE_SIZE, clampPage, columnDefs, dataTableFeatures } from "./data-table-model";
 /** Badge tone from the shown text. Colours mean the same everywhere (styles/finance.css): green = matched/paid/posted,
  *  red = clay (exceptions, overdue, failures), amber = waiting, ai = AI-suggested, neutral = the rest. */
 export function badgeTone(text: string): BadgeTone {
@@ -341,9 +344,29 @@ export function DataTable<T>({
   rowKey: (row: T) => string;
   emptyMessage?: string;
 }) {
+  // UI-05: TanStack Table owns the row model and the page; the markup below is the same as before.
+  const pageSize = DEFAULT_PAGE_SIZE;
   const [page, setPage] = useState(0);
-  const pages = Math.max(1, Math.ceil(rows.length / 8));
-  const current = Math.min(page, pages - 1);
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  // A filter that leaves fewer pages keeps the reader on the last one, as before; the page is not reset to the first.
+  const current = clampPage(page, rows.length, pageSize);
+  const latest = useRef({ columns });
+  latest.current = { columns };
+  const labelKey = JSON.stringify(columns.map((c) => c.label));
+  // Rebuilt only when the labels change; the cells read the latest render functions through `latest`.
+  const defs = useMemo(() => columnDefs(JSON.parse(labelKey) as string[], latest.current), [labelKey]);
+  const pagination: PaginationState = { pageIndex: current, pageSize };
+  const table = useTable({
+    features: dataTableFeatures,
+    columns: defs,
+    // The caller's rows are any type; TanStack's own type for them is RowData. Only rowKey and render read them.
+    data: rows as unknown as RowData[],
+    getRowId: (row) => rowKey(row as T),
+    state: { pagination },
+    onPaginationChange: (updater) => setPage((typeof updater === "function" ? updater(pagination) : updater).pageIndex),
+    autoResetPageIndex: false,
+  });
+  const pageRows = table.getRowModel().rows;
   return (
     <>
       <div
@@ -367,14 +390,14 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {rows.slice(current * 8, current * 8 + 8).map((row) => (
-              <tr key={rowKey(row)}>
-                {columns.map((c) => (
+            {pageRows.map((row) => (
+              <tr key={row.id}>
+                {row.getAllCells().map((cell, index) => (
                   <td
-                    className={columnClass(c)}
-                    key={c.label}
+                    className={columns[index] && columnClass(columns[index])}
+                    key={columns[index]?.label ?? cell.id}
                   >
-                    {c.render(row)}
+                    <table.FlexRender cell={cell} />
                   </td>
                 ))}
               </tr>
@@ -386,15 +409,15 @@ export function DataTable<T>({
       <div className="pagination">
         <span>
           {rows.length
-            ? `${current * 8 + 1}–${Math.min(current * 8 + 8, rows.length)}`
+            ? `${current * pageSize + 1}–${Math.min(current * pageSize + pageSize, rows.length)}`
             : "0"}{" "}
           of {rows.length} results
         </span>
         <div>
           <button
             aria-label="Previous page"
-            disabled={current === 0}
-            onClick={() => setPage(current - 1)}
+            disabled={!table.getCanPreviousPage()}
+            onClick={() => table.previousPage()}
           >
             <ChevronLeft size={16} />
           </button>
@@ -403,8 +426,8 @@ export function DataTable<T>({
           </span>
           <button
             aria-label="Next page"
-            disabled={current === pages - 1}
-            onClick={() => setPage(current + 1)}
+            disabled={!table.getCanNextPage()}
+            onClick={() => table.nextPage()}
           >
             <ChevronRight size={16} />
           </button>
