@@ -13,10 +13,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { answer, USERS, type Role } from "./ui-baseline.fixtures";
+import type { Role } from "./ui-baseline.fixtures";
+import { fakeBackend } from "./ui06-fake-backend";
 import { ROUTES_BEFORE_UI06 } from "../ui06-route-list";
 
-const NOW = new Date("2026-12-15T01:30:00Z");
 const FILE = join(__dirname, "ui06-navigation.json");
 const RECORD = process.env.UI06_RECORD === "1";
 const ROLES: Role[] = ["SUPER_ADMIN", "LOCAL_ADMIN", "ACCOUNTANT"];
@@ -42,29 +42,6 @@ function check(key: string, actual: unknown) {
   }
   expect(recorded[key], `${key} is missing from ui06-navigation.json`).toBeDefined();
   expect(actual, key).toEqual(recorded[key]);
-}
-
-async function fakeBackend(page: Page, role: Role | null, ai: boolean) {
-  await page.clock.setFixedTime(NOW);
-  await page.addInitScript(() => window.localStorage.setItem("accordai-theme", "light"));
-  await page.route("**/api/**", async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    const path = url.pathname.replace(/\/$/, "");
-    if (path === "/api/auth/me") {
-      return role ? route.fulfill({ json: USERS[role] }) : route.fulfill({ status: 401, json: { detail: "Not signed in." } });
-    }
-    // With the assistant off the backend refuses the AI pages, and the menu leaves them out.
-    if (!ai && (path === "/api/inbox" || path.startsWith("/api/insights"))) return route.fulfill({ status: 403, json: { detail: "AI assist is off." } });
-    let body: unknown = null;
-    try { body = request.postDataJSON(); } catch { body = request.postData(); }
-    const reply = answer({ method: request.method(), path, query: url.searchParams, body, role: role ?? undefined });
-    if (reply && typeof reply === "object" && "__raw" in reply) {
-      const raw = (reply as { __raw: { contentType: string; body: string | Buffer } }).__raw;
-      return route.fulfill({ contentType: raw.contentType, body: raw.body });
-    }
-    return route.fulfill({ json: reply ?? (request.method() === "GET" ? [] : {}) });
-  });
 }
 
 /** What a person can reach from the shell: links with their address, and buttons, in page order. */
