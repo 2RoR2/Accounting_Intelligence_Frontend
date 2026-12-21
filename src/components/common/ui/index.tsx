@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
@@ -27,7 +28,10 @@ import { Badge as BadgePart } from "@/components/ui/badge";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field as FieldPart, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import {
+  ArrowDown,
   ArrowDownToLine,
+  ArrowUp,
+  ArrowUpDown,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -36,8 +40,20 @@ import {
 } from "lucide-react";
 import { documentStatusLabel, statusLabel, statusTone, type BadgeTone } from "@/lib/glossary";
 import { moneyClass, numericColumn } from "@/lib/figures";
-import { useTable, type PaginationState, type RowData } from "@tanstack/react-table";
-import { DEFAULT_PAGE_SIZE, clampPage, columnDefs, dataTableFeatures } from "./data-table-model";
+import { useTable, type PaginationState, type RowData, type SortingState } from "@tanstack/react-table";
+import { cn } from "@/lib/utils";
+import {
+  DEFAULT_PAGE_SIZE,
+  FADE_ROWS,
+  clampPage,
+  columnDefs,
+  columnKey,
+  dataTableFeatures,
+  nextFocusIndex,
+  pageAfterResize,
+  sameKeys,
+  type SortValue,
+} from "./data-table-model";
 /** Badge tone from the shown text. Colours mean the same everywhere (styles/finance.css): green = matched/paid/posted,
  *  red = clay (exceptions, overdue, failures), amber = waiting, ai = AI-suggested, neutral = the rest. */
 export function badgeTone(text: string): BadgeTone {
@@ -326,6 +342,11 @@ export interface Column<T> {
   render: (row: T) => ReactNode;
   /** "right" for figures. Left out, a column whose label names an amount, count or percentage is right-aligned. */
   align?: "left" | "right";
+  /**
+   * UI-05: the value this column sorts by. Given, the header becomes a sort button (ascending, descending, then the
+   * list's own order); empty values go last either way. Left out, the column does not sort.
+   */
+  sortValue?: (row: T) => SortValue;
 }
 /** The class for a DataTable header or cell: action cells stick right, number columns align right. */
 export function columnClass<T>(column: Column<T>): string | undefined {
@@ -333,28 +354,77 @@ export function columnClass<T>(column: Column<T>): string | undefined {
   const right = column.align ? column.align === "right" : numericColumn(column.label);
   return right ? "num" : undefined;
 }
+/**
+ * UI-05: rows a person can pick for one action on all of them. The caller owns which keys are picked and what
+ * "select all" means (for example the first 100 rows that may be posted); the table draws the checkboxes, the
+ * select-all box in the header and the bar with the count and the caller's actions.
+ */
+export interface DataTableSelection<T> {
+  /** The keys (from `rowKey`) picked now. */
+  selected: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+  onToggleAll: () => void;
+  allSelected: boolean;
+  /** The select-all box's name, e.g. "Select all (first 100)". */
+  allLabel?: string;
+  /** The name of a row's box, e.g. "Select INV-0042". */
+  label: (row: T) => string;
+  /** A row that may not be picked shows no box. */
+  canSelect?: (row: T) => boolean;
+  /** A box shown but not usable now, e.g. while the action runs or at the limit. */
+  disabled?: (row: T, checked: boolean) => boolean;
+  allDisabled?: boolean;
+  onClear?: () => void;
+  /** The bar's buttons; each acts on the rows the caller holds as picked. */
+  actions: ReactNode;
+}
 export function DataTable<T>({
   columns,
   rows,
   rowKey,
   emptyMessage,
+  pageSizes,
+  density = "comfortable",
+  selection,
 }: {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
   emptyMessage?: string;
+  /** UI-05: the page sizes a person may choose ("Rows per page"); the first is the starting size. Left out: 8, fixed. */
+  pageSizes?: number[];
+  /** UI-05: "compact" draws shorter rows (the existing `density-compact` rule). */
+  density?: "comfortable" | "compact";
+  /** UI-05: a checkbox per row, a select-all box and a bar for actions on the picked rows. */
+  selection?: DataTableSelection<T>;
 }) {
-  // UI-05: TanStack Table owns the row model and the page; the markup below is the same as before.
-  const pageSize = DEFAULT_PAGE_SIZE;
+  // UI-05: TanStack Table owns the row model, the sort order and the page; the markup stays the app's own.
+  const sizes = pageSizes?.length ? pageSizes : [DEFAULT_PAGE_SIZE];
+  const [pageSize, setPageSize] = useState(sizes[0]);
   const [page, setPage] = useState(0);
+  const [sorting, setSorting] = useState<SortingState>([]);
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   // A filter that leaves fewer pages keeps the reader on the last one, as before; the page is not reset to the first.
   const current = clampPage(page, rows.length, pageSize);
   const latest = useRef({ columns });
   latest.current = { columns };
-  const labelKey = JSON.stringify(columns.map((c) => c.label));
-  // Rebuilt only when the labels change; the cells read the latest render functions through `latest`.
-  const defs = useMemo(() => columnDefs(JSON.parse(labelKey) as string[], latest.current), [labelKey]);
+  const shapeKey = columnKey(columns);
+  // Rebuilt only when the labels or the sortable columns change; cells read the latest functions through `latest`.
+  const defs = useMemo(() => columnDefs(shapeKey, latest.current), [shapeKey]);
+
+  // Rows fade in after a filter (plan 5.8): armed when the set of rows changes, not on the first render, and
+  // disarmed by sorting and paging, which stay still (docs/DESIGN_SYSTEM.md, motion rule 7). Only rows that enter
+  // the page run the CSS @starting-style transition; rows already shown do not move.
+  const keys = rows.map((row) => rowKey(row));
+  const seen = useRef<Set<string> | null>(null);
+  const fade = useRef(false);
+  if (seen.current === null) seen.current = new Set(keys);
+  else if (!sameKeys(seen.current, keys)) {
+    seen.current = new Set(keys);
+    fade.current = true;
+  }
+  const still = () => { fade.current = false; };
+
   const pagination: PaginationState = { pageIndex: current, pageSize };
   const table = useTable({
     features: dataTableFeatures,
@@ -362,46 +432,146 @@ export function DataTable<T>({
     // The caller's rows are any type; TanStack's own type for them is RowData. Only rowKey and render read them.
     data: rows as unknown as RowData[],
     getRowId: (row) => rowKey(row as T),
-    state: { pagination },
-    onPaginationChange: (updater) => setPage((typeof updater === "function" ? updater(pagination) : updater).pageIndex),
+    state: { pagination, sorting },
+    onPaginationChange: (updater) => {
+      still();
+      setPage((typeof updater === "function" ? updater(pagination) : updater).pageIndex);
+    },
+    onSortingChange: (updater) => {
+      still();
+      setSorting((now) => (typeof updater === "function" ? updater(now) : updater));
+      // A new order starts at its first page.
+      setPage(0);
+    },
     autoResetPageIndex: false,
+    enableMultiSort: false,
   });
   const pageRows = table.getRowModel().rows;
+  const headers = table.getHeaderGroups()[0]?.headers ?? [];
+
+  // Keyboard (UI-05): one row box is in the Tab order; the arrow keys, Home and End move between the boxes on the
+  // page and Space ticks the box, as a checkbox does.
+  const [focusKey, setFocusKey] = useState<string>();
+  const selectable = selection ? pageRows.filter((row) => selection.canSelect?.(row.original as T) ?? true) : [];
+  const tabKey = selectable.some((row) => row.id === focusKey) ? focusKey : selectable[0]?.id;
+  const body = useRef<HTMLTableSectionElement>(null);
+  const moveFocus = (event: KeyboardEvent<HTMLTableSectionElement>) => {
+    const target = event.target as HTMLElement;
+    if (!target.dataset.selectKey) return;
+    const boxes = Array.from(body.current?.querySelectorAll<HTMLInputElement>("input[data-select-key]") ?? []);
+    const next = nextFocusIndex(event.key, boxes.indexOf(target as HTMLInputElement), boxes.length);
+    if (next === undefined) return;
+    event.preventDefault();
+    boxes[next]?.focus();
+  };
+  const scrolls = pageSize > DEFAULT_PAGE_SIZE;
+  const picked = selection?.selected.size ?? 0;
+
   return (
     <>
+      {selection && (
+        <div className="filter-bar" role="group" aria-label="Selected rows" data-slot="data-table-bulk-bar">
+          <span role="status">{picked} selected</span>
+          {selection.actions}
+          {selection.onClear && picked > 0 && (
+            <button type="button" className="btn small" onClick={selection.onClear}>Clear selection</button>
+          )}
+        </div>
+      )}
       <div
-        className="table-scroll"
+        // The header row stays in view while the rows scroll (UI-05). It only shows once the region itself scrolls:
+        // page sizes above the default give it a height limit.
+        className={cn(
+          "table-scroll [&_th]:sticky [&_th]:top-0 [&_th]:z-2",
+          density === "compact" && "density-compact",
+          scrolls && "max-h-[70dvh] overflow-y-auto",
+        )}
         role="region"
         aria-label="Data table"
         tabIndex={0}
+        data-density={density}
       >
         <table>
           <thead>
             <tr>
-              {columns.map((c) => (
-                <th
-                  scope="col"
-                  className={columnClass(c)}
-                  key={c.label}
-                >
-                  {c.label}
+              {selection && (
+                <th scope="col" className="w-px">
+                  <input
+                    type="checkbox"
+                    aria-label={selection.allLabel ?? "Select all"}
+                    checked={selection.allSelected}
+                    disabled={selection.allDisabled || !rows.length}
+                    ref={(input) => { if (input) input.indeterminate = !selection.allSelected && picked > 0; }}
+                    onChange={selection.onToggleAll}
+                  />
                 </th>
-              ))}
+              )}
+              {columns.map((c, index) => {
+                const header = headers[index];
+                const sorted = header?.column.getIsSorted();
+                return (
+                  <th
+                    scope="col"
+                    className={columnClass(c)}
+                    key={c.label}
+                    aria-sort={c.sortValue ? (sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none") : undefined}
+                  >
+                    {c.sortValue && header ? (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 [letter-spacing:inherit] [text-transform:inherit] hover:text-ink focus-visible:shadow-focus"
+                        onClick={header.column.getToggleSortingHandler()}
+                      >
+                        {c.label}
+                        {sorted === "asc" ? <ArrowUp size={12} aria-hidden="true" />
+                          : sorted === "desc" ? <ArrowDown size={12} aria-hidden="true" />
+                          : <ArrowUpDown size={12} aria-hidden="true" className="opacity-50" />}
+                      </button>
+                    ) : c.label}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
-          <tbody>
-            {pageRows.map((row) => (
-              <tr key={row.id}>
-                {row.getAllCells().map((cell, index) => (
-                  <td
-                    className={columns[index] && columnClass(columns[index])}
-                    key={columns[index]?.label ?? cell.id}
-                  >
-                    <table.FlexRender cell={cell} />
-                  </td>
-                ))}
-              </tr>
-            ))}
+          <tbody ref={body} onKeyDown={selection ? moveFocus : undefined}>
+            {pageRows.map((row, rowIndex) => {
+              const original = row.original as T;
+              const checked = !!selection?.selected.has(row.id);
+              const canPick = selection ? (selection.canSelect?.(original) ?? true) : false;
+              return (
+                <tr
+                  key={row.id}
+                  className={fade.current && rowIndex < FADE_ROWS
+                    ? "transition-[opacity,translate] duration-(--duration-base) ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
+                    : undefined}
+                >
+                  {selection && (
+                    <td className="w-px">
+                      {canPick && (
+                        <input
+                          type="checkbox"
+                          data-select-key={row.id}
+                          aria-label={selection.label(original)}
+                          checked={checked}
+                          tabIndex={row.id === tabKey ? 0 : -1}
+                          disabled={selection.disabled?.(original, checked)}
+                          onFocus={() => setFocusKey(row.id)}
+                          onChange={() => selection.onToggle(row.id)}
+                        />
+                      )}
+                    </td>
+                  )}
+                  {row.getAllCells().map((cell, index) => (
+                    <td
+                      className={columns[index] && columnClass(columns[index])}
+                      key={columns[index]?.label ?? cell.id}
+                    >
+                      <table.FlexRender cell={cell} />
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {!rows.length && <EmptyState message={emptyMessage} />}
@@ -414,6 +584,22 @@ export function DataTable<T>({
           of {rows.length} results
         </span>
         <div>
+          {sizes.length > 1 && (
+            <label className="inline-flex items-center gap-2">
+              Rows per page
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  still();
+                  setPage(pageAfterResize(current, pageSize, next));
+                  setPageSize(next);
+                }}
+              >
+                {sizes.map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+          )}
           <button
             aria-label="Previous page"
             disabled={!table.getCanPreviousPage()}
