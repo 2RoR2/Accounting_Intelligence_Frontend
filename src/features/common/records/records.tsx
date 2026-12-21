@@ -6,8 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, Download, ShieldCheck } from "lucide-react";
 import type { StandardisedRecord, User } from "@/types";
 import { useResource } from "@/features/common/hooks/use-resource";
-import { BulkControls, useBulkSelection } from "@/features/common/bulk-actions";
-import { bulkResultSummary } from "@/features/common/bulk-selection";
+import { useBulkSelection } from "@/features/common/bulk-actions";
+import { BULK_LIMIT, bulkResultSummary } from "@/features/common/bulk-selection";
 import { postScannedRecords } from "@/lib/api/erp.service";
 import { JournalPostingPreview } from "./journal-preview";
 import { postingSelectionTotals } from "./posting-logic";
@@ -92,6 +92,12 @@ export function RecordDetail({
       </Panel>
     </>
   );
+}
+
+/** A record's total as a number to sort by; a missing or unreadable total sorts last. */
+export function recordTotal(value: unknown): number | undefined {
+  const total = Number(String(value ?? "").replace(/,/g, ""));
+  return value === undefined || value === null || value === "" || Number.isNaN(total) ? undefined : total;
 }
 
 export function RecordsPage({
@@ -411,24 +417,28 @@ export function RecordsPage({
             {/* Audit 2026-11-29: "Validation: PASSED" and "Statuses: COMPLETED" were removed: every approved record
                 passed and is completed, so the two filters could not narrow the list. */}
           </div>
-          {canPost && <BulkControls selection={selection} eligibleCount={eligible.length} busy={posting}>
-            <button className="btn primary" type="button" disabled={posting || !selection.ids.length} onClick={() => {
-              setPostError("");
-              setConfirmRecords(eligible.filter((record) => selection.checked.has(record.id)));
-            }}>Post selected</button>
-          </BulkControls>}
           <DataTable
             rows={records}
             rowKey={(r) => r.id}
+            // UI-05: the table draws the boxes, the select-all box and the bar; the picks stay in useBulkSelection.
+            selection={canPost ? {
+              selected: selection.checked,
+              onToggle: selection.toggle,
+              onToggleAll: selection.toggleAll,
+              allSelected: selection.allSelected,
+              allLabel: `Select all${eligible.length > BULK_LIMIT ? ` (first ${BULK_LIMIT})` : ""}`,
+              allDisabled: posting || !eligible.length,
+              label: (record) => `Select ${record.code || record.id}`,
+              disabled: (_record, checked) => posting || !currentList || (selection.atLimit && !checked),
+              onClear: posting ? undefined : selection.clear,
+              actions: (
+                <button className="btn primary" type="button" disabled={posting || !selection.ids.length} onClick={() => {
+                  setPostError("");
+                  setConfirmRecords(eligible.filter((record) => selection.checked.has(record.id)));
+                }}>Post selected</button>
+              ),
+            } : undefined}
             columns={[
-              ...(canPost ? [{
-                label: "Select",
-                render: (record: StandardisedRecord) => {
-                  const checked = selection.checked.has(record.id);
-                  return <input type="checkbox" aria-label={`Select ${record.code || record.id}`} checked={checked}
-                    disabled={posting || !currentList || (selection.atLimit && !checked)} onChange={() => selection.toggle(record.id)} />;
-                },
-              }] : []),
               {
                 label: "Record / invoice",
                 render: (r) => (
@@ -449,16 +459,20 @@ export function RecordsPage({
               {
                 label: "Supplier",
                 render: (r) => (r.extraction.fields.supplier?.value ?? ""),
+                // UI-05: sorting is on where records are picked for posting; the other record lists stay as they were.
+                sortValue: canPost ? (r) => r.extraction.fields.supplier?.value : undefined,
               },
               {
                 label: "Invoice date",
                 render: (r) => (r.extraction.fields.date?.value ?? ""),
+                sortValue: canPost ? (r) => r.extraction.fields.date?.value : undefined,
               },
               {
                 label: "Total",
                 render: (r) => (
                   <strong>{money((r.extraction.fields.total?.value ?? ""))}</strong>
                 ),
+                sortValue: canPost ? (r) => recordTotal(r.extraction.fields.total?.value) : undefined,
               },
               {
                 label: "Currency",
