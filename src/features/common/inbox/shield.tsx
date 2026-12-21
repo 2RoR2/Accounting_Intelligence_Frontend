@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Modal } from "@/components/common/ui";
 import { useMascotAlert } from "@/components/mascot/use-mascot";
+import { formatDate, readable } from "@/lib/format";
 import { AiAssistOffError, getDocumentFraud } from "@/lib/api/inbox.service";
 import {
   APPROVE_ANYWAY_MAX, APPROVE_ANYWAY_MIN, approveAnywayReady, resolveEvidenceHref, shieldLabel, shieldTone,
@@ -60,7 +61,7 @@ export function ShieldFlagList({ flags, prefix }: { flags: readonly FraudFlag[];
       {flag.evidence.length > 0 && <ul className="shield-evidence" aria-label="Evidence">
         {flag.evidence.map((entry, i) => {
           const href = resolveEvidenceHref(entry.href, prefix);
-          return <li key={`${entry.label}-${i}`}><span>{entry.label}</span>{href ? <Link href={href}>{entry.value || "Open"}</Link> : <strong>{entry.value}</strong>}</li>;
+          return <li key={`${entry.label}-${i}`}><span>{entry.label}</span>{href ? <Link href={href}>{readable(entry.value) || "Open"}</Link> : <strong>{readable(entry.value)}</strong>}</li>;
         })}
       </ul>}
       {flag.action && <p className="shield-action"><strong>Suggested: </strong>{flag.action}</p>}
@@ -76,7 +77,7 @@ export function ShieldPanel({ shield, prefix, onClose, onRetry }: { shield: Shie
           <button type="button" className="btn small" onClick={onRetry}>Try again</button></div>
         : <ShieldFlagList flags={shield.flags} prefix={prefix} />}
       {!!shield.acknowledgements?.length && <div className="shield-acks"><strong>Earlier reasons recorded for approving anyway</strong>
-        <ul>{shield.acknowledgements.map((ack, index) => <li key={index}>{ack.codes.join(", ")}: {ack.reason} <small>({ack.by}{ack.at ? `, ${ack.at.slice(0, 10)}` : ""})</small></li>)}</ul></div>}
+        <ul>{shield.acknowledgements.map((ack, index) => <li key={index}>{ack.codes.join(", ")}: {readable(ack.reason)} <small>({ack.by}{ack.at ? `, ${formatDate(ack.at)}` : ""})</small></li>)}</ul></div>}
       <p className="shield-note"><small>Warnings are advice from automatic checks. They do not block anything, and a person decides.</small></p>
     </div>
   </Modal>;

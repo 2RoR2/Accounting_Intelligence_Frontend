@@ -1,11 +1,12 @@
 ﻿"use client";
+import { formatPercent } from "@/lib/format";
 
 import { EmptyState, ErrorState, LoadingState, PageHeader, Panel } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { getLatestBenchmark } from "@/lib/api/benchmark.service";
 import { WorkloadPanel } from "./workload-panel";
 
-const percentage = (value: number) => new Intl.NumberFormat("en-MY", { style: "percent", maximumFractionDigits: 1 }).format(value);
+const percentage = (value: number) => formatPercent(value, { ratio: true });
 
 export function EvaluationPage() {
   const { data, error, loading, refresh } = useResource(getLatestBenchmark, "latest-benchmark");

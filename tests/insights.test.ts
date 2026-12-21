@@ -281,12 +281,12 @@ test("the commentary shows trend tiles, short inline figure pills and every figu
   // Tiles: Sales, Expenses, Net result, Cash, each linking to its report.
   assert.equal((markup.match(/class="ins-tile is-/g) ?? []).length, 4);
   assert.match(markup, /<li class="ins-tile is-good"><a aria-label="Sales RM 46,900\.00, up RM 3,750\.00 · 8\.7% on October 2026 \(same days\), better for the business\. Open the source\."[^>]*href="\/workspace\/reports\?view=profit-and-loss[^"]*">/);
-  assert.match(markup, /<strong class="ins-tile-value">RM 46,900<\/strong><span class="ins-tile-change is-good">[^<]*(<svg[\s\S]*?<\/svg>)?RM 3,750 · 8\.7%<\/span>/);
+  assert.match(markup, /<strong class="ins-tile-value">RM 46,900<\/strong><span class="ins-tile-change is-good">[^<]*(<svg[\s\S]*?<\/svg>)?RM 3,750 · 8\.7%<\/span>/);
   assert.match(markup, /<li class="ins-tile is-bad"><a [^>]*aria-label="Expenses RM 38,420\.00, up RM 3,160\.00/);
   assert.match(markup, /<li class="ins-tile is-bad"><a [^>]*aria-label="Cash RM 38,250\.00, down RM 2,200\.70/);
   // Inline pills: a short value, with the full label and exact value on hover and focus.
-  assert.match(markup, /<a class="fig-pill" data-tip="Sales this period: RM 46,900\.00" aria-label="Sales this period: RM 46,900\.00\. Open the source\." href="\/workspace\/reports\?view=profit-and-loss[^"]*">RM 46,900<\/a>/);
-  assert.match(markup, /data-tip="Change in expense account 1 on last month: up RM 2,006\.00"[^>]*>RM 2,006<\/a>/, "a change says which way in its label");
+  assert.match(markup, /<a class="fig-pill" data-tip="Sales this period: RM 46,900\.00" aria-label="Sales this period: RM 46,900\.00\. Open the source\." href="\/workspace\/reports\?view=profit-and-loss[^"]*">RM 46,900<\/a>/);
+  assert.match(markup, /data-tip="Change in expense account 1 on last month: up RM 2,006\.00"[^>]*>RM 2,006<\/a>/, "a change says which way in its label");
   assert.doesNotMatch(markup, /ins-chip/, "no rows of long chips after each sentence");
   // Every figure, in a compact table behind one toggle.
   assert.match(markup, /<summary>Show all 25 figures<\/summary>/);

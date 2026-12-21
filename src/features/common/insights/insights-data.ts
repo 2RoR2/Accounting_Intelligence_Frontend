@@ -1,3 +1,4 @@
+import { fixed, formatMoney, formatMonthLong, formatMonthShort, formatNumber, formatPercent, isoMonth } from "@/lib/format";
 import { WORKSPACE_PAGES } from "@/lib/constants/routes";
 import type {
   CommentaryFact, ForecastBucket, ForecastHorizon, Horizon, InsightAnomaly, InsightsForecast, SpendRow, SpendSection, TrendPoint,
@@ -10,10 +11,7 @@ export const isPeriod = (value: string) => PERIOD.test(value);
 
 /** The current month in Kuala Lumpur, as YYYY-MM. */
 export function currentPeriod(now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).formatToParts(now);
-  const year = parts.find((part) => part.type === "year")?.value ?? "1970";
-  const month = parts.find((part) => part.type === "month")?.value ?? "01";
-  return `${year}-${month}`;
+  return isoMonth(now);
 }
 
 export function shiftPeriod(period: string, delta: number): string {
@@ -23,15 +21,11 @@ export function shiftPeriod(period: string, delta: number): string {
 }
 
 export function periodLabel(period: string): string {
-  if (!isPeriod(period)) return period;
-  const [year, month] = period.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-MY", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
+  return isPeriod(period) ? formatMonthLong(period, period) : period;
 }
 
 export function shortMonth(month: string): string {
-  if (!isPeriod(month)) return month;
-  const [year, number] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-MY", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(year, number - 1, 1)));
+  return isPeriod(month) ? formatMonthShort(month, month) : month;
 }
 
 /**
@@ -85,19 +79,17 @@ export function niceScale(values: number[], wanted = 4): Scale {
   const min = Math.floor(low / step) * step;
   const max = Math.ceil(high / step) * step;
   const ticks: number[] = [];
-  for (let value = min; value <= max + step / 2; value += step) ticks.push(Math.abs(value) < step / 1e6 ? 0 : Number(value.toFixed(6)));
+  for (let value = min; value <= max + step / 2; value += step) ticks.push(Math.abs(value) < step / 1e6 ? 0 : Number(fixed(value, 6)));
   return { min, max, ticks };
 }
 
+/** "RM 1.2K" for a chart axis (plan 5: axis labels may be shortened; the read-out keeps the full figure). */
 export function compactMoney(value: number): string {
-  const sign = value < 0 ? "-" : "";
-  const absolute = Math.abs(value);
-  const body = absolute >= 1000 ? new Intl.NumberFormat("en-MY", { notation: "compact", maximumFractionDigits: 1 }).format(absolute) : String(Math.round(absolute));
-  return `${sign}RM ${body}`;
+  return formatMoney(value, { compact: true });
 }
 
 export function linePath(coords: Array<[number, number]>): string {
-  return coords.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  return coords.map(([x, y], index) => `${index ? "L" : "M"}${fixed(x, 1)} ${fixed(y, 1)}`).join(" ");
 }
 
 /* ---------- cash forecast ---------- */
@@ -174,7 +166,7 @@ export function spendRows(section: SpendSection): SpendRow[] {
 
 export function percent(share: string | null): string | null {
   if (share === null || !Number.isFinite(Number(share))) return null;
-  return `${new Intl.NumberFormat("en-MY", { maximumFractionDigits: 1 }).format(Number(share))}%`;
+  return formatPercent(share);
 }
 
 /** Bar length as a share of the largest row (never negative). */
@@ -190,7 +182,7 @@ export function largestAmount(rows: SpendRow[]): string {
 export type DonutSlice = { row: SpendRow; start: number; end: number; path: string };
 
 function arc(cx: number, cy: number, outer: number, inner: number, start: number, end: number): string {
-  const point = (radius: number, angle: number) => `${(cx + radius * Math.sin(angle)).toFixed(2)} ${(cy - radius * Math.cos(angle)).toFixed(2)}`;
+  const point = (radius: number, angle: number) => `${fixed(cx + radius * Math.sin(angle), 2)} ${fixed(cy - radius * Math.cos(angle), 2)}`;
   const large = end - start > Math.PI ? 1 : 0;
   return `M${point(outer, start)} A${outer} ${outer} 0 ${large} 1 ${point(outer, end)} L${point(inner, end)} A${inner} ${inner} 0 ${large} 0 ${point(inner, start)} Z`;
 }
@@ -244,9 +236,9 @@ export function formatFact(fact: Pick<CommentaryFact, "value" | "unit"> & { disp
   const unit = (fact.unit ?? "").toLowerCase();
   if (!Number.isFinite(number)) return fact.value;
   if (["myr", "rm", "currency", "money"].includes(unit)) {
-    return new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(number);
+    return formatMoney(number);
   }
-  if (unit === "%" || unit === "percent") return `${new Intl.NumberFormat("en-MY", { maximumFractionDigits: 1 }).format(number)}%`;
-  const plain = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 2 }).format(number);
+  if (unit === "%" || unit === "percent") return formatPercent(number);
+  const plain = formatNumber(number);
   return unit === "days" ? `${plain} days` : plain;
 }

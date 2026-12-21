@@ -1,3 +1,4 @@
+import { formatMoney, formatMonthLong } from "@/lib/format";
 /**
  * Today page (plan v2, task B3): the backend `GET /api/home/summary` contract and the pure mapping from it to tiles.
  *
@@ -133,9 +134,7 @@ export function linkHref(role: TodayRole, link: TodayLink | null | undefined) {
 
 /** "RM 1,250.50" from a decimal string. The backend sends exact decimals; this only formats them. */
 export function formatRm(amount: string) {
-  const value = Number(amount);
-  if (!Number.isFinite(value)) return NOT_AVAILABLE;
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(value);
+  return formatMoney(amount, { empty: NOT_AVAILABLE });
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -280,9 +279,7 @@ const STEP_LABELS: Record<MonthEndKey, string> = {
 };
 
 export function monthLabel(startsOn: string) {
-  const [year, month] = startsOn.split("-").map(Number);
-  if (!year || !month) return startsOn;
-  return new Intl.DateTimeFormat("en-MY", { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.UTC(year, month - 1, 1));
+  return formatMonthLong(startsOn.slice(0, 7), startsOn);
 }
 
 export interface CloseCheckView { key: string; title: string; detail: string; href: string; action: string }

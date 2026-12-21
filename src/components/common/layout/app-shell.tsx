@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime } from "@/lib/format";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent, type ReactNode } from "react";
@@ -672,12 +673,7 @@ export function AppShell({
                           <span>{item.detail}</span>
                           {item.time && (
                             <time>
-                              {new Intl.DateTimeFormat("en-MY", {
-                                day: "2-digit",
-                                month: "short",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              }).format(new Date(item.time))}
+                              {formatDateTime(item.time)}
                             </time>
                           )}
                         </div>

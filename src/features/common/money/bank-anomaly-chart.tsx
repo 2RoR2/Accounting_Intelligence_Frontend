@@ -1,18 +1,13 @@
 import type { BankTransactionAnomaly, MoneyDirection } from "@/types/money";
+import { formatMoney, formatNumber } from "@/lib/format";
 
-function formatMoney(value: string | null, currency: string): string {
-  if (value === null || !Number.isFinite(Number(value))) return "Not available";
-  return new Intl.NumberFormat("en-MY", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number(value));
+function money(value: string | null, currency: string): string {
+  return formatMoney(value, { currency, fractionDigits: 2, empty: "Not available" });
 }
 
 function formatMultiple(value: number): string {
   const digits = value < 0.01 ? 4 : value < 0.1 ? 3 : 2;
-  return value.toFixed(digits);
+  return formatNumber(value, { fractionDigits: digits });
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
@@ -79,9 +74,9 @@ export function BankAnomalyChart({
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))", gap: 8, marginTop: 14 }}>
-        <Metric label="Typical prior amount" value={formatMoney(anomaly.baselineMedian, anomaly.currency)} />
-        <Metric label="Review threshold" value={formatMoney(anomaly.upperBound, anomaly.currency)} />
-        <Metric label="This transaction" value={formatMoney(anomaly.amount, anomaly.currency)} />
+        <Metric label="Typical prior amount" value={money(anomaly.baselineMedian, anomaly.currency)} />
+        <Metric label="Review threshold" value={money(anomaly.upperBound, anomaly.currency)} />
+        <Metric label="This transaction" value={money(anomaly.amount, anomaly.currency)} />
       </div>
 
       {canPlotMultiples ? (
@@ -94,7 +89,7 @@ export function BankAnomalyChart({
             viewBox="0 0 640 118"
             role="img"
             aria-label={
-              "Typical amount is " + (median! / threshold!).toFixed(2) +
+              "Typical amount is " + formatNumber(median! / threshold!, { fractionDigits: 2 }) +
               " times the threshold; current amount is " + formatMultiple(amountToThreshold!) + " times."
             }
             style={{ display: "block", width: "100%", height: "auto", marginTop: 8, overflow: "visible" }}
@@ -106,7 +101,7 @@ export function BankAnomalyChart({
             <circle cx={32 + 576 * currentPosition / 100} cy="72" r="8" fill={accent} stroke="white" strokeWidth="3" />
             <text x="32" y="108" fill="#657993" fontSize="12">0×</text>
             <text x={32 + 576 * thresholdPosition / 100} y="24" textAnchor="middle" fill="#9a650c" fontSize="12" fontWeight="700">Threshold · 1×</text>
-            <text x="608" y="108" textAnchor="end" fill="#657993" fontSize="12">{maxMultiple.toFixed(maxMultiple < 3 ? 1 : 0)}×</text>
+            <text x="608" y="108" textAnchor="end" fill="#657993" fontSize="12">{formatNumber(maxMultiple, { fractionDigits: maxMultiple < 3 ? 1 : 0 })}×</text>
           </svg>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px", color: "#5c708c", fontSize: 12, marginTop: 2 }}>
             <span><i style={{ display: "inline-block", width: 9, height: 9, borderRadius: "50%", background: "#2672c9", marginRight: 6 }} />Typical prior amount</span>

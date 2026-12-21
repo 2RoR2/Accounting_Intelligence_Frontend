@@ -62,7 +62,7 @@ test("only plain https links are accepted", () => {
 test("sizes, hosts and previews read plainly", () => {
   assert.equal(formatBytes(null), "");
   assert.equal(formatBytes(512), "512 B");
-  assert.equal(formatBytes(2048), "2 KB");
+  assert.equal(formatBytes(2048), "2.0 KB");
   assert.equal(formatBytes(3.5 * 1024 * 1024), "3.5 MB");
   assert.equal(linkHost("https://drive.example.com/file/1"), "drive.example.com");
   assert.equal(isImage("image/webp"), true);

@@ -1,4 +1,5 @@
 import type { AgentAction, AgentActor } from "@/lib/api/agents.service";
+import { formatPercent } from "@/lib/format";
 
 /**
  * FE-01: plain words for the agent console. Every reason shown comes from the policy engine's fixed codes
@@ -119,10 +120,7 @@ export const levelReasonText = (reason: string | null | undefined) =>
 
 /** A rate from the report ("0.9612", or null with nothing decided) as a percentage with one decimal place. */
 export function rateText(rate: string | null | undefined): string {
-  if (rate === null || rate === undefined || rate === "") return "—";
-  const value = Number(rate);
-  if (!Number.isFinite(value)) return "—";
-  return `${(Math.round(value * 1000) / 10).toFixed(1)}%`;
+  return formatPercent(rate, { ratio: true, fixed: true, empty: "—" });
 }
 
 export function words(code: string): string {

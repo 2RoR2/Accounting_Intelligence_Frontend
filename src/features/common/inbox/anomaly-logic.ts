@@ -1,3 +1,4 @@
+import { formatMoney as money } from "@/lib/format";
 import type { InboxAction, InboxItem } from "./inbox-contract";
 import type { CardModel } from "./inbox-cards";
 
@@ -53,10 +54,9 @@ const side = (value: unknown): PairSide => {
   return { number: text(raw.number), date: text(raw.date) || undefined, amount: amountOf(raw.amount), href: text(raw.href) || undefined };
 };
 
-/** "MYR 4,620.00". Negative amounts keep their sign. */
+/** "RM 4,620.00"; another currency shows its code. Negative amounts keep their sign. */
 export function formatMoney(amount: number, currency = "MYR"): string {
-  const abs = Math.abs(amount).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${amount < 0 ? "-" : ""}${currency} ${abs}`;
+  return money(amount, { currency });
 }
 
 /** Bar widths in percent of the largest value (at least 2% so a small value still shows). */

@@ -1,9 +1,13 @@
 import React, { type ReactNode } from "react";
-import { EmptyState, formatDate, money } from "@/components/common/ui";
+import { EmptyState, formatDate } from "@/components/common/ui";
+import { formatMoney, type Amount } from "@/lib/format";
 import type {
   BankReconciliation, ByContact, CashFlow, ComparativeProfitAndLoss, Compared, ExpensesByMonth, PackReport, TrialBalance,
 } from "@/lib/api/report-pack";
 import { barFractions, linePoints, monthName, percentText, shareText, shortMonthName } from "./report-pack-logic";
+
+/** A figure in a statement or report: a negative is in brackets, "(RM 1,234.50)" (UI-07). */
+const money = (value: Amount) => formatMoney(value, { style: "statement" });
 
 /* ---------- shared pieces ---------- */
 

@@ -72,8 +72,8 @@ test("display helpers: ring, tone, headline, money and dates", () => {
   assert.equal(scoreTone({ ready: true, checks: [] }), "good");
   assert.equal(headline(state), "2 checks block the close");
   assert.equal(headline({ ...state, ready: true }), "November 2026 is ready to sign off");
-  assert.equal(money("1850"), "RM 1,850.00");
-  assert.equal(money("-8", "USD"), "-USD 8.00");
+  assert.equal(money("1850"), "RM 1,850.00");
+  assert.equal(money("-8", "USD"), "-USD 8.00");
   assert.equal(shortDate("2026-11-24"), "24 Nov 2026");
   assert.equal(closeHref("workspace", "2026-11"), "/workspace/close?period=2026-11");
   assert.equal(requestClipboardText(state.requestList).split("\n\n")[0], "Documents needed to close November 2026");

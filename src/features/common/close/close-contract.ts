@@ -1,3 +1,4 @@
+import { formatDate, formatMoney } from "@/lib/format";
 /**
  * Month-end close assistant: the response shapes (backend docs/api/close-assistant.md) and the rules that need no
  * browser, so the page can be rendered and tested directly.
@@ -124,19 +125,15 @@ export function headline(state: CloseState): string {
   return `${blocking} ${blocking === 1 ? "check blocks" : "checks block"} the close`;
 }
 
-/** "RM 1,850.00" for ringgit, as the request list writes it. */
+/** "RM 1,850.00" for ringgit; another currency shows its code. */
 export function money(amount: string, currency = "MYR"): string {
-  const value = Number(amount);
-  if (!Number.isFinite(value)) return amount;
-  const formatted = Math.abs(value).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${value < 0 ? "-" : ""}${currency === "MYR" ? "RM" : currency} ${formatted}`;
+  return formatMoney(amount, { currency, fractionDigits: 2, empty: amount });
 }
 
+/** The calendar day a value starts with, in the one date format; anything else as sent. */
 export function shortDate(iso: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (!match) return iso;
-  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(match[2]) - 1];
-  return `${Number(match[3])} ${month} ${match[1]}`;
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(iso)?.[0];
+  return day ? formatDate(day, iso) : iso;
 }
 
 export const KIND_TEXT: Record<MissingKind, string> = {

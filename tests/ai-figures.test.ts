@@ -24,13 +24,13 @@ const answer = (patch: Partial<AssistantAnswer>): AssistantAnswer => ({
 /* ---------- Figure pills ---------- */
 
 test("a pill reads short: whole ringgit from RM 1,000, cents below, millions compact; anything else as sent", () => {
-  assert.equal(shortFigure("RM 46,900.00"), "RM 46,900");
-  assert.equal(shortFigure("RM 2,006.40"), "RM 2,006");
-  assert.equal(shortFigure("RM 2,006.50"), "RM 2,007", "rounded, never cut off");
-  assert.equal(shortFigure("-RM 2,200.70"), "-RM 2,201", "the sign is kept");
-  assert.equal(shortFigure("RM 70.00"), "RM 70");
-  assert.equal(shortFigure("RM 70.55"), "RM 70.55");
-  assert.equal(shortFigure("RM 1,234,567.00"), "RM 1.23M");
+  assert.equal(shortFigure("RM 46,900.00"), "RM 46,900");
+  assert.equal(shortFigure("RM 2,006.40"), "RM 2,006");
+  assert.equal(shortFigure("RM 2,006.50"), "RM 2,007", "rounded, never cut off");
+  assert.equal(shortFigure("-RM 2,200.70"), "-RM 2,201", "the sign is kept");
+  assert.equal(shortFigure("RM 70.00"), "RM 70");
+  assert.equal(shortFigure("RM 70.55"), "RM 70.55");
+  assert.equal(shortFigure("RM 1,234,567.00"), "RM 1.23M");
   for (const plain of ["8.7%", "6", "3 days", "November 2026", "n/a", "RM n/a"]) assert.equal(shortFigure(plain), plain);
 });
 
@@ -58,7 +58,7 @@ test("figures are found only where their own display stands alone in the text", 
 
 test("month and day labels are short and leave anything else alone", () => {
   assert.equal(shortMonthLabel("2026-10"), "Oct 2026");
-  assert.equal(shortDayLabel("2026-12-04"), "4 Dec");
+  assert.equal(shortDayLabel("2026-12-04"), "04 Dec");
   assert.equal(shortMonthLabel("October"), "October");
 });
 
@@ -83,7 +83,7 @@ test("tiles come from the backend's facts in a fixed order, and only for figures
     ["sales", "up", "good"], ["expenses", "up", "bad"], ["net", "up", "good"], ["cash", "down", "bad"],
   ]);
   assert.equal(tileChange(tiles[0]), "RM 3,750.00 · 8.7%");
-  assert.equal(tileChange(tiles[0], shortFigure), "RM 3,750 · 8.7%");
+  assert.equal(tileChange(tiles[0], shortFigure), "RM 3,750 · 8.7%");
   assert.equal(tiles[0].versus, "October 2026 (same days)");
   // Expenses that fell are good news; a tile with no current figure is not drawn.
   const facts: CommentaryFact[] = [
@@ -125,7 +125,7 @@ test("record facts become rows (party, number, due date, amount, link) with the 
 test("a list answer renders a compact table with a total row and links on each amount", () => {
   const html = renderToStaticMarkup(createElement(AnswerView, { answer: answer({ answer: "You have 3 bills due, together RM 9,300.50.", facts: BILLS }) }));
   assert.match(html, /<table class="ask-table"><caption>Bills due in the next 7 days: 3<\/caption>/);
-  assert.match(html, /<th scope="row"><span class="ask-party">Seladah Utilities<\/span><small>BILL-0231<\/small><\/th><td>1 Dec<\/td><td class="num"><a [^>]*href="\/workspace\/purchases\/a">RM 4,810\.50/);
+  assert.match(html, /<th scope="row"><span class="ask-party">Seladah Utilities<\/span><small>BILL-0231<\/small><\/th><td>01 Dec<\/td><td class="num"><a [^>]*href="\/workspace\/purchases\/a">RM 4,810\.50/);
   assert.match(html, /<tr class="is-overdue">[\s\S]*?<span class="ask-tag">Overdue<\/span>20 Nov/);
   assert.match(html, /<tfoot><tr><th scope="row" colSpan="2">Total due in the next 7 days<\/th><td class="num"><a [^>]*>RM 9,300\.50/);
   assert.match(html, /<span title="Overdue: Borneo Office Supplies BOS-552, due 2026-11-20: RM 4,000\.00">RM 4,000\.00<\/span>/, "no link when the server sent none");
@@ -162,8 +162,8 @@ test("an explain answer draws the bars, and 'fell by -RM' reads 'fell by RM' in 
   const html = renderToStaticMarkup(createElement(AnswerView, { answer: answer({ answer: text, facts: CHANGES }) }));
   assert.match(html, /<figure class="ask-visual ask-bars"><figcaption>Change, Oct 2026 → Nov 2026<\/figcaption>/);
   assert.match(html, /<li class="is-bad"><div class="ask-bar-head"><span title="Change in income, 2026-10 to 2026-11">Income<\/span>/);
-  assert.match(html, /<div class="ask-bar-track is-down" aria-hidden="true"><i style="width:34\.8%"><\/i><\/div><small>RM 49,101 → RM 46,901<\/small>/);
-  assert.match(html, /fell by <\/span><a class="fig-pill" data-tip="Change in income, 2026-10 to 2026-11: -RM 2,200\.70"[^>]*>RM 2,201<\/a>/, "the exact signed value stays in the label");
+  assert.match(html, /<div class="ask-bar-track is-down" aria-hidden="true"><i style="width:34\.8%"><\/i><\/div><small>RM 49,101 → RM 46,901<\/small>/);
+  assert.match(html, /fell by <\/span><a class="fig-pill" data-tip="Change in income, 2026-10 to 2026-11: -RM 2,200\.70"[^>]*>RM 2,201<\/a>/, "the exact signed value stays in the label");
   assert.doesNotMatch(html, /fell by <\/span><a [^>]*>-RM/);
 });
 

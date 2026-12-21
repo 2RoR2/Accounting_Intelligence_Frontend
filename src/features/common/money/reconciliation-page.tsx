@@ -1,4 +1,5 @@
 "use client";
+import { formatDate, formatMoney, formatMonth, plainAmount } from "@/lib/format";
 import Link from "next/link";
 import { PAGE_PURPOSE, bankAccountLabel } from "@/lib/page-purpose";
 import { CheckCircle2, Landmark, Sparkles, UploadCloud } from "lucide-react";
@@ -25,6 +26,10 @@ import {
 } from "@/lib/api/money.service";
 import type { BankReconciliationCandidate, BankMoneyTransactionDetail, User } from "@/types";
 import { decimalDisplay as money } from "@/lib/api/document-contract";
+
+/** A bank line's amount signed by its direction: money out has a minus, money in none. Colour is only a cue. */
+const bankAmount = (row: { amount: string | null; direction: string; currency?: string | null }) =>
+  formatMoney(row.direction === "money_out" && row.amount ? `-${row.amount.replace(/^-/, "")}` : row.amount, { currency: row.currency });
 import { BankLineActions, BankLineDocumentLink, PaymentJournalTable } from "./bank-line-actions";
 import {
   bankLineNeedsAttention, bankLineStatusLabel, bankPaymentNotPosted, canReviewBankCandidate, isUnallocated,
@@ -274,13 +279,13 @@ export function ReconciliationPage({ user }: { user: User }) {
     />
     <div className="bank-reconciliation-toolbar">
       <label><span>Account</span><select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}><option value="">All bank accounts</option>{[...new Set(rows.map((row) => row.bankAccountRef).filter(Boolean))].map((account) => <option key={String(account)} value={String(account)} title={String(account)}>{bankAccountLabel(String(account))}</option>)}</select></label>
-      <label><span>Period</span><select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)}><option value="">All periods</option>{[...new Set(rows.map((row) => row.postedDate ? row.postedDate.slice(0, 7) : "").filter(Boolean))].map((period) => <option key={period} value={period}>{period}</option>)}</select></label>
+      <label><span>Period</span><select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)}><option value="">All periods</option>{[...new Set(rows.map((row) => row.postedDate ? row.postedDate.slice(0, 7) : "").filter(Boolean))].map((period) => <option key={period} value={period}>{formatMonth(period, period)}</option>)}</select></label>
     </div>
     <div className="bank-reconciliation-tabs"><button className={activeTab === "transactions" ? "active" : ""} onClick={() => setActiveTab("transactions")}>Transactions</button><button className={activeTab === "period" ? "active" : ""} onClick={() => setActiveTab("period")}>Period reconciliation</button></div>
     {activeTab === "transactions" && <div className="bank-reconciliation-summary">
-      <div><span>Money In</span><strong>{money(primaryTotals.moneyIn.toFixed(2), primaryCurrency)}</strong></div>
-      <div><span>Money Out</span><strong>{money(primaryTotals.moneyOut.toFixed(2), primaryCurrency)}</strong></div>
-      <div><span>Net movement</span><strong>{money((primaryTotals.moneyIn - primaryTotals.moneyOut).toFixed(2), primaryCurrency)}</strong></div>
+      <div><span>Money In</span><strong>{money(plainAmount(primaryTotals.moneyIn), primaryCurrency)}</strong></div>
+      <div><span>Money Out</span><strong>{money(plainAmount(primaryTotals.moneyOut), primaryCurrency)}</strong></div>
+      <div><span>Net movement</span><strong>{money(plainAmount(primaryTotals.moneyIn - primaryTotals.moneyOut), primaryCurrency)}</strong></div>
     </div>}
     {notice && <div className="notice success" role="status">{notice}</div>}
     {actionError && !reviewRow && <p className="error-text" role="alert">{actionError}</p>}
@@ -305,14 +310,14 @@ export function ReconciliationPage({ user }: { user: User }) {
         <div className="bank-transaction-list">
           {visibleRows.map((row) => <button className={`bank-transaction-row ${selectedRowId === row.id ? "selected" : ""}${bankLineNeedsAttention(row) ? " is-attention" : ""}`}
             key={row.id} disabled={openingReview} onClick={() => setSelectedRowId(row.id)}>
-            <span>{row.postedDate}</span><strong>{row.description || "Bank transaction"}</strong>
-            <b className={row.direction === "money_in" ? "in" : "out"}>{row.direction === "money_in" ? "+" : "-"}{money(row.amount, row.currency)}</b>
+            <span>{formatDate(row.postedDate)}</span><strong>{row.description || "Bank transaction"}</strong>
+            <b className={row.direction === "money_in" ? "in" : "out"}>{bankAmount(row)}</b>
             <Badge>{bankLineStatusLabel(row)}</Badge>
           </button>)}
         </div>
         <aside className="bank-transaction-detail">{selectedRow ? <>
           <div className="bank-detail-heading"><h3>{selectedRow.description || "Bank transaction"}</h3><Badge>{selectedRow.direction === "money_in" ? "MONEY IN" : "MONEY OUT"}</Badge></div>
-          <p>{selectedRow.postedDate} · {selectedRow.reference || "No reference"}</p>
+          <p>{formatDate(selectedRow.postedDate)} · {selectedRow.reference || "No reference"}</p>
           <div className="bank-detail-amount"><span>Amount</span><strong>{money(selectedRow.amount, selectedRow.currency)}</strong></div>
           <div className="bank-detail-actions">
             <button className="btn primary" type="button" disabled={openingReview} onClick={() => void openReview(selectedRow.id)}>
@@ -339,16 +344,16 @@ export function ReconciliationPage({ user }: { user: User }) {
         {rows.map((row) => {
           const candidates = (row.candidates ?? []).filter((candidate) => candidate.status === "proposed");
           if (candidates.length === 0) return <div className={`reconciliation-card${row.status === "needs_review" ? " is-attention" : ""}`} key={row.id}>
-            <div className="reconciliation-card-heading"><div><strong>{row.description || "Bank transaction"}</strong><span>{row.postedDate} · {row.direction === "money_in" ? "Money In" : "Money Out"}</span></div><Badge>{row.status === "needs_review" ? "NEEDS REVIEW" : row.status === "matched" ? "MATCHED" : "UNRECONCILED"}</Badge></div>
-            <div className="reconciliation-card-grid"><div><span>Bank amount</span><strong>{row.currency ?? ""} {row.amount ?? "—"}</strong></div><div><span>Reference</span><strong>{row.reference || "—"}</strong></div><div><span>Import status</span><strong>{row.status === "needs_review" ? "Needs review" : "Awaiting transaction decision"}</strong></div></div>
+            <div className="reconciliation-card-heading"><div><strong>{row.description || "Bank transaction"}</strong><span>{formatDate(row.postedDate)} · {row.direction === "money_in" ? "Money In" : "Money Out"}</span></div><Badge>{row.status === "needs_review" ? "NEEDS REVIEW" : row.status === "matched" ? "MATCHED" : "UNRECONCILED"}</Badge></div>
+            <div className="reconciliation-card-grid"><div><span>Bank amount</span><strong>{formatMoney(row.amount, { currency: row.currency })}</strong></div><div><span>Reference</span><strong>{row.reference || "—"}</strong></div><div><span>Import status</span><strong>{row.status === "needs_review" ? "Needs review" : "Awaiting transaction decision"}</strong></div></div>
           </div>;
           return candidates.map((candidate) => <div className="reconciliation-card is-proposal" key={candidate.id}>
-          <div className="reconciliation-card-heading"><div><strong>{row.description || "Bank transaction"}</strong><span>{row.postedDate} · {row.direction === "money_in" ? "Money In" : "Money Out"}</span></div><Badge>PROPOSED</Badge></div>
+          <div className="reconciliation-card-heading"><div><strong>{row.description || "Bank transaction"}</strong><span>{formatDate(row.postedDate)} · {row.direction === "money_in" ? "Money In" : "Money Out"}</span></div><Badge>PROPOSED</Badge></div>
           <div className="reconciliation-card-grid">
-            <div><span>Bank amount</span><strong>{row.currency ?? ""} {row.amount ?? "—"}</strong></div>
+            <div><span>Bank amount</span><strong>{formatMoney(row.amount, { currency: row.currency })}</strong></div>
             <div><span>Record</span><strong>{candidate.recordId ? <Link href={`${base}/records/${candidate.recordId}`}>{candidate.recordCode}</Link> : candidate.recordCode}</strong></div>
             <div><span>Original document</span><strong>{candidate.documentId ? <Link href={`${base}/documents/${candidate.documentId}`}>{candidate.documentCode || "Open document"}</Link> : "—"}</strong></div>
-            <div><span>Candidate amount</span><strong>{candidate.currency ?? ""} {candidate.amount ?? "—"}</strong></div>
+            <div><span>Candidate amount</span><strong>{formatMoney(candidate.amount, { currency: candidate.currency })}</strong></div>
             <div><span>Reason</span><strong>{candidate.reasons.join(", ") || "Suggested match"}</strong></div>
           </div>
           <div className="reconciliation-actions">
@@ -368,7 +373,7 @@ export function ReconciliationPage({ user }: { user: User }) {
             <div>
               <span>Bank transaction</span>
               <strong>{reviewRow.description || "Bank transaction"}</strong>
-              <small>{reviewRow.postedDate} · {reviewRow.reference || "No reference"}</small>
+              <small>{formatDate(reviewRow.postedDate)} · {reviewRow.reference || "No reference"}</small>
             </div>
             <div>
               <span>{reviewRow.direction === "money_in" ? "Money In" : "Money Out"}</span>
@@ -468,7 +473,7 @@ export function ReconciliationPage({ user }: { user: User }) {
           </> : <>
             <p>{importPreview.rowCount} new rows; {importPreview.duplicateRowsSkipped} duplicates skipped; {importPreview.needsReviewCount} rows need review. Confirming separates the rows into Money In and Money Out.</p>
             {importPreview.sampleRows.length > 0 && <div className="bank-import-preview-scroll"><table className="bank-import-preview-table"><thead><tr><th>Row</th><th>Date</th><th>Description</th><th>Debit</th><th>Credit</th><th>Currency</th><th>Goes to</th></tr></thead><tbody>
-              {importPreview.sampleRows.map((row) => <tr key={row.sourceRow}><td>{row.sourceRow}</td><td>{row.postedDate ?? "—"}</td><td>{row.description || "—"}</td><td>{row.debit ?? "—"}</td><td>{row.credit ?? "—"}</td><td>{row.currency ?? "—"}</td><td>{row.direction === "money_in" ? "Money In" : "Money Out"}</td></tr>)}
+              {importPreview.sampleRows.map((row) => <tr key={row.sourceRow}><td>{row.sourceRow}</td><td>{formatDate(row.postedDate)}</td><td>{row.description || "—"}</td><td>{row.debit ?? "—"}</td><td>{row.credit ?? "—"}</td><td>{row.currency ?? "—"}</td><td>{row.direction === "money_in" ? "Money In" : "Money Out"}</td></tr>)}
             </tbody></table></div>}
             <div className="modal-actions" style={{ marginTop: 18 }}>
               <button className="btn" type="button" disabled={busy} onClick={() => void finishImport(false)}>Discard preview</button>

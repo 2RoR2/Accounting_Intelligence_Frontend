@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, TriangleAlert } from "lucide-react";
 import { MascotChip } from "@/components/mascot/placements";
-import { Field, LoadingState, money, PageHeader, Panel } from "@/components/common/ui";
+import { Field, LoadingState, PageHeader, Panel } from "@/components/common/ui";
+import { formatMoney, type Amount } from "@/lib/format";
 import { openAssistant, useAssistantAvailable } from "@/features/common/assistant";
 import { isoDateIn } from "@/features/common/erp/currency-rates";
 import { useResource } from "@/features/common/hooks/use-resource";
@@ -18,6 +19,9 @@ import { askContext, defaultPackQuery, failedChecks, monthRange, PACK_REPORTS, p
 import { ExportButtons } from "./export-buttons";
 import { PackReportBody } from "./report-pack-tables";
 import "@/styles/report-pack.css";
+
+/** A figure in a statement or report: a negative is in brackets, "(RM 1,234.50)" (UI-07). */
+const money = (value: Amount) => formatMoney(value, { style: "statement" });
 
 const malaysiaTime = "Asia/Kuala_Lumpur";
 const dateInput = { type: "date", required: true, min: "0001-01-01", max: "9999-12-31" } as const;
@@ -140,7 +144,7 @@ function ReportResult({ query, edited }: { query: PackQuery; edited: boolean }) 
 
   return <div className="rp-result">
     <div className="rp-actions" aria-busy={download.busy !== null}>
-      <p className="rp-period">{data ? `${data.company} · ${("periodLabel" in data && data.periodLabel) || periodText(query)} · MYR` : periodText(query)}</p>
+      <p className="rp-period">{data ? `${data.company} · ${("periodLabel" in data && data.periodLabel) || periodText(query)} · in ringgit (RM)` : periodText(query)}</p>
       <div className="actions">
         <ExportButtons disabled={blocked} busy={download.busy} onExport={(format) => void download.save(format, (chosen) => downloadPackReport(query, chosen))} />
         <AskButtons query={query} disabled={!data || edited} />

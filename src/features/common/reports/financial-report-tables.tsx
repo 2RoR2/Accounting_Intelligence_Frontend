@@ -1,7 +1,11 @@
 import React, { type ReactNode } from "react";
-import { Badge, DataTable, EmptyState, formatDate, money } from "@/components/common/ui";
+import { Badge, DataTable, EmptyState, formatDate } from "@/components/common/ui";
+import { formatMoney, type Amount } from "@/lib/format";
 import type { Ageing, AgeingBucket, FinancialReport, FinancialSection, GeneralLedger, TaxSummary } from "@/lib/api/reports.service";
 import { statementRows, type StatementReport } from "./financial-report-rows";
+
+/** A figure in a statement or report: a negative is in brackets, "(RM 1,234.50)" (UI-07). */
+const money = (value: Amount) => formatMoney(value, { style: "statement" });
 
 function ReportTable({ label, columns, children }: { label: string; columns: string[]; children: ReactNode }) {
   return <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>

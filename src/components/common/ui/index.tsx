@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -40,6 +41,7 @@ import {
 } from "lucide-react";
 import { documentStatusLabel, statusLabel, statusTone, type BadgeTone } from "@/lib/glossary";
 import { moneyClass, numericColumn } from "@/lib/figures";
+import { formatDate as formatDay, formatMoney, moneyParts, NOT_AVAILABLE } from "@/lib/format";
 import { useTable, type PaginationState, type RowData, type SortingState } from "@tanstack/react-table";
 import { cn } from "@/lib/utils";
 import {
@@ -207,25 +209,24 @@ export function SkeletonReveal({ skeleton, children, loading = true, replayKey }
   return <div ref={wrapRef} className={`t-skel${revealed ? " is-revealed" : ""}`} style={{ minHeight: "inherit" }}><div className="t-skel-skeleton is-pulsing" aria-hidden="true">{skeleton}</div><div className="t-skel-content">{children}</div></div>;
 }
 
-export function SpinningCounter({ value, prefix = "RM " }: { value: number; prefix?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!ref.current) return;
-    const root = ref.current;
-    const formatted = Math.max(0, value).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    root.textContent = "";
-    const strips: Array<{ strip: HTMLSpanElement; digit: number }> = [];
-    [...formatted].forEach((character) => {
-      if (!/\d/.test(character)) { const separator = document.createElement("span"); separator.className = "t-reel-sep"; separator.textContent = character; root.appendChild(separator); return; }
-      const column = document.createElement("span"); column.className = "t-reel-col";
-      const strip = document.createElement("span"); strip.className = "t-reel-strip";
-      for (let index = 0; index < 41; index += 1) { const cell = document.createElement("span"); cell.className = "t-reel-digit"; cell.textContent = String(index % 10); strip.appendChild(cell); }
-      column.appendChild(strip); root.appendChild(column); strips.push({ strip, digit: Number(character) });
-    });
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    strips.forEach(({ strip, digit }, index) => { strip.style.transition = reduce ? "none" : `transform 1400ms cubic-bezier(0.16,1,0.3,1) ${index * 90}ms`; strip.style.transform = `translateY(-${(reduce ? digit : 30 + digit) * 30}px)`; });
-  }, [value]);
-  return <span className="amount-counter" aria-label={`${prefix}${value.toFixed(2)}`}><span className="amount-counter-prefix">{prefix}</span><span ref={ref} className="t-reel" /></span>;
+/**
+ * A dashboard total (plan 5.8). Its digits count up once, in 400 ms (--duration-data), when the dashboard first
+ * loads; a later value shows at once, and with reduced motion there is no count. The true figure is in the page's
+ * text from the first frame (the visually hidden copy); the rolling digits are drawn by CSS and hidden from screen
+ * readers. Every part of the figure (RM, the minus sign, the separators) comes from the locale through moneyParts.
+ */
+export function SpinningCounter({ value, currency }: { value: number | string; currency?: string }) {
+  const [first] = useState(value);
+  const [changed, setChanged] = useState(false);
+  if (value !== first && !changed) setChanged(true);
+  const parts = moneyParts(value, { currency }) ?? [];
+  const text = parts.map((part) => part.value).join("") || NOT_AVAILABLE;
+  return <span className={`amount-counter${changed ? " is-settled" : ""}`}>
+    <span className="sr-only">{text}</span>
+    <span className="t-reel" aria-hidden="true">{parts.flatMap((part, index) => part.type === "integer" || part.type === "fraction"
+      ? [...part.value].map((digit, place) => <span key={`${index}-${place}`} className="t-reel-col"><span className="t-reel-strip" style={{ "--reel-digit": Number(digit) } as CSSProperties} /></span>)
+      : [<span key={index} className={part.type === "currency" ? "amount-counter-prefix" : "t-reel-sep"}>{part.value}</span>])}</span>
+  </span>;
 }
 
 export function LoadingState({ variant = "default" }: { variant?: "default" | "dashboard" | "table" | "form" | "chart" | "review" }) {
@@ -887,23 +888,10 @@ export function Toast({ message }: { message: string }) {
   ) : null;
 }
 export const ExportIcon = () => <ArrowDownToLine size={16} />;
-export const formatDate = (date?: string | null) => {
-  if (!date || date === "—" || date === "â€”") return "—";
-  const parsed = new Date(date);
-  if (Number.isNaN(parsed.getTime())) return "—";
-  // A date-only value ("2026-09-01") is a calendar day: format it in UTC so it never shifts a day west of UTC.
-  const calendarDay = /^\d{4}-\d{2}-\d{2}$/.test(date);
-  return new Intl.DateTimeFormat("en-MY", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    ...(calendarDay ? { timeZone: "UTC" } : {}),
-  }).format(parsed);
-};
-export const money = (value: string | number) =>
-  new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" }).format(
-    Number(value),
-  );
+/** "15 Dec 2026", or "—" (src/lib/format.ts, UI-07). */
+export const formatDate = (date?: string | null) => formatDay(date === "â€”" ? null : date);
+/** "RM 1,234.50"; another currency shows its code (src/lib/format.ts, UI-07). */
+export const money = (value: string | number, currency?: string | null) => formatMoney(value, { currency });
 /** A money figure: tabular digits, right-aligned in its cell, never wrapped. `signed` colours a negative clay and a
  *  positive change green; leave it off for plain balances. */
 export function Money({ value, signed = false, className = "" }: { value: string | number | null | undefined; signed?: boolean; className?: string }) {

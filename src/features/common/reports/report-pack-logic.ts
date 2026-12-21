@@ -1,3 +1,4 @@
+import { formatMonthAxis, formatMonthLong, formatPercent } from "@/lib/format";
 /**
  * Pure logic for the report catalog and the report pages: the catalog groups, the default period of each report, the
  * Ask panel context for "Explain this report", favourites, and chart geometry. No figure is computed here: the charts
@@ -247,16 +248,14 @@ export function queryIsValid(query: PackQuery | ListQuery) {
   return DATE.test(query.fromDate) && DATE.test(query.toDate) && query.fromDate <= query.toDate;
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
+/** "November 2026" for "2026-11". */
 export function monthName(month: string) {
-  const [year, number] = month.split("-").map(Number);
-  return `${MONTHS[number - 1]} ${year}`;
+  return formatMonthLong(month, month);
 }
 
+/** "Nov 26" for "2026-11": a narrow column heading. */
 export function shortMonthName(month: string) {
-  const [year, number] = month.split("-").map(Number);
-  return `${MONTHS[number - 1].slice(0, 3)} ${String(year).slice(2)}`;
+  return formatMonthAxis(month, month);
 }
 
 /** The human period of a query, as the panel and the Ask context show it. */
@@ -335,11 +334,11 @@ export function linePoints(amounts: string[], width: number, height: number, pad
 }
 
 export function percentText(value: number | null) {
-  return value === null ? "–" : `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+  return formatPercent(value, { signed: true, fixed: true, empty: "–" });
 }
 
 export function shareText(value: number | null) {
-  return value === null ? "–" : `${value.toFixed(1)}%`;
+  return formatPercent(value, { fixed: true, empty: "–" });
 }
 
 /** The labels of the checks that did not pass. */

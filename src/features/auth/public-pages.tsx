@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime } from "@/lib/format";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -577,7 +578,7 @@ export function PublicPage({ page }: { page: string }) {
                 {welcomeUser.tenantCode && <div><Building2 size={22} /><span>Company code</span><strong>{welcomeUser.tenantCode}</strong></div>}
                 <div><Building2 size={22} /><span>Company</span><strong>{welcomeUser.tenantName || (welcomeUser.role === "SUPER_ADMIN" ? "AccordAI Platform" : "Company workspace")}</strong></div>
                 <div><UserRound size={22} /><span>Role</span><strong>{welcomeUser.role.replaceAll("_", " ")}</strong></div>
-                <div><CalendarDays size={22} /><span>Last sign in</span><strong>{welcomeUser.lastLogin ? new Date(welcomeUser.lastLogin).toLocaleString("en-MY", { dateStyle: "medium", timeStyle: "short" }) : "Just now"}</strong></div>
+                <div><CalendarDays size={22} /><span>Last sign in</span><strong>{welcomeUser.lastLogin ? formatDateTime(welcomeUser.lastLogin) : "Just now"}</strong></div>
               </div>
               <Link className="btn primary welcome-continue" href={roleHome(welcomeUser.role)}>
                 Continue to workspace <ArrowRight size={20} />

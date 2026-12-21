@@ -17,7 +17,7 @@ test("D1A extraction keeps nulls, original values, evidence and revision", () =>
 test("zero, missing amounts and large decimal strings remain distinct", () => {
   assert.equal(decimalDisplay(null),"Not provided"); assert.equal(decimalDisplay("0.00"),"0.00");
   assert.equal(decimalDisplay("999999999999.99"),"999,999,999,999.99");
-  assert.equal(decimalDisplay("25.0000","MYR"),"MYR 25.0000");
+  assert.equal(decimalDisplay("25.0000","MYR"),"RM 25.0000");
   assert.equal(decimalDisplay("NaN"),"Invalid amount");
 });
 test("backend kind becomes existing UI type without an AP/AR inference", () => {

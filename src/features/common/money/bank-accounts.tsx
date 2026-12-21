@@ -4,6 +4,7 @@ import Link from "next/link";
 import { DataTable, EmptyState, LoadingState, PageHeader, Panel, StatusBadge, formatDate, money } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { currencyTotals } from "@/lib/api/document-contract";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { listCatalog, type CatalogEntry } from "@/lib/api/erp.service";
 import { getChartAccounts, getLedgerAccounts, getTrialBalance, type TrialBalanceRow } from "@/lib/api/ledger.service";
 import { getMoneyTransactions } from "@/lib/api/money.service";
@@ -63,8 +64,12 @@ export function importedAccounts(rows: BankMoneyTransaction[]): ImportedAccount[
     if (items) items.push(row);
     else byRef.set(ref, [row]);
   }
-  const totals = (items: BankMoneyTransaction[]) => currencyTotals(items.map((item) => ({ currency: item.currency, total: item.amount ?? "0" })))
-    .map((total) => `${total.currency ?? "Unspecified"} ${total.total}`).join(" / ") || "—";
+  const totals = (items: BankMoneyTransaction[]) => {
+    const sums = currencyTotals(items.map((item) => ({ currency: item.currency, total: item.amount ?? "0" })));
+    const mixed = sums.length > 1;
+    return sums.map((total) => total.currency ? formatMoney(total.total, { currency: total.currency, mixed })
+      : `${formatNumber(total.total, { fractionDigits: 2 })} (currency not stated)`).join(" / ") || "—";
+  };
   return [...byRef.entries()].map(([ref, items]) => ({
     ref,
     lines: items.length,

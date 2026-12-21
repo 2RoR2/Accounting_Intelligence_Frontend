@@ -1,3 +1,4 @@
+import { formatFileSize } from "@/lib/format";
 /** Rules for the Attachments box. The server decides again from the file's bytes; these only give a quick, clear message. */
 
 /** Typed supplier documents: keyed in from the supplier's paper, so the form shows that paper where sales documents
@@ -50,10 +51,7 @@ export function linkProblem(raw: string): string {
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
-  if (bytes == null) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return bytes == null ? "" : formatFileSize(bytes);
 }
 
 export const isImage = (mediaType: string | null | undefined) => !!mediaType && mediaType.startsWith("image/");

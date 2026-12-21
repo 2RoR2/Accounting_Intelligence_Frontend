@@ -172,8 +172,8 @@ test("Enter sends, Shift+Enter adds a line, and text still being composed is lef
 test("an answer shows each cited figure as a short pill that links to its record, and a folded Sources list", () => {
   const html = renderToStaticMarkup(createElement(AnswerView, { answer: answer() }));
   assert.match(html, /Expenses were /);
-  assert.match(html, /<a class="fig-pill"[^>]*href="\/workspace\/reports\/profit-and-loss\?period=2026-11"[^>]*>RM 18,420<\/a>/);
-  assert.match(html, />RM 3,160<\/a>/);
+  assert.match(html, /<a class="fig-pill"[^>]*href="\/workspace\/reports\/profit-and-loss\?period=2026-11"[^>]*>RM 18,420<\/a>/);
+  assert.match(html, />RM 3,160<\/a>/);
   assert.match(html, /aria-label="Expenses, Nov 2026: RM 18,420\.00\. Open the source\."/, "the exact value and label are one focus away");
   assert.match(html, /data-tip="Expenses, Nov 2026: RM 18,420\.00"/, "and one hover away");
   assert.match(html, /<h4>Sources<\/h4>/);

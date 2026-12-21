@@ -1,3 +1,4 @@
+import { plainAmount } from "@/lib/format";
 import { ApiError, get } from "@/lib/api/client";
 
 /**
@@ -121,7 +122,7 @@ const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
 const count = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
 const decimal = (value: unknown): Money | null => {
-  if (typeof value === "number" && Number.isFinite(value)) return value.toFixed(2);
+  if (typeof value === "number" && Number.isFinite(value)) return plainAmount(value);
   if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return value.trim();
   return null;
 };

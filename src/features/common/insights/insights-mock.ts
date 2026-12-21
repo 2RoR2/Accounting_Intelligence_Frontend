@@ -2,7 +2,8 @@
  * Synthetic insights responses, in the shape the backend returns (docs/api/insights-reports.md). Used only when
  * NEXT_PUBLIC_INSIGHTS_MOCK=1 (local design work without a backend) and by the tests. Never shipped as live data.
  */
-const cents = (value: number) => value.toFixed(2);
+import { plainAmount } from "@/lib/format";
+const cents = (value: number) => plainAmount(value);
 
 // [key, label, from, to, receivables, payables, receivableCount, payableCount]
 const BUCKETS: Array<[string, string, string | null, string | null, number, number, number, number]> = [

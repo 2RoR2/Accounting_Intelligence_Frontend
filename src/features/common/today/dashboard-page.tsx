@@ -1,4 +1,5 @@
 "use client";
+import { formatDate, formatMonth, hourIn, plainAmount } from "@/lib/format";
 
 import Link from "next/link";
 import { documentDisplayName } from "@/lib/document-display-name";
@@ -9,7 +10,7 @@ import {
 } from "lucide-react";
 import { DashboardWidgets } from "./dashboard-widgets";
 import { useDashboardLayout } from "./use-dashboard-layout";
-import { ErrorState, LoadingState, StatusBadge, formatDate } from "@/components/common/ui";
+import { ErrorState, LoadingState, StatusBadge } from "@/components/common/ui";
 import { MalaysiaDayNight } from "@/components/common/dashboard/malaysia-day-night";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { getHomeSummary } from "@/lib/api/home.service";
@@ -113,7 +114,7 @@ export function DashboardPage({ user }: { user: User }) {
   const view = dashboardView(summary.data, role);
   const closeLine = closeLineView(summary.data, role);
   const owed = isOwedPosition(summary.data.owed) ? summary.data.owed : null;
-  const hour = Number(new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", hour: "numeric", hour12: false }).format(new Date()));
+  const hour = hourIn();
   const company = (user.tenantName || "").split("—")[0].trim();
   // Only the report for the selected dates: the previous period's figures are not shown while the new one loads.
   const report = pnl.data && pnl.data.fromDate === range.fromDate && pnl.data.toDate === range.toDate && pnl.data.granularity === range.granularity ? pnl.data : null;
@@ -152,7 +153,7 @@ export function DashboardPage({ user }: { user: User }) {
   const maxCash = Math.max(1, ...cashflow.map((row) => Math.abs(row.net)));
   const reviewDocs = (toReview.data ?? []).slice(0, 5);
   const docs = (recent.data ?? []).slice(0, 6);
-  const periodLabel = (value: string) => (range.granularity === "month" ? value.slice(0, 7) : value);
+  const periodLabel = (value: string) => (range.granularity === "month" ? formatMonth(value.slice(0, 7), value) : formatDate(value, value));
   const outstanding = [
     { id: "invoicesOutstanding", title: "Outstanding invoices", receivable: true, href: moneyKpiHref(base, "invoice", "Outstanding") },
     { id: "billsOutstanding", title: "Outstanding bills", receivable: false, href: moneyKpiHref(base, "bill", "Outstanding") },
@@ -258,7 +259,7 @@ export function DashboardPage({ user }: { user: User }) {
           <div className="monthly-ledger-table">
             <div className="monthly-ledger-head"><span>Month</span><span>Income</span><span>Expenses</span><span>Net</span></div>
             {[...year.rows].reverse().map((row) => <Link href={`${base}/ledger?section=journals`} className="monthly-ledger-row" key={row.period}>
-              <span>{row.period.slice(0, 7)}</span><strong>{rm(row.income, currency)}</strong><strong>{rm(row.expenses, currency)}</strong>
+              <span>{formatMonth(row.period.slice(0, 7), row.period)}</span><strong>{rm(row.income, currency)}</strong><strong>{rm(row.expenses, currency)}</strong>
               <strong className={row.netProfit.startsWith("-") ? "negative-value" : "positive-value"}>{rm(row.netProfit, currency)}</strong>
             </Link>)}
             {!year.rows.length && <div className="widget-empty">Months appear here once journals are posted.</div>}
@@ -322,7 +323,7 @@ export function DashboardPage({ user }: { user: User }) {
             <div className="dashboard-reference-panel-heading"><h2>Cashflow trend</h2><Link href={`${base}/money-in`}>Review bank <ArrowRight size={13} /></Link></div>
             <div className="dashboard-cashflow-chart">
               {cashflow.map((row) => <span key={row.key} className={row.net < 0 ? "out" : "in"}
-                style={{ height: `${Math.max(5, (Math.abs(row.net) / maxCash) * 100)}%` }} title={`${row.key}: in ${rm(row.moneyIn.toFixed(2), currency)}, out ${rm(row.moneyOut.toFixed(2), currency)}`} />)}
+                style={{ height: `${Math.max(5, (Math.abs(row.net) / maxCash) * 100)}%` }} title={`${periodLabel(row.key)}: in ${rm(plainAmount(row.moneyIn), currency)}, out ${rm(plainAmount(row.moneyOut), currency)}`} />)}
               {!cashflow.length && <div className="widget-empty">{bank.data === null || bank.error ? "— Bank lines could not be loaded." : bank.loading ? "Loading…" : cashOther.length ? `No ${currency} bank lines in this period; lines in ${cashOther.join(", ")} are not shown.` : "No imported bank lines in this period."}</div>}
             </div>
             <small className="dashboard-chart-note">Imported bank lines in {currency}, net per {range.granularity === "month" ? "month" : "day"}{cashOther.length ? `; ${cashOther.join(", ")} lines not shown` : ""}.</small>

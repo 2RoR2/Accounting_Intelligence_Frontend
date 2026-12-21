@@ -46,7 +46,7 @@ test("share links use this site's address and keep only the share path", async (
 test("unit prices keep four decimals and prepared invoices are excluded", async () => {
   const { unitPrice } = await import("../src/features/public/shared-document");
   const { preparedInvoiceIds } = await import("../src/features/common/erp/myinvois-page");
-  assert.equal(unitPrice("0.0125", "MYR"), "RM 0.0125");
-  assert.equal(unitPrice("12.5", "USD"), "USD 12.50");
+  assert.equal(unitPrice("0.0125", "MYR"), "RM 0.0125");
+  assert.equal(unitPrice("12.5", "USD"), "USD 12.50");
   assert.deepEqual([...preparedInvoiceIds([{ documentIds: ["a", "b"] }, {}])], ["a", "b"]);
 });

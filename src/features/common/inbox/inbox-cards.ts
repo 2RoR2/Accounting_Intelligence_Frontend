@@ -1,5 +1,6 @@
 import type { Evidence, InboxAction, InboxDraft, InboxItem, InboxKind, Severity } from "./inbox-contract";
 import { actionIsRunnable, isLink } from "./inbox-contract";
+import { formatDate as day, formatMonthLong } from "@/lib/format";
 import { seniorReviewCard, type SeniorReview } from "./anomaly-logic";
 
 /**
@@ -15,15 +16,11 @@ const SEP = " · ";
 const parts = (value: string) => value.split(SEP).map((part) => part.trim());
 const evidence = (item: InboxItem, label: string) => item.evidence.find((entry) => entry.label === label);
 const ISO_DATE = /\b(\d{4})-(\d{2})-(\d{2})\b/;
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** "2026-11-21" → "21 Nov 2026". Anything else comes back unchanged. */
 export function formatDate(value: string | undefined): string {
   const match = ISO_DATE.exec(value ?? "");
-  if (!match) return value ?? "";
-  const month = Number(match[2]);
-  return month >= 1 && month <= 12 ? `${Number(match[3])} ${MONTHS[month - 1]} ${match[1]}` : match[0];
+  return match ? day(match[0], match[0]) : value ?? "";
 }
 
 const parseIso = (value: string | undefined): Date | undefined => {
@@ -180,9 +177,7 @@ export function closeProgress(steps: readonly CloseStep[]): { done: number; tota
 }
 /** "2026-11" → "November 2026". */
 export function periodName(code: string): string {
-  const match = /^(\d{4})-(\d{2})$/.exec(code);
-  const month = match ? Number(match[2]) : 0;
-  return match && month >= 1 && month <= 12 ? `${MONTHS_LONG[month - 1]} ${match[1]}` : code;
+  return /^\d{4}-\d{2}$/.test(code) ? formatMonthLong(code, code) : code;
 }
 
 // ---------------------------------------------------------------- card models

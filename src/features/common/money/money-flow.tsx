@@ -1,4 +1,5 @@
 "use client";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PAGE_PURPOSE, otherPageHref } from "@/lib/page-purpose";
@@ -754,7 +755,7 @@ export function MoneyFlowPage({
               <label style={{ display: "block", fontWeight: 600 }}>Reconciliation candidate
                 <select value={selectedCandidateId} onChange={(event) => setSelectedCandidateId(event.target.value)} style={{ display: "block", width: "100%", marginTop: 4 }}>
                   {detail.candidates?.map((candidate) => <option key={candidate.id} value={candidate.id}>
-                    {candidate.recordCode} — {candidate.category.replace(/_/g, " ")} — {candidate.currency ?? "Unknown currency"} {candidate.amount ?? "amount unavailable"} ({candidate.status})
+                    {candidate.recordCode} — {candidate.category.replace(/_/g, " ")} — {candidate.amount == null ? "amount unavailable" : candidate.currency ? formatMoney(candidate.amount, { currency: candidate.currency }) : `${formatNumber(candidate.amount, { fractionDigits: 2 })} (unknown currency)`} ({candidate.status})
                   </option>)}
                 </select>
               </label>
@@ -772,7 +773,7 @@ export function MoneyFlowPage({
               <div className="transaction-review-section-heading"><h3>Match existing</h3><span>Approved records only</span></div>
               <p style={{ marginTop: 0, color: "var(--muted)" }}>Search approved standardised records by invoice/reference or counterparty. Remaining amount is shown when prior allocations exist.</p>
               <div className="transaction-match-search"><input aria-label="Search for a single approved record" value={matchSearch} onChange={(e) => setMatchSearch(e.target.value)} placeholder="INV1042 or Harbour Design" /><button className="btn" type="button" disabled={busy} onClick={() => void onSearchMatches()}>Search</button></div>
-              {matchResults.map((record) => <div key={record.recordId} className="detail-list" style={{ marginTop: 10, borderTop: "1px solid var(--line)", paddingTop: 8 }}><div><span>Record</span><strong>{record.recordCode}</strong></div><div><span>Party</span><strong>{record.party || "—"}</strong></div><div><span>Total / remaining</span><strong>{record.currency || ""} {record.totalAmount || "—"} / {record.remainingAmount}</strong></div><button className="btn small" type="button" disabled={busy || Number(record.remainingAmount) <= 0} onClick={() => void onSelectManualMatch(record.recordId)}>Select record</button></div>)}
+              {matchResults.map((record) => <div key={record.recordId} className="detail-list" style={{ marginTop: 10, borderTop: "1px solid var(--line)", paddingTop: 8 }}><div><span>Record</span><strong>{record.recordCode}</strong></div><div><span>Party</span><strong>{record.party || "—"}</strong></div><div><span>Total / remaining</span><strong>{formatMoney(record.totalAmount || null, { currency: record.currency })} / {formatMoney(record.remainingAmount, { currency: record.currency })}</strong></div><button className="btn small" type="button" disabled={busy || Number(record.remainingAmount) <= 0} onClick={() => void onSelectManualMatch(record.recordId)}>Select record</button></div>)}
             </section>}
 
             <label style={{ display: "block", marginTop: 14 }}>Decision note{selectedCandidateId ? " (required when rejecting)" : ""}

@@ -1,3 +1,4 @@
+import { formatDate, formatMoney } from "@/lib/format";
 /**
  * Collections assistant: the response shapes (backend docs/api/collections.md) and the rules that need no browser.
  * Everything here is pure so it can be tested directly. Nothing in this feature sends email or messages: drafts are
@@ -173,18 +174,13 @@ export function normaliseDraft(raw: unknown): ReminderDraft {
 /** "12345.6" → "RM 12,345.60". */
 export function rm(value: string | number | null | undefined): string {
   const n = Number(value ?? 0);
-  const safe = Number.isFinite(n) ? n : 0;
-  const sign = safe < 0 ? "-" : "";
-  return `${sign}RM ${Math.abs(safe).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return formatMoney(Number.isFinite(n) ? n : 0);
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-11-21" → "21 Nov 2026"; anything else unchanged; empty → "—". */
 export function day(value: string | null | undefined): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
-  if (!match) return value || "—";
-  const month = Number(match[2]);
-  return month >= 1 && month <= 12 ? `${Number(match[3])} ${MONTHS[month - 1]} ${match[1]}` : (value ?? "—");
+  const date = /^\d{4}-\d{2}-\d{2}/.exec(value ?? "")?.[0];
+  return date ? formatDate(date, value ?? "—") : value || "—";
 }
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;

@@ -1,3 +1,4 @@
+import { formatMoney } from "@/lib/format";
 /**
  * Figures for the Dashboard in the team's `latest_update` layout, from `GET /api/ledger/profit-and-loss`
  * (posted journals, plus open approved invoices and bills by age) and `GET /api/bank/transactions`.
@@ -95,9 +96,5 @@ export function periodRows(report: ProfitAndLossDashboard | null | undefined, cu
 
 /** "RM 1,250.50" from an exact decimal string; "—" when there is no figure. */
 export function rm(amount: string | null | undefined, currency = "MYR") {
-  if (amount === null || amount === undefined) return "—";
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount.trim());
-  if (!match) return "—";
-  const symbol = currency.toUpperCase() === "MYR" ? "RM" : currency.toUpperCase();
-  return `${match[1]}${symbol} ${match[2].replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${(match[3] ?? "").padEnd(2, "0").slice(0, 2)}`;
+  return formatMoney(amount, { currency, fractionDigits: 2 });
 }

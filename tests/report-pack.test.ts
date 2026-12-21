@@ -89,7 +89,7 @@ test("the shared list shows groups, subtotals and the server's totals without ad
   assert.match(html, /Total Kuini<\/th><td[^>]*><\/td><td class="rp-num">RM\s?15\.00/);
   // The grand total is the server's figure, even when it is not the sum of the rows.
   assert.match(html, /Total \(3\)<\/th><td[^>]*><\/td><td class="rp-num">RM\s?999\.00/);
-  assert.match(html, /class="rp-num rp-neg">-RM\s?7\.50/);
+  assert.match(html, /class="rp-num rp-neg">\(RM\s?7\.50\)/, "a report shows a negative in brackets (UI-07)");
   assert.equal(listCell(columns[3], null), "");
   const empty = renderToStaticMarkup(createElement(ListReportTable, { report: { ...report, count: 0, contact: "zz", sections: [] } }));
   assert.match(empty, /Nothing matches &quot;zz&quot;/);

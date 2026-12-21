@@ -1,3 +1,4 @@
+import { formatMoney, formatNumber } from "@/lib/format";
 import { typePendingCheck } from "../glossary";
 import type { CurrencyProposal, Document, StandardisedRecord, AiAssistOutcome, AiAssistResult, AiAssistResultField, ExtractedField, Extraction, FieldCandidate, LineItem, ValidationResult, TransactionAnomaly } from "@/types";
 export interface ExtractionResponse {
@@ -178,9 +179,9 @@ export function decimalDisplay(value: string | number | null | undefined, curren
   if (value === null || value === undefined || value === "") return "Not provided";
   const text = String(value);
   if (!/^-?[0-9]+(?:\.[0-9]+)?$/.test(text)) return "Invalid amount";
-  const [whole, fraction] = text.split(".");
-  const formatted = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction === undefined ? "" : "." + fraction);
-  return currency ? currency + " " + formatted : formatted;
+  // Exact: every decimal the backend sent is shown, and money has at least two (UI-07: the locale's own format).
+  const decimals = text.split(".")[1]?.length ?? 0;
+  return currency ? formatMoney(text, { currency, fractionDigits: Math.max(2, decimals) }) : formatNumber(text, { fractionDigits: decimals });
 }
 
 export type RecordResponse = Omit<StandardisedRecord, "extraction"> & { extraction?: Extraction; snapshot?: string | {
