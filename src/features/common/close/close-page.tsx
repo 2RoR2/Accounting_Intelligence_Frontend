@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime } from "@/lib/format";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -248,7 +249,7 @@ export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRe
       <ul className="cl-history">{state.signOff.history.map((entry, index) => <li key={`${entry.at}-${index}`}>
         <strong>{entry.action === "signed_off" ? "Signed off" : entry.action === "closed" ? "Period closed" : "Reopened"}</strong>
         <span>{entry.by}</span>
-        <time dateTime={entry.at}>{new Date(entry.at).toLocaleString("en-MY", { dateStyle: "medium", timeStyle: "short" })}</time>
+        <time dateTime={entry.at}>{formatDateTime(entry.at)}</time>
         {entry.score && <span className="cl-muted">{entry.score}</span>}
         {entry.note && <span className="cl-muted">“{entry.note}”</span>}
       </li>)}</ul>

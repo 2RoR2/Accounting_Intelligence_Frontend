@@ -1,4 +1,5 @@
 "use client";
+import { formatTime } from "@/lib/format";
 import { useState } from "react";
 import { Activity, Download, ScanLine, Eye, RefreshCw, Files, FileCheck2, CircleAlert, ClipboardCheck, AlertCircle } from "lucide-react";
 import type { User } from "@/types";
@@ -284,10 +285,7 @@ export function AuditPage({
                 <div>
                   {formatDate(a.timestamp)}
                   <small>
-                    {new Date(a.timestamp).toLocaleTimeString("en-MY", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {formatTime(a.timestamp)}
                   </small>
                 </div>
               ),

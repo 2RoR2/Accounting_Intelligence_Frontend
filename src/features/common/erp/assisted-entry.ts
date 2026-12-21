@@ -1,3 +1,4 @@
+import { formatMoney, formatNumber } from "@/lib/format";
 /**
  * Assisted entry for typed sales and purchase documents: pure rules (no React, no fetch) behind the "type or pick"
  * fields, so they can be tested with node:test.
@@ -69,9 +70,12 @@ const joined = (parts: readonly (string | null | undefined | false)[]) => parts.
 
 /** "1,234.50" for a decimal string. */
 export function formatAmount(value: string | null | undefined): string {
-  const [whole, fraction] = decimalAmount(amountInCents(value || "0")).split(".");
-  const sign = whole.startsWith("-") ? "-" : "";
-  return `${sign}${whole.replace("-", "").replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${fraction}`;
+  return formatNumber(decimalAmount(amountInCents(value || "0")), { fractionDigits: 2 });
+}
+
+/** "RM 1,234.50" for a decimal string; another currency shows its code. */
+export function formatPrice(value: string | null | undefined, currency = "MYR"): string {
+  return formatMoney(decimalAmount(amountInCents(value || "0")), { currency, fractionDigits: 2 });
 }
 
 export function contactOptions(contacts: readonly Contact[]): ComboOption[] {
@@ -91,7 +95,7 @@ export function productOptions(products: readonly Product[], sales: boolean, cur
   return products.filter((product) => product.isActive !== false).map((product) => ({
     id: product.id,
     label: product.name,
-    detail: joined([product.sku, `${currency} ${formatAmount(sales ? product.salePrice : product.purchasePrice)}`,
+    detail: joined([product.sku, formatPrice(sales ? product.salePrice : product.purchasePrice, currency),
       product.defaultTaxCode && `Tax ${product.defaultTaxCode}`]),
     keywords: [product.sku, product.groupName],
   }));
@@ -188,7 +192,7 @@ export function descriptionOptions(
 ): Suggestion[] {
   const recentRows: Suggestion[] = recent.map((row, index) => ({
     id: `recent:${index}`, label: row.line.description, source: "recent", recent: row,
-    detail: joined([`Used on ${row.number}`, `${currency} ${formatAmount(row.line.unitPrice)}`, row.line.taxCode && `Tax ${row.line.taxCode}`]),
+    detail: joined([`Used on ${row.number}`, formatPrice(row.line.unitPrice, currency), row.line.taxCode && `Tax ${row.line.taxCode}`]),
   }));
   const products_ = products.filter((product) => product.isActive !== false);
   const catalogRows: Suggestion[] = productOptions(products_, sales, currency).map((option, index) => ({

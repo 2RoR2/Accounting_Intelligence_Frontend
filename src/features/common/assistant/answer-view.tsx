@@ -1,4 +1,5 @@
 "use client";
+import { fixed } from "@/lib/format";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpen, Calculator, Compass, CornerDownRight, FileText, Info, Lightbulb, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
@@ -82,7 +83,7 @@ function BarsView({ chart, onNavigate }: { chart: ChangeChart; onNavigate?: () =
                 </Amount>
               </div>
               <div className={`ask-bar-track is-${bar.direction}`} aria-hidden="true">
-                <i style={{ width: `${(bar.width * 50).toFixed(1)}%` }} />
+                <i style={{ width: `${fixed(bar.width * 50, 1)}%` }} />
               </div>
               {bar.before && bar.after && (
                 <small>{shortFigure(formatFactValue(bar.before))} → {shortFigure(formatFactValue(bar.after))}</small>
@@ -110,7 +111,7 @@ function RankingView({ visual, onNavigate }: { visual: Extract<Drawn, { kind: "r
               <span className="ask-rank-label" title={row.fact.label}>{row.label}{row.sub && <small>{row.sub}</small>}</span>
               <Amount fact={row.fact} onNavigate={onNavigate} linkIcon={false} />
             </div>
-            <div className="ask-rank-track" aria-hidden="true"><i style={{ width: `${(row.width * 100).toFixed(1)}%` }} /></div>
+            <div className="ask-rank-track" aria-hidden="true"><i style={{ width: `${fixed(row.width * 100, 1)}%` }} /></div>
           </li>
         ))}
       </ul>
@@ -136,7 +137,7 @@ function TrendView({ visual, onNavigate }: { visual: Extract<Drawn, { kind: "tre
             <div className="ask-trend-bars">
               {month.values.map((value, index) => (
                 <div key={value.fact.id} className={`ask-trend-row is-s${index}`}>
-                  <div className="ask-trend-track" aria-hidden="true"><i style={{ width: `${(value.width * 100).toFixed(1)}%` }} /></div>
+                  <div className="ask-trend-track" aria-hidden="true"><i style={{ width: `${fixed(value.width * 100, 1)}%` }} /></div>
                   <Amount fact={value.fact} onNavigate={onNavigate} linkIcon={false}>
                     {many && <span className="ask-sr">{value.name}: </span>}{shortFigure(formatFactValue(value.fact))}
                   </Amount>

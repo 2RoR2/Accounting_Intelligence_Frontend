@@ -1,4 +1,5 @@
 "use client";
+import { formatMoney, moneyParts } from "@/lib/format";
 
 import { useEffect, useState } from "react";
 import { DataTable, EmptyState, LoadingState, PageHeader, Panel, formatDate, money } from "@/components/common/ui";
@@ -39,9 +40,7 @@ export function SharedDocumentView({ token }: { token: string }) {
 
 function DocumentContent({ document }: { document: SharedDocument }) {
   const { lines, currency } = document;
-  const amount = (value: string) => currency === "MYR" ? money(value) : new Intl.NumberFormat("en-MY", {
-    style: "currency", currency, currencyDisplay: "code",
-  }).format(Number(value));
+  const amount = (value: string) => money(value, currency);
   const rows = lines.map((line, index) => ({ ...line, index }));
 
   return <>
@@ -77,8 +76,9 @@ function DocumentContent({ document }: { document: SharedDocument }) {
 
 /** Unit prices are stored with up to four decimals; show them as stored (totals stay at two). */
 export function unitPrice(value: string, currency: string): string {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return value;
-  const text = number.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-  return `${currency === "MYR" ? "RM" : currency} ${text}`;
+  if (!moneyParts(value, { currency })) return value;
+  // Two to four decimals, as stored.
+  const fraction = /\.(\d+)$/.exec(value.trim())?.[1] ?? "";
+  const digits = Math.min(4, Math.max(2, fraction.replace(/0+$/, "").length));
+  return formatMoney(value, { currency, fractionDigits: digits });
 }

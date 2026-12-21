@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { actionIsRunnable, resolveEvidenceHref, type InboxAction, type InboxItem, type Severity } from "./inbox-contract";
 import { formatDate, type CardModel } from "./inbox-cards";
+import { readable } from "@/lib/format";
 import {
   barWidths, decisionAction, formatMoney, type Comparison, type Decision, type PairSide, type SeniorReview,
 } from "./anomaly-logic";
@@ -189,11 +190,11 @@ function AnomalyCardBody({ card, prefix, busy, onAccept, review }: AnomalyCardPr
       <span className="ib-kind-icon" aria-hidden="true"><Icon size={16} /></span>
       <div className="ib-card-title">
         <p className="sr-check"><SeverityPill severity={card.severity} /> {review.checkName}</p>
-        <h3 className="sr-title">{card.headline}</h3>
+        <h3 className="sr-title">{readable(card.headline)}</h3>
         {(card.party || card.number || card.amount || review.decision) && <p className="ib-meta">
           {card.party && <span>{card.party}</span>}
           {card.number && <strong className="ib-docno">{card.number}</strong>}
-          {card.amount && <span className="ib-amount">{card.amount}</span>}
+          {card.amount && <span className="ib-amount">{readable(card.amount)}</span>}
           {review.decision && <span className={`sr-decided is-${review.decision.decision}`}>
             {review.decision.decision === "needs_follow_up" ? <Flag size={12} aria-hidden="true" /> : <CheckCircle2 size={12} aria-hidden="true" />}
             {review.decision.label}{review.decision.by ? ` · ${review.decision.by}` : ""}
@@ -220,10 +221,10 @@ function AnomalyCardBody({ card, prefix, busy, onAccept, review }: AnomalyCardPr
       <details className="ib-why">
         <summary>Why?</summary>
         <div className="ib-why-body">
-          {card.why && <p>{card.why}</p>}
+          {card.why && <p>{readable(card.why)}</p>}
           {evidence.length > 0 && <dl className="ib-facts">{evidence.map((entry, index) => <div key={`${entry.label}-${index}`}>
-            <dt>{entry.label}</dt>
-            <dd>{resolveEvidenceHref(entry.href, prefix) ? <MaybeLink href={entry.href} prefix={prefix}>{entry.value || "Open"}</MaybeLink> : entry.value}</dd>
+            <dt>{readable(entry.label)}</dt>
+            <dd>{resolveEvidenceHref(entry.href, prefix) ? <MaybeLink href={entry.href} prefix={prefix}>{readable(entry.value) || "Open"}</MaybeLink> : readable(entry.value)}</dd>
           </div>)}</dl>}
           <p className="sr-why-foot">A rule-based check on posted entries, not a judgement. You decide; your decision and note are kept in the audit log.</p>
         </div>

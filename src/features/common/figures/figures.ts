@@ -1,3 +1,4 @@
+import { formatDayMonth, formatMoney, formatMonth } from "@/lib/format";
 /**
  * Bound figures inside AI text, shared by the Insights commentary and Ask AccordAI.
  *
@@ -18,8 +19,6 @@ export type FigureRef = {
 };
 
 const MONEY = /^(-)?RM\s?(\d{1,3}(?:,\d{3})*|\d+)(\.\d+)?$/;
-const whole = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 0 });
-const millions = new Intl.NumberFormat("en-MY", { maximumFractionDigits: 2 });
 
 /**
  * A pill's short reading of a figure: "RM 46,900.00" → "RM 46,900", "RM 2,006.40" → "RM 2,006",
@@ -31,9 +30,10 @@ export function shortFigure(display: string): string {
   const [, sign = "", digits, cents = ""] = match;
   const amount = Number(`${digits.replace(/,/g, "")}${cents}`);
   if (!Number.isFinite(amount)) return display;
-  if (amount >= 1_000_000) return `${sign}RM ${millions.format(amount / 1_000_000)}M`;
-  if (amount >= 1000 || !cents || /^\.0+$/.test(cents)) return `${sign}RM ${whole.format(Math.round(amount))}`;
-  return `${sign}RM ${digits}${cents}`;
+  const signed = sign ? -amount : amount;
+  if (amount >= 1_000_000) return formatMoney(signed, { compact: true, maximumFractionDigits: 2 });
+  if (amount >= 1000 || !cents || /^\.0+$/.test(cents)) return formatMoney(Math.round(signed), { fractionDigits: 0 });
+  return formatMoney(signed);
 }
 
 /** "-RM 2,200.70" → "RM 2,200.70", for places where an arrow or a word already gives the direction. */
@@ -114,16 +114,10 @@ export function segmentFigures(text: string, figures: FigureRef[]): TextSegment[
 
 /** "2026-10" → "Oct 2026"; anything else as sent. */
 export function shortMonthLabel(month: string): string {
-  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
-  if (!match) return month;
-  return new Intl.DateTimeFormat("en-MY", { month: "short", year: "numeric", timeZone: "UTC" })
-    .format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1)));
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? formatMonth(month, month) : month;
 }
 
 /** "2026-12-04" → "4 Dec"; anything else as sent. */
 export function shortDayLabel(day: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!match) return day;
-  return new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", timeZone: "UTC" })
-    .format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))));
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? formatDayMonth(day, day) : day;
 }

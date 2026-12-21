@@ -1,4 +1,5 @@
 "use client";
+import { formatFileSize } from "@/lib/format";
 import Link from "next/link";
 import { PAGE_PURPOSE, otherPageHref, type PagePurposeKey } from "@/lib/page-purpose";
 import { useSearchParams } from "next/navigation";
@@ -487,7 +488,7 @@ export function UploadPage({ user }: { user: User }) {
             />
             {progress > 0 && <div className="upload-progress" role="status" aria-label={`Processing ${progress}%`}>
               <div className="upload-progress-title"><strong>Upload file</strong><span>{stage || "Select file type to start processing"}</span></div>
-              <div className="upload-progress-file"><FileText size={28} /><div><strong>{files[0]?.name || "Accounting document"}</strong><small>{files[0] ? `${(files[0].size / 1024).toFixed(1)} KB` : "Document"} · {sending ? "Uploading" : "Uploaded"}</small></div><button type="button" className="upload-progress-delete" aria-label="Remove uploaded file" disabled={busy} onClick={() => setFiles([])}><Trash2 size={17} /></button></div>
+              <div className="upload-progress-file"><FileText size={28} /><div><strong>{files[0]?.name || "Accounting document"}</strong><small>{files[0] ? formatFileSize(files[0].size) : "Document"} · {sending ? "Uploading" : "Uploaded"}</small></div><button type="button" className="upload-progress-delete" aria-label="Remove uploaded file" disabled={busy} onClick={() => setFiles([])}><Trash2 size={17} /></button></div>
               <div className="upload-progress-row"><div className="upload-progress-track"><span style={{ width: `${progress}%` }} /></div><span>{progress}%</span></div>
               <div className="upload-progress-type"><label htmlFor="upload-progress-kind">File type <b>*</b></label><select id="upload-progress-kind" value={kind} disabled={busy} onChange={(e) => setKind(e.target.value as DocumentKind)}><option value="INVOICE">Invoice</option><option value="BILL">Bill</option><option value="RECEIPT">Receipt</option></select></div>
               {completedDocumentId && <Link className="btn small" href={`${base}/documents/${completedDocumentId}`}>View extracted output</Link>}
@@ -498,7 +499,7 @@ export function UploadPage({ user }: { user: User }) {
                 <FileText size={19} />
                 <div>
                   <strong>{file.name}</strong>
-                  <small>{(file.size / 1024).toFixed(1)} KB</small>
+                  <small>{formatFileSize(file.size)}</small>
                 </div>
                 <button
                   disabled={busy}

@@ -55,9 +55,9 @@ test("the ageing bar shows only overdue buckets and always adds up to 100", () =
 });
 
 test("money, dates and ages read plainly", () => {
-  assert.equal(rm("12345.6"), "RM 12,345.60");
-  assert.equal(rm("-50"), "-RM 50.00");
-  assert.equal(rm("abc"), "RM 0.00");
+  assert.equal(rm("12345.6"), "RM 12,345.60");
+  assert.equal(rm("-50"), "-RM 50.00");
+  assert.equal(rm("abc"), "RM 0.00");
   assert.equal(day("2026-11-29"), "29 Nov 2026");
   assert.equal(day(null), "—");
   assert.equal(ago(null), "Never");
@@ -82,7 +82,7 @@ test("the promise form checks what the server checks", () => {
 
 test("the log describes each note in one sentence", () => {
   const note = (extra: Partial<Note>): Note => ({ id: "1", type: "note", amount: null, promisedDate: null, channel: null, text: "", by: "Aina", role: "accountant", at: "2026-11-29T10:00:00+08:00", ...extra });
-  assert.equal(describeNote(note({ type: "promise", amount: "450.00", promisedDate: "2026-12-05" })), "Promised to pay RM 450.00 by 5 Dec 2026");
+  assert.equal(describeNote(note({ type: "promise", amount: "450.00", promisedDate: "2026-12-05" })), "Promised to pay RM 450.00 by 05 Dec 2026");
   assert.equal(describeNote(note({ type: "dispute", text: "Goods short" })), "Disputed: Goods short");
   assert.equal(describeNote(note({ type: "reminder", channel: "whatsapp" })), "Reminder sent by WhatsApp");
   assert.equal(describeNote(note({ type: "resolved" })), "Resolved");
@@ -134,7 +134,7 @@ test("a broken promise is its own AI Inbox kind with a link to Collections", () 
   assert.equal(card.accepts.length, 0); // nothing to run: only the link
   assert.equal(resolveEvidenceHref(card.links[0].path, "company"), `/company/collections?customer=${CUSTOMER}`);
   const markup = renderToStaticMarkup(createElement(PromiseVisual, { card }));
-  assert.match(markup, /RM 450\.00/);
+  assert.match(markup, /RM 450\.00/);
   assert.match(markup, /20 Nov 2026/);
   assert.match(markup, /33%/);
   assert.match(markup, /AccordAI sends nothing/);

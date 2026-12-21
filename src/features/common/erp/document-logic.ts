@@ -1,3 +1,4 @@
+import { formatFileSize as fileSize } from "@/lib/format";
 import {
   ALLOCATES_TO, AMOUNT_ONLY_TYPES, BANK_TYPES, DOCUMENT_LABELS, NOTE_TARGETS, POSTING_TYPES, PRINTED_TYPES, PURCHASE_TYPES,
   SALES_TYPES, SCANNED_LIST_TYPES, TRANSFERS, type DeliveryRecord, type DocumentFile, type DocumentLine, type DocumentStatus,
@@ -283,11 +284,7 @@ export function fileReasonLabel(reason: DocumentFile["reason"]) {
   return reason === "void" ? "Void" : "Issued";
 }
 
-export function formatFileSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
+export const formatFileSize = (bytes: number) => fileSize(bytes);
 
 function decimalParts(value: string) {
   const [, sign, whole, fraction = "", exponent = "0"] =

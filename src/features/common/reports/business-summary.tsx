@@ -1,4 +1,5 @@
 "use client";
+import { plainAmount } from "@/lib/format";
 
 import { useState } from "react";
 import { Printer } from "lucide-react";
@@ -89,7 +90,7 @@ function Position({ result }: { result: SummaryResult }) {
 }
 
 function TopList({ title, rows, empty }: { title: string; rows: SummaryParty[]; empty: string }) {
-  const total = rows.reduce((sum, row) => sum + Number(row.amount), 0).toFixed(2);
+  const total = plainAmount(rows.reduce((sum, row) => sum + Number(row.amount), 0));
   return <Panel title={title} className="biz-card">
     {rows.length === 0 ? <p className="biz-muted">{empty}</p> : <ol className="biz-top">
       {rows.map((row) => <li key={row.name}>

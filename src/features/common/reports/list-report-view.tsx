@@ -23,7 +23,7 @@ function ListResult({ query, edited }: { query: ListQuery; edited: boolean }) {
 
   return <div className="rp-result">
     <div className="rp-actions" aria-busy={download.busy !== null}>
-      <p className="rp-period">{data ? `${data.company} · ${periodText(query)} · ${data.count} ${data.count === 1 ? "item" : "items"} · MYR` : periodText(query)}</p>
+      <p className="rp-period">{data ? `${data.company} · ${periodText(query)} · ${data.count} ${data.count === 1 ? "item" : "items"} · in ringgit (RM)` : periodText(query)}</p>
       <div className="actions">
         <ExportButtons disabled={blocked} busy={download.busy} onExport={(format) => void download.save(format, (chosen) => downloadListReport(query, chosen))} />
         <AskButtons query={query} disabled={!data || edited} />

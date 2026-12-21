@@ -1,3 +1,4 @@
+import { browserTimeZone, formatCount, formatTime } from "@/lib/format";
 import type { User } from "@/types";
 import { requireRole } from "../permissions";
 import { ApiError, api, connectSupportSession, json } from "./client";
@@ -114,7 +115,7 @@ export function sessionEndsAt(response: Pick<SupportSessionResponse, "grantedAt"
 export function validateSupportReason(reason: string): string | null {
   const length = reason.trim().length;
   if (length < SUPPORT_REASON_MIN) return `Give a reason of at least ${SUPPORT_REASON_MIN} characters.`;
-  if (length > SUPPORT_REASON_MAX) return `Keep the reason under ${SUPPORT_REASON_MAX.toLocaleString("en-MY")} characters.`;
+  if (length > SUPPORT_REASON_MAX) return `Keep the reason under ${formatCount(SUPPORT_REASON_MAX)} characters.`;
   return null;
 }
 
@@ -167,7 +168,7 @@ export async function endSupportSession(user: User, reason: SupportEndReason = "
     await api(`/api/support-sessions/${encodeURIComponent(session.id)}`, { method: "DELETE" });
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return;
-    const at = new Intl.DateTimeFormat("en-MY", { hour: "2-digit", minute: "2-digit" }).format(session.endsAt + SUPPORT_EXPIRY_MARGIN_MS);
+    const at = formatTime(session.endsAt + SUPPORT_EXPIRY_MARGIN_MS, { timeZone: browserTimeZone() });
     throw new Error(`The session ended on this screen, but the server did not confirm it. It ends on the server by itself at ${at}.`);
   }
 }

@@ -56,11 +56,11 @@ test("the card model: plain title, party, number and amount; no generic accept b
   assert.equal(card.headline, "Sejingkat Packaging Supplies Sdn Bhd SPK-1117: 4.2× their usual bill");
   assert.equal(card.party, "Sejingkat Packaging Supplies Sdn Bhd");
   assert.equal(card.number, "SPK-1117");
-  assert.equal(card.amount, "MYR 4,620.00");
+  assert.equal(card.amount, "RM 4,620.00");
   assert.deepEqual(card.accepts, []);
   // A balance finding shows the size of the wrong-side balance.
   const [balance] = buildCards([item({ type: "balance", side: "customer", currency: "MYR", balance: "-500.00", normal: "Amount owed by the customer" })]);
-  assert.equal(balance.amount, "MYR 500.00");
+  assert.equal(balance.amount, "RM 500.00");
   // Without a review object the item still renders, as a plain card.
   const bare = normaliseInbox([{ ...rawItem(AMOUNT), review: undefined }])[0];
   assert.equal(buildCards([bare])[0].visual.type, "plain");
@@ -77,8 +77,8 @@ test("the decision call is the backend's own action, with the note added only wh
 });
 
 test("helpers: money and bar widths", () => {
-  assert.equal(formatMoney(4620), "MYR 4,620.00");
-  assert.equal(formatMoney(-500.5, "MYR"), "-MYR 500.50");
+  assert.equal(formatMoney(4620), "RM 4,620.00");
+  assert.equal(formatMoney(-500.5, "MYR"), "-RM 500.50");
   assert.deepEqual(barWidths([4620, 1110.6]), [100, 24]);
   assert.deepEqual(barWidths([0, 0]), [0, 0]);
   assert.deepEqual(barWidths([1, 1000]), [2, 100]);
@@ -89,7 +89,7 @@ test("the amount card: severity pill, the comparison bars, the next step, Why? a
   assert.match(out, /class="ib-sev is-medium"/);
   assert.match(out, /Unusual amount for this supplier/);
   assert.match(out, /This bill/);
-  assert.match(out, /MYR 1,110.60/);
+  assert.match(out, /RM 1,110.60/);
   assert.match(out, /median of 6/);
   assert.match(out, /4.2× their usual/);
   assert.match(out, /Next step:<\/strong> Check the quantities and prices./);
@@ -107,11 +107,11 @@ test("each comparison type draws its own evidence", () => {
     accounts: [{ code: "5050", name: "Packaging Materials", count: 7, current: false }, { code: "6150", name: "Repairs and Maintenance", count: 0, current: true }] })),
   /7 of 7[\s\S]*0 of 7[\s\S]*Posted to 6150 Repairs and Maintenance/);
   assert.match(render(item({ type: "round", currency: "MYR", amount: "5000.00", account: { code: "6190", name: "Professional Fees" }, threshold: "5000.00" })),
-    /MYR 5,000.00[\s\S]*Exactly a round amount/);
+    /RM 5,000.00[\s\S]*Exactly a round amount/);
   assert.match(render(item({ type: "date", ledgerDate: "2026-11-15", documentDate: "2026-11-15", weekday: "Sunday", weekend: true, holiday: null, gapDays: 0, gapLimit: 45 })),
     /Ledger date[\s\S]*15 Nov 2026[\s\S]*Sunday[\s\S]*Weekend/);
   assert.match(render(item({ type: "balance", side: "customer", currency: "MYR", balance: "-500.00", normal: "Amount owed by the customer" })),
-    /We owe them[\s\S]*MYR 500.00<\/strong> on the wrong side/);
+    /We owe them[\s\S]*RM 500.00<\/strong> on the wrong side/);
   assert.match(render(item({ type: "pair", currency: "MYR", days: 6, limit: 14, sameBill: false,
     first: { number: "PV-AID-1120", date: "2026-11-20", amount: "1118.40" }, second: { number: "PV-AID-1126", date: "2026-11-26", amount: "1118.40" } })),
   /First payment[\s\S]*PV-AID-1120[\s\S]*Second payment[\s\S]*PV-AID-1126[\s\S]*6 days apart/);

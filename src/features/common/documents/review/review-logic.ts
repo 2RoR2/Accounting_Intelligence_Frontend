@@ -1,3 +1,4 @@
+import { formatDayMonth } from "@/lib/format";
 /**
  * Side-by-side review (plan v3 task B4b, spec P2.3): the rules behind the screen, kept free of React so they
  * can be unit tested. Which fields need the accountant, in what order the keyboard visits them, where a field's
@@ -241,9 +242,7 @@ export function documentTarget(queue: readonly string[], currentId: string, dire
 /** "25 Nov" in Malaysia time, whatever the browser's zone; null when the time is missing or unreadable. */
 export function shortDay(at: string | null | undefined): string | null {
   if (!at) return null;
-  const parsed = new Date(at.includes("T") ? at : at.replace(" ", "T"));
-  if (Number.isNaN(parsed.getTime())) return null;
-  return parsed.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" });
+  return formatDayMonth(at, "") || null;
 }
 
 /** A person's correction of a field: who and when. */

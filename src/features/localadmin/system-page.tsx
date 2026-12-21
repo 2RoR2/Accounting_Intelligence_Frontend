@@ -1,4 +1,5 @@
 "use client";
+import { formatMoney } from "@/lib/format";
 
 import Link from "next/link";
 import { ArrowRight, RefreshCw } from "lucide-react";
@@ -118,8 +119,8 @@ export function SystemPage({ user }: { user: User }) {
             const directionPath = row.direction === "money_in" ? "money-in" : "money-out";
             const width = Math.max(10, ((Number(row.amount) || 0) / largestFlagged) * 100);
             return <Link className="transaction-insight-row" key={row.id} href={`/company/${directionPath}?transaction=${encodeURIComponent(row.id)}`}>
-              <span className="transaction-insight-main"><strong>{row.description || "Bank transaction"}</strong><small>{row.postedDate || "Date not recorded"} · {row.direction === "money_in" ? "Money in" : "Money out"}</small><i><em style={{ width: `${width}%` }} /></i></span>
-              <span className="transaction-insight-amount">{row.currency ?? "MYR"} {Number(row.amount || 0).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}<ArrowRight size={15} /></span>
+              <span className="transaction-insight-main"><strong>{row.description || "Bank transaction"}</strong><small>{row.postedDate ? formatDate(row.postedDate) : "Date not recorded"} · {row.direction === "money_in" ? "Money in" : "Money out"}</small><i><em style={{ width: `${width}%` }} /></i></span>
+              <span className="transaction-insight-amount">{formatMoney(row.amount || 0, { currency: row.currency })}<ArrowRight size={15} /></span>
             </Link>;
           })}</div> : <div className="widget-empty">No unusual amounts have been flagged.</div>}
         </SystemPanel>

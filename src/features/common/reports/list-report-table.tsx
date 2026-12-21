@@ -1,6 +1,10 @@
 import React from "react";
-import { EmptyState, formatDate, money } from "@/components/common/ui";
+import { EmptyState, formatDate } from "@/components/common/ui";
+import { formatMoney, type Amount } from "@/lib/format";
 import type { ListCell, ListColumn, ListReport } from "@/lib/api/list-reports";
+
+/** A figure in a statement or report: a negative is in brackets, "(RM 1,234.50)" (UI-07). */
+const money = (value: Amount) => formatMoney(value, { style: "statement" });
 
 /** One cell as text: money and dates formatted, an empty bucket left blank. Nothing is added up here. */
 export function listCell(column: ListColumn, value: ListCell | undefined) {

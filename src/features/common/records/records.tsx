@@ -18,6 +18,7 @@ import {
   openSupportView,
 } from "@/lib/api/record.service";
 import { decimalDisplay as money, fieldLabel, MONEY_KEYS, type SupportViewRecord } from "@/lib/api/document-contract";
+import { readable } from "@/lib/format";
 import { getTenants } from "@/lib/api/tenant.service";
 import { getDocuments, getExceptions } from "@/lib/api/document.service";
 import { createExport, downloadExport, getExports } from "@/lib/api/workflow.service";
@@ -464,7 +465,7 @@ export function RecordsPage({
               },
               {
                 label: "Invoice date",
-                render: (r) => (r.extraction.fields.date?.value ?? ""),
+                render: (r) => readable(r.extraction.fields.date?.value),
                 sortValue: canPost ? (r) => r.extraction.fields.date?.value : undefined,
               },
               {

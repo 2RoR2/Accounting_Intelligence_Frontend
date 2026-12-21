@@ -21,9 +21,9 @@ test("transaction anomaly visualization renders current amount and threshold for
   const html = renderToStaticMarkup(React.createElement(TransactionAnomalyVisual, { result }));
 
   assert.match(html, /Transaction anomaly analysis/);
-  assert.match(html, /MYR 50,000\.00/);
-  assert.match(html, /MYR 100\.00/);
-  assert.match(html, /MYR 400\.00/);
+  assert.match(html, /RM 50,000\.00/);
+  assert.match(html, /RM 100\.00/);
+  assert.match(html, /RM 400\.00/);
   assert.match(html, /Anomaly flagged/);
   assert.match(html, /does not determine fraud/);
   assert.match(html, /transaction-anomaly-track/);

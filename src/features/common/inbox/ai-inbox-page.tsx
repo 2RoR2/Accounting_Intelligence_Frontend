@@ -20,6 +20,7 @@ import { inboxFlow, useInbox } from "./use-inbox";
 import { MascotCaughtUp } from "@/components/mascot/placements";
 import { AnomalyCard, SeniorReviewIcon } from "./anomaly-cards";
 import { CloseInboxCard } from "./close-cards";
+import { readable } from "@/lib/format";
 import { PROMISE_ICON, PromiseVisual } from "./collections-cards";
 // Styles: src/styles/ai-inbox.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
@@ -58,11 +59,11 @@ export function DraftBlock({ draft, copy = copyToClipboard }: { draft: InboxDraf
   return <div className="ai-draft">
     {(draft.to || draft.subject) && <dl className="ai-draft-head">
       {draft.to && <><dt>To</dt><dd>{draft.to}</dd></>}
-      {draft.subject && <><dt>Subject</dt><dd>{draft.subject}</dd></>}
+      {draft.subject && <><dt>Subject</dt><dd>{readable(draft.subject)}</dd></>}
     </dl>}
-    <pre className="ai-draft-body">{draft.body}</pre>
+    <pre className="ai-draft-body">{readable(draft.body)}</pre>
     <div className="ai-draft-actions">
-      <button type="button" className="btn small" onClick={() => void copy(draftClipboardText(draft)).then((ok) => setState(ok ? "copied" : "failed"))}>
+      <button type="button" className="btn small" onClick={() => void copy(readable(draftClipboardText(draft))).then((ok) => setState(ok ? "copied" : "failed"))}>
         {state === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />} {state === "copied" ? "Copied" : "Copy"}
       </button>
       <small role="status">{state === "failed" ? "Could not copy. Select the text and copy it yourself." : "Nothing is sent from here. Copy it into your own email."}</small>
@@ -102,8 +103,8 @@ function MaybeLink({ href, prefix, className, children, label }: { href?: string
 function FactList({ facts, prefix }: { facts: Fact[]; prefix: string }) {
   if (facts.length === 0) return null;
   return <dl className="ib-facts">{facts.map((fact, index) => <div key={`${fact.label}-${index}`}>
-    <dt>{fact.label}</dt>
-    <dd>{resolveEvidenceHref(fact.href, prefix) ? <MaybeLink href={fact.href} prefix={prefix}>{fact.value || "Open"}</MaybeLink> : fact.value}</dd>
+    <dt>{readable(fact.label)}</dt>
+    <dd>{resolveEvidenceHref(fact.href, prefix) ? <MaybeLink href={fact.href} prefix={prefix}>{readable(fact.value) || "Open"}</MaybeLink> : readable(fact.value)}</dd>
   </div>)}</dl>;
 }
 
@@ -140,7 +141,7 @@ function Visual({ card, prefix }: { card: CardModel; prefix: string }) {
             <strong className="ib-docnum" aria-label={`Number ${side.number}`}><DiffText segments={index === 0 ? diff.a : diff.b} /></strong>
             <dl className="ib-box-facts">
               {side.date && <><dt>Date</dt><dd>{formatDate(side.date)}</dd></>}
-              {side.amount && <><dt>Amount</dt><dd>{side.amount}</dd></>}
+              {side.amount && <><dt>Amount</dt><dd>{readable(side.amount)}</dd></>}
               {side.status && <><dt>Status</dt><dd>{side.status}</dd></>}
             </dl>
             {side.code && <MaybeLink href={side.href} prefix={prefix} className="ib-code" label={`Open ${side.code}`}>{side.code}</MaybeLink>}
@@ -162,19 +163,19 @@ function Visual({ card, prefix }: { card: CardModel; prefix: string }) {
             <Landmark size={15} aria-hidden="true" />
             <span className="ib-match-what">Bank line</span>
             <span className="ib-match-main">{formatDate(line.date)}{line.description && <span className="ib-mono"> {line.description}</span>}</span>
-            <strong className="ib-amount-cell">{line.amount}</strong>
+            <strong className="ib-amount-cell">{readable(line.amount)}</strong>
           </div>
           <div className="ib-match-row">
             <FileText size={15} aria-hidden="true" />
             <span className="ib-match-what">{record.number || record.code}</span>
             <span className="ib-match-main">{record.party}{record.code && record.number && <> <MaybeLink href={record.href} prefix={prefix} className="ib-code" label={`Open ${record.code}`}>{record.code}</MaybeLink></>}</span>
-            {record.outstanding && <span className="ib-amount-cell"><small>outstanding</small> {record.outstanding}</span>}
+            {record.outstanding && <span className="ib-amount-cell"><small>outstanding</small> {readable(record.outstanding)}</span>}
           </div>
         </div>
         <div className="ib-signals">
           <ul aria-label="Match signals">{signals.map((signal) => <li key={signal.key} className={signal.met ? "is-met" : "is-unmet"}>
             {signal.met ? <Check size={14} aria-hidden="true" /> : <Minus size={14} aria-hidden="true" />}
-            <span>{signal.label}</span><span className="ib-sr">{signal.met ? " (yes)" : " (no)"}</span>
+            <span>{readable(signal.label)}</span><span className="ib-sr">{signal.met ? " (yes)" : " (no)"}</span>
           </li>)}</ul>
           <div className="ib-confidence">
             <Bar value={(met / signals.length) * 100} tone={strong ? "good" : "warn"} />
@@ -193,7 +194,7 @@ function Visual({ card, prefix }: { card: CardModel; prefix: string }) {
           <MaybeLink href={row.href} prefix={prefix} className="ib-code" label={`Open ${row.code}`}>{row.code}</MaybeLink>
           {row.age && <span className="ib-age">{row.age}</span>}
         </li>)}
-        {more && <li className="ib-rows-more"><MaybeLink href={more.href} prefix={prefix}>{more.value}</MaybeLink></li>}
+        {more && <li className="ib-rows-more"><MaybeLink href={more.href} prefix={prefix}>{readable(more.value)}</MaybeLink></li>}
       </ul>;
     }
     case "close": {
@@ -237,12 +238,12 @@ export function InboxCardView({ card, prefix, busy, onAccept, onDismiss }: CardP
     <header className="ib-card-head">
       <span className="ib-kind-icon" aria-hidden="true"><Icon size={16} /></span>
       <div className="ib-card-title">
-        <h3><SeverityPill severity={card.severity} /> <span className="ib-headline">{card.headline}</span></h3>
+        <h3><SeverityPill severity={card.severity} /> <span className="ib-headline">{readable(card.headline)}</span></h3>
         {(card.party || card.number || card.amount || card.code || count) && <p className="ib-meta">
           {count !== undefined && <span className="ib-count">{count} {count === 1 ? "document" : "documents"}</span>}
           {card.party && <span>{card.party}</span>}
           {card.number && <strong className="ib-docno">{card.number}</strong>}
-          {card.amount && <span className="ib-amount">{card.amount}</span>}
+          {card.amount && <span className="ib-amount">{readable(card.amount)}</span>}
           {card.code && card.code !== card.number && <span className="ib-code">{card.code}</span>}
         </p>}
       </div>
@@ -262,7 +263,7 @@ export function InboxCardView({ card, prefix, busy, onAccept, onDismiss }: CardP
       {(card.why || showFactsInWhy) && <details className="ib-why">
         <summary>Why?</summary>
         <div className="ib-why-body">
-          {card.why && <p>{card.why}</p>}
+          {card.why && <p>{readable(card.why)}</p>}
           {showFactsInWhy && <FactList facts={card.facts} prefix={prefix} />}
         </div>
       </details>}
@@ -300,7 +301,7 @@ export function ConfirmAcceptDialog({ pending, userName, onConfirm, onCancel }: 
         {details.length > 0 && <ul className="ai-confirm-details" aria-label="What will be sent">{details.map((line) => <li key={line}>{line}</li>)}</ul>}
         {followUps > 0 && <p><small>{followUps} follow-up {followUps === 1 ? "call" : "calls"} after the first.</small></p>}
       </details>
-      <p><small>For: {pending.item.title}</small></p>
+      <p><small>For: {readable(pending.item.title)}</small></p>
       {pending.error && <div role="alert" className="ai-confirm-error"><strong>That did not work.</strong> {pending.error}</div>}
       <div className="ai-confirm-buttons">
         <button type="button" className="btn" disabled={pending.running} onClick={onCancel}>Cancel</button>
@@ -327,9 +328,9 @@ export function ConfirmBatchDialog({ batch, userName, onConfirm, onCancel }: {
           return <li key={entry.item.id} className={index < batch.done ? "is-done" : undefined}>
             <span className="ib-batch-line">
               {index < batch.done ? <CheckCircle2 size={14} aria-label="Done" /> : <span className="ib-batch-no">{index + 1}</span>}
-              <strong>{card?.number || card?.code || entry.item.title}</strong>
+              <strong>{card?.number || card?.code || readable(entry.item.title)}</strong>
               {card?.party && <span>{card.party}</span>}
-              {card?.amount && <span className="ib-amount">{card.amount}</span>}
+              {card?.amount && <span className="ib-amount">{readable(card.amount)}</span>}
             </span>
             <span className="ib-batch-calls">{callsOf(entry.action).map((call, i) => <code key={i}>{call.method} {call.path}</code>)}</span>
           </li>;

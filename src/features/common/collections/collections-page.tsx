@@ -1,4 +1,5 @@
 "use client";
+import { isoDate } from "@/lib/format";
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -20,7 +21,7 @@ import {
 } from "./collections-logic";
 import "./collections.css";
 
-const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
+const todayIso = () => isoDate();
 
 function StagePill({ stage }: { stage: Stage | null }) {
   if (!stage) return <span className="col-stage is-none">Not overdue</span>;

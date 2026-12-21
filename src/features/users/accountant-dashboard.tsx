@@ -1,4 +1,5 @@
 "use client";
+import { formatDayMonth, hourIn } from "@/lib/format";
 
 import Link from "next/link";
 import { documentDisplayName } from "@/lib/document-display-name";
@@ -43,7 +44,7 @@ function DashboardWidget({ id, title, subtitle, onDragStart, onDrop, onKeyboardM
 }
 
 export function AccountantDashboard({ user, docs, exceptions, userName = "there", base = "/workspace" }: { user: User; docs: Document[]; exceptions: number | null; userName?: string; base?: string }) {
-  const malaysiaHour = Number(new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", hour: "numeric", hour12: false }).format(new Date()));
+  const malaysiaHour = hourIn();
   const greeting = malaysiaHour < 5 ? "Good night" : malaysiaHour < 12 ? "Good morning" : malaysiaHour < 17 ? "Good afternoon" : malaysiaHour < 21 ? "Good evening" : "Good night";
   const { data: bankTransactions } = useResource(
     () => Promise.all([getMoneyTransactions(user, "money_in"), getMoneyTransactions(user, "money_out")]).then(([moneyIn, moneyOut]) => [...moneyIn, ...moneyOut]),
@@ -91,7 +92,7 @@ export function AccountantDashboard({ user, docs, exceptions, userName = "there"
   const approvedInvoices = docs.filter((doc) => doc.type === "INVOICE" && approvedStatuses.includes(doc.status)).length;
   const approvedBills = docs.filter((doc) => doc.type === "BILL" && approvedStatuses.includes(doc.status)).length;
   const salesByDay = docs.filter((doc) => doc.type === "INVOICE" && approvedStatuses.includes(doc.status)).reduce<Record<string, number>>((result, doc) => {
-    const label = new Intl.DateTimeFormat("en-MY", { day: "2-digit", month: "short" }).format(new Date(doc.createdAt));
+    const label = formatDayMonth(doc.createdAt);
     result[label] = (result[label] ?? 0) + (Number(doc.totalAmount) || 0);
     return result;
   }, {});

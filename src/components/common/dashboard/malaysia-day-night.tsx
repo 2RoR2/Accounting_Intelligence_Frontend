@@ -1,4 +1,5 @@
 "use client";
+import { browserTimeZone, dateParts, formatDate, formatTime } from "@/lib/format";
 
 import { useEffect, useMemo, useState } from "react";
 
@@ -20,7 +21,7 @@ const LOCATION_BY_ZONE: Record<string, { city: string; country: string; currency
 
 function detectLocation(): LocationContext {
   const locale = Intl.DateTimeFormat().resolvedOptions().locale || "en-MY";
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kuala_Lumpur";
+  const timeZone = browserTimeZone();
   const known = LOCATION_BY_ZONE[timeZone];
   if (known) return { ...known, timeZone, locale };
   const region = locale.split("-")[1]?.toUpperCase();
@@ -28,10 +29,8 @@ function detectLocation(): LocationContext {
   return { timeZone, locale, city: timeZone.split("/").pop()?.replaceAll("_", " ") || "Local time", country: region || "Local", currency: currencyByRegion[region || ""] || "MYR" };
 }
 
-function getMalaysiaState(date: Date, timeZone: string, locale: string) {
-  const parts = new Intl.DateTimeFormat(locale, { timeZone, hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(date);
-  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? 0);
-  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? 0);
+function getMalaysiaState(date: Date, timeZone: string) {
+  const { hour, minute } = dateParts(date, timeZone);
   const minutes = hour * 60 + minute;
   const band: Band = minutes < 360 ? "night" : minutes < 540 ? "sunrise" : minutes < 1020 ? "daylight" : minutes < 1140 ? "evening" : "night";
   return { hour, band };
@@ -45,9 +44,9 @@ export function MalaysiaDayNight() {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
-  const state = useMemo(() => getMalaysiaState(now, location.timeZone, location.locale), [now, location]);
-  const time = new Intl.DateTimeFormat(location.locale, { timeZone: location.timeZone, hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
-  const date = new Intl.DateTimeFormat(location.locale, { timeZone: location.timeZone, day: "2-digit", month: "short", year: "numeric" }).format(now);
+  const state = useMemo(() => getMalaysiaState(now, location.timeZone), [now, location]);
+  const time = formatTime(now, { hour12: false, timeZone: location.timeZone });
+  const date = formatDate(now, undefined, location.timeZone);
   const label = state.band === "sunrise" ? "Sunrise" : state.band === "daylight" ? "Daylight" : state.band === "evening" ? "Evening" : "Night";
   return (
     <div className={`malaysia-day-night malaysia-${state.band}`} aria-label={`${location.country} time ${time}, ${location.city}. ${label}. Currency ${location.currency}.`}>

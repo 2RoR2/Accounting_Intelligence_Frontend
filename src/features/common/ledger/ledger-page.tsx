@@ -1,4 +1,5 @@
 "use client";
+import { isoDate } from "@/lib/format";
 
 import { useMemo, useState, type ReactNode, type SyntheticEvent, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -162,7 +163,7 @@ function LedgerActivity({ base, canPost, section, tabs }: {
           <input aria-label="Journal month" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
         </div>}
       </section>
-      {section === "monthly" && <MonthlyFinance asOf={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(new Date())} base={base} userId="ledger" />}
+      {section === "monthly" && <MonthlyFinance asOf={isoDate()} base={base} userId="ledger" />}
       {section === "trial" && <Panel title="Trial balance">
         <DataTable rows={data.trialBalance} rowKey={(r) => r.accountId} columns={[
           { label: "Account", render: (r) => `${r.code} · ${r.name}` }, { label: "Type", render: (r) => r.accountType },

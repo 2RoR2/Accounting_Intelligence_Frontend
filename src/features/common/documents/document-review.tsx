@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime, formatNumber, readable } from "@/lib/format";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, CircleX, FileCheck2, RefreshCw } from "lucide-react";
@@ -267,12 +268,12 @@ function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDir
     </div>}
     <details className="shoebox-field-metadata"><summary>Details</summary>
       <dl><dt>Raw source value</dt><dd>{field.rawValue ?? "Not provided"}</dd>
-        <dt>Extracted value</dt><dd>{field.original ?? "Not provided"}</dd>
-        <dt>Saved current value</dt><dd>{field.value ?? "Not provided"}</dd>
+        <dt>Extracted value</dt><dd>{readable(field.original) || "Not provided"}</dd>
+        <dt>Saved current value</dt><dd>{readable(field.value) || "Not provided"}</dd>
         <dt>Method</dt><dd>{field.method ?? "Not provided"}</dd>
         <dt>Confidence</dt><dd>{field.confidence == null ? "Not measured" : String(field.confidence)}</dd>
-        {field.ocrEngineScore && <><dt>OCR engine score</dt><dd>{field.ocrEngineScore.min === field.ocrEngineScore.max ? field.ocrEngineScore.min.toFixed(3) : `${field.ocrEngineScore.min.toFixed(3)} to ${field.ocrEngineScore.max.toFixed(3)}`} (text recognition only, not field correctness)</dd></>}
-        {field.correctedBy && <><dt>Corrected by</dt><dd>{field.correctedByName ?? field.correctedBy}</dd><dt>Corrected at</dt><dd>{field.correctedAt ?? "Not provided"}</dd></>}
+        {field.ocrEngineScore && <><dt>OCR engine score</dt><dd>{field.ocrEngineScore.min === field.ocrEngineScore.max ? formatNumber(field.ocrEngineScore.min, { fractionDigits: 3 }) : `${formatNumber(field.ocrEngineScore.min, { fractionDigits: 3 })} to ${formatNumber(field.ocrEngineScore.max, { fractionDigits: 3 })}`} (text recognition only, not field correctness)</dd></>}
+        {field.correctedBy && <><dt>Corrected by</dt><dd>{field.correctedByName ?? field.correctedBy}</dd><dt>Corrected at</dt><dd>{formatDateTime(field.correctedAt, "Not provided")}</dd></>}
         {history.length > 0 && <><dt>Before the correction</dt><dd><ul className="review-field-history">{history.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul></dd></>}
       </dl>
     </details>
@@ -1094,7 +1095,7 @@ function DocumentReviewPage({
                   columns={[
                     { label: "Comment", render: (c) => c.comment },
                     { label: "Author", render: (c) => c.author },
-                    { label: "Created", render: (c) => new Date(c.createdAt).toLocaleString("en-MY") },
+                    { label: "Created", render: (c) => formatDateTime(c.createdAt) },
                   ]}
                 />
               )}
@@ -1104,7 +1105,7 @@ function DocumentReviewPage({
                 )}
                 rowKey={(a) => a.id}
                 columns={[
-                  { label: "Timestamp", render: (a) => new Date(a.timestamp).toLocaleString("en-MY") },
+                  { label: "Timestamp", render: (a) => formatDateTime(a.timestamp) },
                   { label: "User", render: (a) => a.user },
                   { label: "Action", render: (a) => a.action.replaceAll("_", " ") },
                   { label: "Details", render: (a) => a.details },

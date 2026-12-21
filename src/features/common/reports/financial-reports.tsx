@@ -1,4 +1,5 @@
 "use client";
+import { isoDate } from "@/lib/format";
 
 import { useState, type FormEvent } from "react";
 import { EmptyState, Field, formatDate, LoadingState, Panel } from "@/components/common/ui";
@@ -115,7 +116,7 @@ export function MonthPack() {
   const { data, error, refresh } = useResource(getAccountingPeriods, "month-pack-periods");
   const [period, setPeriod] = useState("");
   const { downloading, downloadError, save } = useReportDownload();
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
+  const today = isoDate();
   const selected = data?.some(({ periodCode }) => periodCode === period) ? period : defaultPackPeriod(data ?? [], today);
   const periods = [...(data ?? [])].sort((a, b) => b.periodCode.localeCompare(a.periodCode));
 

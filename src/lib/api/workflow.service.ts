@@ -1,3 +1,4 @@
+import { plainAmount } from "@/lib/format";
 import { validateBankMatchingInputs } from "./bank-contract";
 import { api, get, json } from "@/lib/api/client";
 
@@ -49,7 +50,7 @@ export const getDocumentReconciliations = (documentId: string) =>
 export const reconcileDocument = (documentId: string, relatedDocumentId: string, relationType: DocumentReconciliation["relationType"], amount?: number, note = "") =>
   api(`/api/documents/${documentId}/reconciliations`, {
     method: "POST",
-    body: JSON.stringify({ relatedDocumentId, relationType, amount: amount === undefined ? undefined : amount.toFixed(2), note }),
+    body: JSON.stringify({ relatedDocumentId, relationType, amount: amount === undefined ? undefined : plainAmount(amount), note }),
   });
 
 export type { BankAccountingRecord, BankTransaction } from "./bank-contract";

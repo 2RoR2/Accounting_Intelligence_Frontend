@@ -1,6 +1,7 @@
 "use client";
 import { Badge } from "@/components/common/ui";
 import { decimalDisplay, documentReference, fieldLabel, sourceKind } from "@/lib/api/document-contract";
+import { readable } from "@/lib/format";
 import { documentKindLabel, formatChosenBy, readingFacts, statusLabel, typeHeadingNote } from "@/lib/glossary";
 import type { Document, Extraction } from "@/types";
 export function DocumentDetailPreview({ doc, extraction }: { doc: Document; extraction: Extraction }) {
@@ -41,7 +42,7 @@ export function DocumentDetailPreview({ doc, extraction }: { doc: Document; extr
     {kind === "UNKNOWN" ? <div className="panel-body"><p>No details could be read. Choose the type at the top of the page, then enter the details from the document. It cannot be approved before that.</p></div> :
       <div className="invoice-review-grid">
         <div className="invoice-detail-card"><h3>Details read from the document</h3><div className="invoice-detail-columns">
-          {keys.map(key => <div key={key}><strong>{fieldLabel(kind, key, extraction.fields[key]?.label)}</strong><span>{value(key) ?? "Not provided"}</span></div>)}
+          {keys.map(key => <div key={key}><strong>{fieldLabel(kind, key, extraction.fields[key]?.label)}</strong><span>{readable(value(key)) || "Not provided"}</span></div>)}
         </div></div>
         <div className="invoice-detail-card"><h3>Amounts</h3><div className="invoice-totals">
           {amountKeys.map(key => <span key={key}>{fieldLabel(kind, key, extraction.fields[key]?.label)}<b>{decimalDisplay(value(key), value("currency"))}</b></span>)}

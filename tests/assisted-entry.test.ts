@@ -87,9 +87,9 @@ test("contactOptions show the code, TIN, SSM and city, and match on them; inacti
 test("productOptions show the SKU and the price for this side, and match on the SKU", () => {
   const products = [product({ defaultTaxCode: "SST-10" }), product({ id: "p2", name: "Labour", sku: null, salePrice: "1200", purchasePrice: "0" })];
   const sales = productOptions(products, true);
-  assert.equal(sales[0].detail, "CEM-50 · MYR 32.50 · Tax SST-10");
-  assert.equal(sales[1].detail, "MYR 1,200.00");
-  assert.equal(productOptions(products, false)[0].detail, "CEM-50 · MYR 27.00 · Tax SST-10");
+  assert.equal(sales[0].detail, "CEM-50 · RM 32.50 · Tax SST-10");
+  assert.equal(sales[1].detail, "RM 1,200.00");
+  assert.equal(productOptions(products, false)[0].detail, "CEM-50 · RM 27.00 · Tax SST-10");
   assert.deepEqual(ids(filterOptions(sales, "cem-5")), ["p1"]);
 });
 
@@ -138,8 +138,8 @@ test("descriptionOptions put the contact's recent lines before catalog items, ea
   const recent = recentLines([doc({ lines: [line({ description: "Tiling works", unitPrice: "900", taxCode: "SV-8" })] })]);
   const options = descriptionOptions([product({})], recent, true);
   assert.deepEqual(options.map(({ label, detail, source }) => [label, detail, source]), [
-    ["Tiling works", "Used on INV-0001 · MYR 900.00 · Tax SV-8", "recent"],
-    ["Cement 50kg", "Catalog · CEM-50 · MYR 32.50", "catalog"],
+    ["Tiling works", "Used on INV-0001 · RM 900.00 · Tax SV-8", "recent"],
+    ["Cement 50kg", "Catalog · CEM-50 · RM 32.50", "catalog"],
   ]);
   assert.deepEqual(filterOptions(options, "cem").map(({ source }) => source), ["catalog"]);
 });

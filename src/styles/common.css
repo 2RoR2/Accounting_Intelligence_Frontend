@@ -8900,9 +8900,14 @@ html,body { min-height:100%; background:linear-gradient(135deg,#f4f8fc 0%,#eaf3f
 .total-sales-chart-head div { display:grid; gap: 2px; }.total-sales-chart-head span,.total-sales-chart-head small { color:var(--ui-text-2); font-size: var(--text-xs); }.total-sales-chart-head strong { color:#16355d; font-size: var(--text-lg); letter-spacing:-.03em; }.total-sales-chart-head small { padding-top:4px; }
 .total-sales-chart svg { display:block; width:100%; height:150px; margin-top:8px; overflow:visible; }.total-sales-chart line { stroke:var(--color-3); stroke-dasharray:3 4; }.total-sales-chart polyline { fill:none; stroke:var(--color-0); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }.total-sales-chart circle { fill:#fff; stroke:var(--color-0); stroke-width:3; }.total-sales-chart-labels { display:flex; justify-content:space-between; gap:8px; color:var(--ui-text-2); font-size: var(--text-xs); }
 .t-reel { display:inline-flex; align-items:center; height:30px; overflow:hidden; font-variant-numeric:tabular-nums; }
-.t-reel-col { position:relative; height:30px; overflow:hidden; -webkit-mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent); mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent); }
-.t-reel-strip { display:flex; flex-direction:column; will-change:transform; }
-.t-reel-digit { display:flex; align-items:center; justify-content:center; width:.62em; height:30px; }
+/* UI-07 (plan 5.8): each digit is a column of 0 to 9 drawn by CSS, so the page's text holds only the true figure. It
+   rolls to its digit once, in 400 ms, on first load; a later value and reduced motion show the digit at once. */
+.t-reel-col { position:relative; width:.62em; height:30px; overflow:hidden; }
+.t-reel-strip { display:block; text-align:center; line-height:30px; white-space:pre; transform:translateY(calc(var(--reel-digit, 0) * -30px)); animation:t-reel-count var(--duration-data) var(--ease-out) both; }
+.t-reel-strip::before { content:"0A 1A 2A 3A 4A 5A 6A 7A 8A 9"; }
+.amount-counter.is-settled .t-reel-strip { animation:none; }
+@keyframes t-reel-count { from { transform:translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .t-reel-strip { animation: none; } }
 .t-reel-sep { display:inline-flex; align-items:center; height:30px; }
 @media (max-width:900px) { .dashboard-widget,.dashboard-widget-metrics { grid-column:span 12; } }
 @media (max-width:600px) { .widget-metric-grid,.widget-finance-grid { grid-template-columns:repeat(2,1fr); } }

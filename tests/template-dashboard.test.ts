@@ -55,8 +55,8 @@ test("monthly rows sum exactly and keep losses negative", () => {
   assert.equal(rows.rows.length, 2);
   assert.equal(rows.income, "1000.10");
   assert.equal(rows.net, "-99.95");
-  assert.equal(rm(rows.net), "-RM 99.95");
-  assert.equal(rm("1234567.5"), "RM 1,234,567.50");
+  assert.equal(rm(rows.net), "-RM 99.95");
+  assert.equal(rm("1234567.5"), "RM 1,234,567.50");
 });
 
 test("bank accounts are listed from imported statement lines, totals per currency", () => {
@@ -68,6 +68,6 @@ test("bank accounts are listed from imported statement lines, totals per currenc
     line("3", null, "money_in", "5.00", "2026-10-01"),
   ]);
   assert.deepEqual(accounts.map((row) => row.ref), ["Account not stated", "MBB-001"]);
-  assert.deepEqual(accounts[1], { ref: "MBB-001", lines: 2, lastDate: "2026-11-03", moneyIn: "MYR 100.00", moneyOut: "MYR 40.50" });
+  assert.deepEqual(accounts[1], { ref: "MBB-001", lines: 2, lastDate: "2026-11-03", moneyIn: "RM 100.00", moneyOut: "RM 40.50" });
   assert.equal(accounts[0].moneyOut, "—");
 });

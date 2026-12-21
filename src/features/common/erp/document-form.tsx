@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime } from "@/lib/format";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,7 +32,7 @@ import {
   type TermsState,
 } from "./line-defaults";
 import {
-  accountOptions, bankOptions, blankLine, contactCurrency, contactOptions, contactSummary, descriptionOptions, formatAmount,
+  accountOptions, bankOptions, blankLine, contactCurrency, contactOptions, contactSummary, descriptionOptions, formatPrice,
   isBlankLine, lineAmount, lineFromSuggestion, lineSums, productLine, productOptions, recentLines, taxOptions, termOptions,
   type ComboOption, type Suggestion,
 } from "./assisted-entry";
@@ -706,7 +707,7 @@ function DocumentEditor({ base, group, type, role, initialDocument }: FormProps 
     <div className={beside && showPreview ? "doc-work split" : "doc-work"}>
     <div className="doc-work-main">
     {restore && <div className="notice info" role="alert">
-      Restore unsaved changes from {new Date(restore.savedAt).toLocaleString()}?
+      Restore unsaved changes from {formatDateTime(restore.savedAt)}?
       {restore.baseUpdatedAt && document?.updatedAt && restore.baseUpdatedAt !== document.updatedAt
         ? " The document was saved again after them; restoring replaces what is in the form." : ""}
       <div className="mt-2 flex flex-wrap gap-2">
@@ -1140,11 +1141,11 @@ function LineFields({
       </Field>
       <div className="line-amount">
         <span>Amount</span>
-        <output aria-label={`Line ${index + 1} amount`}>{currency} {formatAmount(lineAmount(line))}</output>
+        <output aria-label={`Line ${index + 1} amount`}>{formatPrice(lineAmount(line), currency)}</output>
       </div>
     </div>
     {lastPrice && <p className="line-hint" role="note">
-      Last charged to this customer: {currency} {formatAmount(lastPrice.unitPrice)} on {lastPrice.number}
+      Last charged to this customer: {formatPrice(lastPrice.unitPrice, currency)} on {lastPrice.number}
       {lastPrice.documentDate ? ` (${formatDate(lastPrice.documentDate)})` : ""}.
       {editable && amountInCents(lastPrice.unitPrice) !== amountInCents(line.unitPrice || "0") && <>{" "}
         <button type="button" className="btn small" onClick={() => onChange({ unitPrice: lastPrice.unitPrice })}>Use this price</button></>}
@@ -1301,9 +1302,7 @@ function PrintedCopies({ document }: { document: TypedDocument }) {
 }
 
 function formatTime(value: string) {
-  const time = new Date(value.replace(" ", "T"));
-  const clock = Number.isNaN(time.getTime()) ? "" : time.toLocaleTimeString("en-MY", { hour: "2-digit", minute: "2-digit" });
-  return `${formatDate(value)} ${clock}`.trim();
+  return formatDateTime(value, formatDate(value));
 }
 
 function RelatedDocument({ base, type, id, number }: { base: string; type: DocumentType; id: string; number: string }) {

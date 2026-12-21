@@ -1,3 +1,4 @@
+import { formatMonthAxis } from "@/lib/format";
 import type { BusinessSummary } from "@/lib/api/business-summary";
 
 /** Bar and line positions for the six-month trend, on one shared scale (profit may be negative). */
@@ -17,10 +18,7 @@ export function shareOfTotal(amount: string, total: string) {
 
 /** Short label such as "Nov 26" for a YYYY-MM month code. */
 export function monthLabel(code: string) {
-  const [year, month] = code.split("-").map(Number);
-  if (!year || !month) return code;
-  return new Intl.DateTimeFormat("en-MY", { month: "short", year: "2-digit", timeZone: "UTC" })
-    .format(new Date(Date.UTC(year, month - 1, 1)));
+  return /^\d{4}-\d{2}$/.test(code) ? formatMonthAxis(code, code) : code;
 }
 
 export function overdueLabel(days: number) {

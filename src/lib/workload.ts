@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/format";
 import type { ReviewSession, WorkloadEffortStudy, WorkloadStats } from "@/lib/api/workload";
 
 /** The backend accepts 0 to 7200 s per field. */
@@ -14,7 +15,7 @@ export function reviewSessionPayload(documentId: string, activeSeconds: number, 
 
 export const NOT_MEASURED = "Not measured yet";
 
-const number = (value: number) => new Intl.NumberFormat("en-MY", { maximumFractionDigits: 1 }).format(value);
+const number = (value: number) => formatNumber(value, { maximumFractionDigits: 1 });
 
 /** "2 median (range 0–2, n = 14)", or plainly not measured when there is nothing to report. */
 export function statsLabel(stats: WorkloadStats, unit = "") {

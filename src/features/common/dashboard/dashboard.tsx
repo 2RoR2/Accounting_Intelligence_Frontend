@@ -1,4 +1,5 @@
 "use client";
+import { formatLongDate } from "@/lib/format";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import {
@@ -128,7 +129,7 @@ export function Dashboard({ user }: { user: User }) {
       />
       <div className="date-line">
         <span className="pulse-dot" />
-        {new Intl.DateTimeFormat("en-MY", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date())}{" "}
+        {formatLongDate(new Date())}{" "}
       </div>
       {data.requests.some((r) => r.status === "PENDING") && (
         <Link className="attention-banner" href="/admin/approvals">
