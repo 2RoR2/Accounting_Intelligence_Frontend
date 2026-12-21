@@ -31,6 +31,9 @@ const recorded: Recorded = existsSync(FILE) ? JSON.parse(readFileSync(FILE, "utf
 const written: Recorded = {};
 
 test.describe.configure({ mode: "serial" });
+// Only through tests/browser/ui06-roles.config.ts (a production build with a faked backend).
+test.skip(!process.env.UI06_OWN_CONFIG, "run with: npx playwright test -c tests/browser/ui06-roles.config.ts");
+
 test.afterAll(() => {
   if (RECORD) writeFileSync(FILE, `${JSON.stringify({ ...recorded, ...written }, null, 2)}\n`);
 });

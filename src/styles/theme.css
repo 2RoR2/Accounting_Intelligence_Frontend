@@ -5,13 +5,13 @@
 @layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 html, body { min-height:100%; }
 .app-shell:not(.theme-dark), .app-shell:not(.theme-dark) .app-main, .app-shell:not(.theme-dark) .content { background:linear-gradient(135deg,#f4f8fc 0%,#eaf3fc 48%,#dcecff 100%) !important; }
-.app-shell:not(.theme-dark) .sidebar { background:linear-gradient(180deg,#c5def7 0%,#a9ccee 54%,#8db7e3 100%) !important; border-right:1px solid #8eb9e7 !important; box-shadow: none !important; }
+.app-shell:not(.theme-dark) .sidebar { background:var(--color-surface-inset) !important; border-right:1px solid var(--color-line) !important; box-shadow: none !important; }
 .app-shell:not(.theme-dark) .sidebar .nav-item { color:#12345d !important; }
 .app-shell:not(.theme-dark) .sidebar .nav-item svg { color:#1f609f !important; }
 .app-shell:not(.theme-dark) .sidebar .nav-item:hover { color:#08254a !important; background:rgba(255,255,255,.48) !important; }
 .app-shell:not(.theme-dark) .sidebar .nav-item.active { color:#08254a !important; background:#f5faff !important; border-left-color:#3c92f7 !important; }
 .app-shell.theme-dark, .app-shell.theme-dark .app-main, .app-shell.theme-dark .content { background:#071a36 !important; color:#ecf5ff !important; }
-.app-shell.theme-dark .topbar { background:rgba(7,26,54,.96) !important; border-bottom-color:rgba(157,202,255,.24) !important; box-shadow: none !important; color:#ecf5ff !important; }
+.app-shell.theme-dark .topbar { background:var(--color-surface) !important; border-bottom-color:rgba(157,202,255,.24) !important; box-shadow: none !important; color:#ecf5ff !important; }
 .app-shell.theme-dark .topbar-left,
 .app-shell.theme-dark .topbar-left strong,
 .app-shell.theme-dark .topbar-left a { color:#d9edff !important; }
@@ -27,7 +27,7 @@ html, body { min-height:100%; }
 .app-shell.theme-dark .page-heading h1 { color:#f5f9ff !important; }
 .app-shell.theme-dark .page-heading p { color:#b9d5f2 !important; }
 .app-shell.theme-dark .page-heading .eyebrow { color:#67adff !important; background:rgba(103,173,255,.16) !important; border-color:rgba(103,173,255,.42) !important; }
-.app-shell.theme-dark .sidebar { background:linear-gradient(180deg,#123f73 0%,#185893 55%,#2172b8 100%) !important; border-right-color:rgba(157,202,255,.38) !important; box-shadow: none !important; }
+.app-shell.theme-dark .sidebar { background:var(--color-surface-inset) !important; border-right-color:rgba(157,202,255,.38) !important; box-shadow: none !important; }
 .app-shell.theme-dark .sidebar .nav-item,.app-shell.theme-dark .sidebar .nav-label,.app-shell.theme-dark .sidebar .brand { color:#f3f8ff !important; }
 .app-shell.theme-dark .sidebar .nav-item svg { color:#e3f0ff !important; }
 .app-shell.theme-dark .sidebar .nav-item:hover { background:rgba(204,227,255,.2) !important; color:#fff !important; }

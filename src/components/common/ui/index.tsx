@@ -89,21 +89,25 @@ export function StatusBadge({ status, ready, role }: { status: string | null | u
     </BadgePart>
   );
 }
+/**
+ * The one page header (UI-06): the page's title, an optional line under it and the page's actions. No eyebrow: the
+ * breadcrumb in the top bar already names the area (plan 3.4, "a pill that says BANKING sits above the title").
+ * `eyebrow` is still accepted so the callers compile unchanged, and is not shown.
+ */
 export function PageHeader({
-  eyebrow,
   title,
   description,
   actions,
 }: {
+  /** @deprecated Not shown since UI-06. */
   eyebrow?: string;
   title: string;
   description?: string;
   actions?: ReactNode;
 }) {
   return (
-    <div className="page-heading">
+    <div className="page-heading" data-slot="page-header">
       <div>
-        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>

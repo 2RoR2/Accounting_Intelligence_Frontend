@@ -6,6 +6,9 @@ import base from "../../playwright.config";
 //
 //   npx playwright test -c tests/browser/ui06-roles.config.ts
 //   UI06_RECORD=1 npx playwright test -c tests/browser/ui06-roles.config.ts ui06-roles   (writes ui06-navigation.json)
+// The UI-06 specs run only through this config (a production build and a faked backend); under the default config
+// (dev server, real backend) they skip. The workers inherit this from the main process.
+process.env.UI06_OWN_CONFIG = "1";
 const port = Number(process.env.UI06_PORT ?? 3096);
 const external = process.env.UI06_BASE_URL;
 export default defineConfig({

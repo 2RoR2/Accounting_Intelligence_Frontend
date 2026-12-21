@@ -131,4 +131,7 @@
 @media (max-width: 760px) {
   .app-shell .sidebar .nav-submenu.rail-only { display: none !important; }
 }
+/* UI-06: the light sidebar is now the flat inset surface, and the logo's wordmark is white, so in the light theme the
+   logo sits on a small dark plate (the dark theme's sidebar is already dark). */
+.app-shell:not(.theme-dark) .sidebar .accordAi-brand { height: auto; padding: 4px 8px; border-radius: var(--radius-control); background: var(--color-blue-900); }
 } /* end @layer legacy */
