@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 
+// Every page, in the order they had before UI-06. public-site.css (every rule scoped under .ps) is no longer here:
+// src/app/(public)/layout.tsx loads it, so the signed-in app does not. landing.css stays: the app uses some of its
+// rules too (the document review's card stack, the back-to-top button, the forced password change).
+// Keep this order: rules of equal weight are decided by it (npm run test:baseline shows any change).
 import "@/styles/common.css";
 import "@/styles/landing.css";
 import "@/styles/dashboard.css";
@@ -14,7 +18,6 @@ import "@/styles/assistant.css";
 import "@/styles/figures.css";
 import "@/styles/mascot.css";
 import "@/styles/navigation.css";
-import "@/styles/public-site.css";
 import "@/styles/finance.css";
 
 // The one typeface (UI-02): Geist, served from the repository (licence in ./fonts/OFL.txt). It sets --font-geist,

@@ -115,4 +115,12 @@ a.dash-money:hover { border-color: var(--ui-primary-hover); }
 .dash-close-foot a { display: inline-flex; align-items: center; gap: 4px; }
 .app-shell.theme-dark .dash-close-checks li { background: rgba(157,202,255,.08); }
 @media (max-width: 560px) { .dash-close-checks li { grid-template-columns: auto 1fr; } .dash-close-checks li .btn { grid-column: 2; justify-self: start; } }
+/* UI-06: on a phone the three filters share one row (they were stacked), so the day's first task comes up sooner
+   (plan line 712). Phones only; the wider layouts are unchanged. */
+@media (max-width: 760px) {
+  .dash-home .dashboard-shared-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 12px; }
+  .dash-home .dashboard-shared-filters label { min-width: 0; }
+  .dash-home .dashboard-shared-filters select { width: 100%; min-width: 0; padding-inline: 6px; text-overflow: ellipsis; }
+  .dash-home .dashboard-shared-filters .dash-layout-actions { grid-column: 1 / -1; }
+}
 } /* end @layer legacy */
