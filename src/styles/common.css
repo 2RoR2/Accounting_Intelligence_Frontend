@@ -8904,7 +8904,7 @@ html,body { min-height:100%; background:linear-gradient(135deg,#f4f8fc 0%,#eaf3f
    rolls to its digit once, in 400 ms, on first load; a later value and reduced motion show the digit at once. */
 .t-reel-col { position:relative; width:.62em; height:30px; overflow:hidden; }
 .t-reel-strip { display:block; text-align:center; line-height:30px; white-space:pre; transform:translateY(calc(var(--reel-digit, 0) * -30px)); animation:t-reel-count var(--duration-data) var(--ease-out) both; }
-.t-reel-strip::before { content:"0A 1A 2A 3A 4A 5A 6A 7A 8A 9"; }
+.t-reel-strip::before { content:"0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; }
 .amount-counter.is-settled .t-reel-strip { animation:none; }
 @keyframes t-reel-count { from { transform:translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .t-reel-strip { animation: none; } }

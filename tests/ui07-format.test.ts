@@ -147,4 +147,6 @@ test("the dashboard's counter counts once, in 400 ms, and shows the true value a
   assert.match(css, /\.t-reel-strip \{[^}]*animation:[^;]*var\(--duration-data\)/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.t-reel-strip \{ animation: none; \} \}/);
   assert.match(css, /\.is-settled \.t-reel-strip \{ animation:none; \}/);
+  // Each strip is the ten digits in a column: a line break (CSS "\A") between them, never a letter A.
+  assert.ok(css.includes(String.raw`.t-reel-strip::before { content:"0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; }`), "the digit column");
 });
