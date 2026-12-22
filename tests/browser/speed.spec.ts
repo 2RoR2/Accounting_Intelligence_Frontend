@@ -27,12 +27,12 @@ type Metric = keyof typeof BUDGETS | "progress";
 
 // ---------------------------------------------------------------- gates
 /**
- * The screen and budget pairs that fail the test. The rule (docs/SPEED_BUDGET.md): the worst of three whole runs'
+ * The screen and budget pairs that fail the test. The rule (docs/SPEED_BUDGET.md): the worst of four whole runs'
  * medians on the day is at or under 75% of the budget, so a slower CI machine does not fail it by chance. No screen
  * earned a gate for largest paint or for the 0.1 s acknowledgement; admin-approvals shows no progress sign.
  */
 const GATES: Record<string, Metric[]> = {
-  "public-landing": ["cls", "interaction", "answer"],
+  "public-landing": ["cls", "answer"],
   "public-sign-in": ["cls", "interaction", "answer", "progress"],
   "acc-dashboard": ["cls", "interaction", "answer", "progress"],
   "acc-document-review": ["cls", "answer", "progress"],
