@@ -12,6 +12,7 @@
     "test": "tsx --test tests/*.test.ts",
     "test:browser": "playwright test",
     "test:baseline": "playwright test -c tests/browser/ui-baseline.config.ts",
+    "test:speed": "playwright test -c tests/browser/speed.config.ts",
     "metrics": "node scripts/ui-metrics.mjs",
     "audit:check": "node scripts/check-audit.mjs",
     "format": "prettier --write src tests *.json *.mjs"

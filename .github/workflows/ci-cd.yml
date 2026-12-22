@@ -60,6 +60,11 @@ jobs:
       - name: UI metrics
         run: npm run metrics -- --build-log next-build.log
 
+      # FE-12: six screens of the build above, on the runner's Chrome with a fake backend. Fails only when a gated
+      # screen is over its budget (docs/SPEED_BUDGET.md).
+      - name: Speed budget
+        run: npm run test:speed
+
   deploy:
     name: Trigger Vercel deployment
     needs: test
