@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { companyRows, heldLanes, withHold } from "../src/features/superadmin/platform-stop/model";
+import { companyRows, heldLanes, noLanes, withHold } from "../src/features/superadmin/platform-stop/model";
 import type { PlatformHold } from "../src/lib/api/platform-hold.service";
 import { isAllowedWorkspaceRoute } from "../src/lib/constants/routes";
 
@@ -35,6 +35,11 @@ test("FE-11: a hold on every company holds each one, beside a company's own", ()
   assert.ok(rows.every((row) => row.held));
   assert.deepEqual(rows.map((row) => Boolean(row.own)), [true, false, false]);
   assert.equal(heldLanes(rows[0]), 0, "no counts, no claim about a number of lanes");
+});
+
+test("FE-11: no lanes at all is told apart from counts that are missing", () => {
+  const rows = companyRows(tenants, [], [{ tenantId: "b", companyName: "Beta", held: false, lanes: { off: 0, shadow: 0, live: 0 } }]);
+  assert.deepEqual(rows.map((row) => [row.name, noLanes(row)]), [["Alpha", false], ["Beta", true], ["Coral", false]]);
 });
 
 test("FE-11: a write's answer goes into the list and keeps the names already shown", () => {

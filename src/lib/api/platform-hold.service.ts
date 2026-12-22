@@ -23,6 +23,7 @@ export interface PlatformHold {
 
 /** How many of a company's lanes are in each mode the company chose. Counts only: no amount, supplier or document. */
 export interface LaneCounts { off: number; shadow: number; live: number }
+/** One item per active company. `held`: a platform hold on it or on every company, not the company's own stop switch. */
 export interface CompanyLanes { tenantId: string; companyName: string; held: boolean; lanes: LaneCounts }
 
 /** The backend's limits: the longest reason, and the most holds one list returns (newest first). */

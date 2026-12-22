@@ -1,6 +1,6 @@
 import type { CompanyLanes, LaneCounts, PlatformHold } from "@/lib/api/platform-hold.service";
 
-/** One company on the platform stop screen: its holds in force and its lane counts (undefined: not loaded). */
+/** One company on the platform stop screen: its holds in force and its lane counts (undefined: not loaded, or a suspended company, which the backend leaves out). */
 export interface CompanyRow {
   id: string;
   name: string;
@@ -33,6 +33,9 @@ export function companyRows(
 
 /** The lanes a stop holds: those the company set to shadow or live. A lane that is off does nothing to hold. */
 export const heldLanes = (row: CompanyRow) => (row.held && row.lanes ? row.lanes.shadow + row.lanes.live : 0);
+
+/** The company has no lane at all: three zeros from the backend. */
+export const noLanes = (row: CompanyRow) => Boolean(row.lanes && row.lanes.off + row.lanes.shadow + row.lanes.live === 0);
 
 /** A hold just placed or lifted, put into the list at once, so the screen is right even if the next refresh fails. */
 export const withHold = (holds: PlatformHold[], hold: PlatformHold) =>

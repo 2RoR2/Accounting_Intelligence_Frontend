@@ -21,6 +21,8 @@ const COMPANIES = [
   ["33333333-3333-4333-8333-333333333302", "Sample Logistics Sdn Bhd", 3, 6, 1],
   ["33333333-3333-4333-8333-333333333303", "Demo Bakery Sdn Bhd", 10, 0, 0],
 ] as const;
+/** Demo Bakery is suspended in the fixtures: the backend lists active companies only. */
+const SUSPENDED = COMPANIES[3][0];
 const FLORIST = COMPANIES[1];
 type Hold = Record<string, unknown> & { id: string; scope: string; tenantId: string | null; inForce: boolean };
 const hold = (id: string, company: readonly [string, string, ...unknown[]] | null, reason: string, placedAt: string, over = {}): Hold => ({
@@ -45,7 +47,7 @@ async function open(page: Page, { theme = "light", holds = [], role = "SUPER_ADM
     const failure = fail?.(request.method(), path);
     if (failure) return route.fulfill(failure);
     if (path.endsWith("/platform/lanes")) {
-      return route.fulfill({ json: { items: COMPANIES.map(([tenantId, companyName, off, shadow, live]) => ({
+      return route.fulfill({ json: { items: COMPANIES.filter(([id]) => id !== SUSPENDED).map(([tenantId, companyName, off, shadow, live]) => ({
         tenantId, companyName, held: holds.some((item) => item.inForce && (item.scope === "all" || item.tenantId === tenantId)), lanes: { off, shadow, live },
       })) } });
     }
@@ -156,6 +158,21 @@ test("loading, error and refused writes are shown", async ({ page }) => {
   await expect(dialog).toContainText("A hold on that scope is already in force.");
   await expect(dialog.getByLabel("Reason")).toHaveValue("Test");
   expect(calls.filter((call) => call.startsWith("POST")), "a refused stop is not sent twice").toHaveLength(1);
+});
+
+test("a company with no lanes, and a suspended one, are shown as such and can be stopped", async ({ page }) => {
+  await open(page, { fail: (_method, path) => (path.endsWith("/lanes")
+    ? { status: 200, json: { items: [{ tenantId: FLORIST[0], companyName: FLORIST[1], held: false, lanes: { off: 0, shadow: 0, live: 0 } }] } } : undefined) });
+  await ready(page);
+  await expect(companyRow(page, FLORIST[1])).toContainText("No lanes yet");
+  expect((await cells(page, FLORIST[1])).slice(2, 5).map((cell) => cell.trim())).toEqual(["0", "0", "0"]);
+  expect((await cells(page, COMPANIES[3][1])).slice(2, 5).map((cell) => cell.trim())).toEqual(["—", "—", "—"]);
+  await page.getByRole("button", { name: `Stop ${FLORIST[1]}` }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Reason").fill("Test");
+  await dialog.getByRole("button", { name: "Stop company" }).click();
+  await expect(companyRow(page, FLORIST[1])).toContainText("Held");
+  await expect(companyRow(page, FLORIST[1])).not.toContainText("0 lanes held");
 });
 
 for (const role of ["LOCAL_ADMIN", "ACCOUNTANT"] as const) {

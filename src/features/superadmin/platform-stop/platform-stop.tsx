@@ -17,7 +17,7 @@ import {
   type LaneCounts, type PlatformHold,
 } from "@/lib/api/platform-hold.service";
 import { formatCount, formatDateTime } from "@/lib/format";
-import { allCompaniesHold, companyRows, heldLanes, holdScope, inForce, lifted, withHold, type CompanyRow } from "./model";
+import { allCompaniesHold, companyRows, heldLanes, holdScope, inForce, lifted, noLanes, withHold, type CompanyRow } from "./model";
 
 type Action = { kind: "all"; active: number } | { kind: "company"; id: string; name: string } | { kind: "lift"; hold: PlatformHold };
 const plural = (count: number, one: string, many: string) => `${formatCount(count)} ${count === 1 ? one : many}`;
@@ -157,13 +157,13 @@ const When = ({ at, by }: { at: string | null; by?: string | null }) => (
 );
 
 function HoldState({ row }: { row: CompanyRow }) {
-  if (!row.held) return <span className="text-ink-muted">Not stopped</span>;
+  if (!row.held) return <span className="text-ink-muted">Not stopped{noLanes(row) && <span className="block">No lanes yet</span>}</span>;
   const count = heldLanes(row);
   return (
     <>
       <Badge>Held</Badge>
       <span className="block text-ink-muted">
-        {row.lanes ? `${plural(count, "lane", "lanes")} held` : "All lanes held"}{!row.own && ", with every company"}
+        {noLanes(row) ? "No lanes yet" : row.lanes ? `${plural(count, "lane", "lanes")} held` : "All lanes held"}{!row.own && ", with every company"}
       </span>
     </>
   );
@@ -173,7 +173,7 @@ function HoldState({ row }: { row: CompanyRow }) {
 const PhoneSummary = ({ row }: { row: CompanyRow }) => (
   <span className="block whitespace-normal text-ink-muted sm:hidden">
     {row.held ? <strong className="text-ink">Held</strong> : "Not stopped"}
-    {row.lanes && ` · ${formatCount(row.lanes.off)} off, ${formatCount(row.lanes.shadow)} shadow, ${formatCount(row.lanes.live)} live`}
+    {noLanes(row) ? " · No lanes yet" : row.lanes && ` · ${formatCount(row.lanes.off)} off, ${formatCount(row.lanes.shadow)} shadow, ${formatCount(row.lanes.live)} live`}
   </span>
 );
 
