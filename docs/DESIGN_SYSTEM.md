@@ -130,9 +130,28 @@ below Tailwind's.
 Beside it: `src/lib/figures.ts` (`NUM_CLASS`, `numericColumn`, `moneyClass`) for number cells;
 `src/features/common/figures/figure-pill.tsx` (`FigurePill`, `FigureTable`) for a figure that links to its source;
 `src/components/common/layout/app-shell.tsx` for the shell; `src/components/mascot/` for the mascot. Icons come
-from `lucide-react` 0.468. The hand-drawn charts in `src/components/common/charts/`,
-`src/components/common/dashboard/charts.tsx` and `src/features/common/insights/charts.tsx` are replaced by UI-17's
-parts, screen by screen.
+from `lucide-react` 0.468.
+
+### 3.1 The chart parts (UI-17)
+
+In `src/components/common/charts/`, imported from its `index.tsx` and never from `common/ui`. An example of each is in
+[docs/specs/UI-17.md](specs/UI-17.md). The insights page uses them; the hand-drawn `total-sales-chart.tsx` and
+`src/components/common/dashboard/charts.tsx` move to them with UI-09.
+
+| Part | Use it for |
+|---|---|
+| `ChartFrame` | Around every chart: title, one sentence, "Show as table", and the error, loading and empty states |
+| `SeriesPlot` | Lines, areas and bars, alone or mixed, on one money axis. One Tab stop, then the left and right arrows |
+| `RankedBars` | A ranked list with a bar under each name |
+| `DonutPlot` | Parts of a whole, with the list beside it. Five colours, then grey |
+| `ChartReadout` | The strip under a `SeriesPlot` with the picked column's figures. It is what a screen reader hears |
+| `ChartKey` | The key: the same marks as the plot |
+
+- Only `plots.tsx` and `src/components/ui/chart.tsx` import `recharts`, and only `lazy.tsx` imports `plots.tsx`, on
+  demand. A test holds this.
+- A plot places marks with numbers. Every figure a person reads is text you pass in, made with `formatMoney`.
+- `node scripts/route-size.mjs <build before> <build after>` measures what each route downloads, on-demand code
+  included, and fails when a chart route grows by more than 130 KB or any other by more than 1 KB.
 
 ## 4. The direction: a quiet ledger (accepted 17 December)
 
@@ -241,7 +260,7 @@ inline style string of `src/components/common/ui/index.tsx`. The largest are `co
 
 `scripts/ui-metrics.mjs` counts the style values of the UI audit in every stylesheet under `src/` and fails when a
 guarded count rises above its ceiling. CI runs it after the build (`npm run metrics` locally). The ceilings are
-the counts on `features` at `e7238fd`, 19 December 2026, lowered by UI-03 on 20 December 2026 (most of what remains is the public site's, which UI-03 leaves alone). They may only go down: a change that lowers one lowers
+the counts on `features` at `e7238fd`, 19 December 2026, lowered by UI-03 on 20 December 2026 (most of what remains is the public site's, which UI-03 leaves alone) and by UI-17 on 22 December. They may only go down: a change that lowers one lowers
 its ceiling in the script and in this table, in the same pull request. Nobody raises one.
 
 | Count | Ceiling | The audit's figure |
@@ -251,12 +270,12 @@ its ceiling in the script and in this table, in the same pull request. Nobody ra
 | Different font sizes | 89 | 131 |
 | Font sizes under 12 px (places) | 16 | 222 in the app |
 | Different font weights | 7 | 11 |
-| Different colours written out | 1,441 | 1,773 |
-| Colours written out (places) | 4,261 | 5,070 |
-| Dark-theme selectors that set a property | 1,404 | 1,432 |
+| Different colours written out | 1,418 | 1,773 |
+| Colours written out (places) | 4,198 | 5,070 |
+| Dark-theme selectors that set a property | 1,402 | 1,432 |
 | Different media-query widths | 30 | at least 12 |
-| Glass (`backdrop-filter`) | 72 | 90 |
-| Gradients | 348 | 289 |
+| Glass (`backdrop-filter`) | 56 | 90 |
+| Gradients | 325 | 289 |
 | Animations that loop for ever | 28 | 66 |
 | `transition: all` | 0 | 19 |
 | Different durations | 30 | 23 |

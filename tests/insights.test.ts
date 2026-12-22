@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement } from "react";
+import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AnomalyList, BucketTable, CategoryDonut, ForecastChart, KpiRow, SupplierBars, TrendChart } from "../src/features/common/insights/charts";
 import { CommentaryBody, CommentarySection } from "../src/features/common/insights/commentary-card";
@@ -8,11 +8,12 @@ import {
   commentaryPath, getInsightsCommentary, normalizeCommentary, normalizeOverview, overviewPath, type Commentary, type InsightsOverview,
 } from "../src/features/common/insights/insights-api";
 import {
-  barWidth, currentPeriod, donutSlices, forecastColumns, forecastIsEmpty, formatFact, horizonFor, niceScale, percent, periodLabel,
-  resolveHref, shiftPeriod, spendRows, trendColumns, unplottedAnomalies,
+  currentPeriod, forecastColumns, forecastIsEmpty, forecastSummary, forecastTable, formatFact, horizonFor, niceScale, percent, periodLabel,
+  resolveHref, shiftPeriod, spendRows, spendSummary, spendTable, trendColumns, trendSummary, trendTable, unplottedAnomalies,
 } from "../src/features/common/insights/insights-data";
 import { mockCommentary, mockOverview } from "../src/features/common/insights/insights-mock";
 
+(globalThis as { React?: typeof React }).React = React;
 const overview = (): InsightsOverview => normalizeOverview(mockOverview("2026-11"))!;
 const commentary = (options: { fallback?: boolean; reason?: string } = {}): Commentary =>
   normalizeCommentary(mockCommentary("2026-11", options))!;
@@ -78,21 +79,6 @@ test("spend rows keep the API order with zero and negative rows dropped, and sha
   assert.deepEqual(spendRows(section).map((row) => row.key), ["b", "o"]);
   assert.equal(percent("33.97"), "34%");
   assert.equal(percent(null), null);
-  assert.equal(barWidth("15.00", "30.00"), 0.5);
-  assert.equal(barWidth("40.00", "30.00"), 1);
-  assert.equal(barWidth("5.00", "0.00"), 0);
-});
-
-test("donut slices cover the ring once, in order, and a lone row is a full ring", () => {
-  const rows = spendRows(overview().spendByCategory);
-  const slices = donutSlices(rows, 100, 100, 92, 58);
-  assert.equal(slices.length, rows.length);
-  assert.ok(Math.abs(slices[slices.length - 1].end - Math.PI * 2) < 1e-9);
-  assert.ok(slices.every((slice, index) => index === 0 || Math.abs(slice.start - slices[index - 1].end) < 1e-9));
-  const single = donutSlices([rows[0]], 100, 100, 92, 58);
-  assert.equal(single.length, 1);
-  assert.ok(single[0].end - single[0].start > Math.PI * 2 - 0.001);
-  assert.deepEqual(donutSlices([{ ...rows[0], amount: "0.00" }], 100, 100, 92, 58), []);
 });
 
 test("only month anomalies are marked on the trend; supplier anomalies and older months are listed without a marker", () => {
@@ -198,14 +184,48 @@ test("a forecast with nothing falling due says so, and a missing forecast does t
   assert.match(html(createElement(ForecastChart, { forecast: none, days: 90 })), /No cash forecast is available/);
 });
 
-test("the forecast chart draws each bucket, the opening balance and its key", () => {
-  const markup = html(createElement(ForecastChart, { forecast: overview().forecast, days: 60 }));
-  assert.match(markup, /Projected cash over the next 60 days from recorded due dates/);
+test("the forecast chart has its sentence, its key and the last period's figures; the drawing itself loads on demand", () => {
+  const { forecast } = overview();
+  const markup = html(createElement(ForecastChart, { forecast, days: 60 }));
+  assert.equal(forecastSummary(forecast, 60), "Projected cash over the next 60 days from recorded due dates: RM\u00a038,250.00 now, RM\u00a033,039.25 at the end.");
+  assert.match(markup, /Projected cash over the next 60 days from recorded due dates: RM\s38,250\.00 now/);
   assert.match(markup, /Receivables due/);
   assert.match(markup, /Payables due/);
-  assert.match(markup, />Past due</);
-  assert.match(markup, />31–60 d</);
-  assert.equal((markup.match(/class="ins-hit"/g) ?? []).length, 4);
+  assert.match(markup, /31-60 days/, "the read-out starts on the last period with a balance");
+  assert.match(markup, /RM\s9,800\.00 \(4 invoices\)/);
+  assert.match(markup, /Show as table/);
+  assert.match(markup, /aria-label="Loading the chart"/);
+});
+
+test("each table has the chart's own figures, as the API gave them", () => {
+  const data = overview();
+  const forecast = forecastTable(forecastColumns(data.forecast, 60), 60);
+  assert.deepEqual(forecast.rows, [
+    ["Bank and cash balance today", "—", "—", "RM\u00a038,250.00"],
+    ["Already due", "RM\u00a03,150.00 (2 invoices)", "RM\u00a04,620.50 (3 bills)", "Counted in the 30-day figure"],
+    ["1-30 days", "RM\u00a016,550.00 (6 invoices)", "RM\u00a017,350.00 (7 bills)", "RM\u00a035,979.50"],
+    ["31-60 days", "RM\u00a09,800.00 (4 invoices)", "RM\u00a012,740.25 (5 bills)", "RM\u00a033,039.25"],
+  ]);
+  const spend = spendTable(spendRows(data.spendBySupplier), "Spend", "Supplier");
+  assert.deepEqual(spend.columns.map((column) => column.label), ["Supplier", "Amount", "Share of spend", "Entries"]);
+  assert.deepEqual(spend.rows[0], ["Seladah Hardware Sdn Bhd", "RM\u00a012,410.00", "36.8%", "14"]);
+  assert.equal(spend.rows.length, 6);
+  assert.deepEqual(spendTable(spendRows(data.spendByCategory), "Spend", "Category").rows[0], ["Purchases", "RM\u00a021,530.50", "63.9%"]);
+  const trend = trendTable(trendColumns(data.trend, data.anomalies));
+  assert.deepEqual(trend.rows[0], ["June 2026", "RM\u00a041,200.00", "RM\u00a029,850.00", "RM\u00a011,350.00", "None"]);
+  assert.match(trend.rows[5].join("|"), /^November 2026 \(to date\)\|RM\s46,900\.00\|RM\s38,420\.00\|RM\s8,480\.00\|Expenses of RM\s38,420\.00/);
+  for (const table of [forecast, spend, trend]) assert.ok(table.rows.every((row) => row.length === table.columns.length));
+});
+
+test("each sentence says what the chart shows, and invents nothing when a figure is missing", () => {
+  const data = overview();
+  assert.equal(trendSummary(trendColumns(data.trend, data.anomalies)),
+    "Of the full months, net result was highest at RM\u00a013,830.00 in July 2026 and lowest at RM\u00a07,890.00 in October 2026; 1 flagged item is marked.");
+  assert.equal(trendSummary(trendColumns(data.trend.slice(0, 1), [])), "Net result was RM\u00a011,350.00 in June 2026; 0 flagged items are marked.");
+  assert.equal(spendSummary(spendRows(data.spendByCategory), "category"), "Purchases is the largest category, at RM\u00a021,530.50 (63.9% of spend).");
+  assert.equal(spendSummary([{ key: "o", name: "Other", amount: "5.00", share: null, entries: null, isOther: true }], "supplier"),
+    "Spend is not split by supplier for this month.");
+  assert.equal(forecastSummary({ ...data.forecast, openingBalance: null, horizons: [] }, 30), "Projected cash over the next 30 days from recorded due dates.");
 });
 
 test("the bucket table lists every due-date bucket and the items with no due date", () => {
@@ -231,7 +251,8 @@ test("supplier bars and the donut show real amounts and shares", () => {
   assert.match(bars, /14 entries/);
   const donut = html(createElement(CategoryDonut, { section: overview().spendByCategory, period: "2026-11" }));
   assert.match(donut, /Purchases/);
-  assert.equal((donut.match(/class="ins-slice/g) ?? []).length, 5);
+  assert.match(donut, /RM\s?21,530\.50/);
+  assert.equal((donut.match(/<li/g) ?? []).length, 5, "every category is in the list; none is merged");
 });
 
 test("a six-month trend with no activity shows an empty message", () => {
@@ -243,7 +264,8 @@ test("a six-month trend with no activity shows an empty message", () => {
 test("the trend marks flagged months and shows each reason as text", () => {
   const { trend, anomalies } = overview();
   const markup = html(createElement(TrendChart, { trend, anomalies }));
-  assert.equal((markup.match(/class="ins-marker"/g) ?? []).length, 1, "the supplier anomaly in October gets no marker");
+  assert.match(markup, /1 flagged item is marked/, "the supplier anomaly in October gets no marker");
+  assert.match(markup, /Flagged item/);
   assert.match(markup, /Expenses of RM 38,420\.00 in Nov 2026 is higher than the usual RM 31,020\.00/);
   assert.match(markup, /Month to date/);
   const list = html(createElement(AnomalyList, { anomalies }));
