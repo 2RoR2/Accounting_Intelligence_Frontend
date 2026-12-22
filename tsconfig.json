@@ -29,6 +29,7 @@
     }
   },
   "include": [
+    ".next-e2e/types/**/*.ts",
     ".next-review/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
@@ -36,7 +37,7 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "tests/**/*.ts",
-    ".next-e2e/types/**/*.ts"
+    ".next-fe11/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",
