@@ -210,3 +210,38 @@ for (const width of [761, 900, 1024, 1200]) {
     expect(problems).toEqual([]);
   });
 }
+
+// The backend answers 403 to a Super Admin's audit request outside a support session. The shell loads the audit log
+// with the notifications and the pending approvals, so that one refusal must not take the others with it.
+async function openAsSuperAdmin(page: Page, auditStatus: number) {
+  const problems: string[] = [];
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/\/$/, "");
+    if (path === "/api/auth/me") return route.fulfill({ json: USERS.SUPER_ADMIN });
+    if (path === "/api/audit") return route.fulfill({ status: auditStatus, json: { detail: "Refused." } });
+    const reply = answer({ method: request.method(), path, query: url.searchParams, body: null, role: "SUPER_ADMIN" });
+    return route.fulfill({ json: reply ?? (request.method() === "GET" ? [] : {}) });
+  });
+  await page.goto("/admin/dashboard");
+  await page.waitForLoadState("networkidle");
+  return problems;
+}
+
+test("a Super Admin whose audit log is refused keeps the notifications and the pending approvals", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const problems = await openAsSuperAdmin(page, 403);
+  await expect(page.locator(".notification-badge")).toBeVisible();
+  await expect(page.locator(".sidebar a", { hasText: "Pending Approvals" }).locator(".nav-count")).toHaveText(/^[1-9]/);
+  expect(problems).toEqual([]);
+});
+
+// Only that refusal is let through: any other failure still fails the shell's load, as before.
+test("an audit log that fails for another reason is not passed off as empty", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await openAsSuperAdmin(page, 500);
+  await expect(page.locator(".topbar")).toBeVisible();
+  await expect(page.locator(".notification-badge")).toHaveCount(0);
+});

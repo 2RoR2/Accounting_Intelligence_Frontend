@@ -48,6 +48,7 @@ import { ruleSentence } from "@/lib/glossary";
 import { GlobalSearch } from "./global-search";
 import type { User } from "@/types";
 import { logout } from "@/lib/api/auth.service";
+import { ApiError } from "@/lib/api/client";
 import { getAuditLogs } from "@/lib/api/audit.service";
 import { getExceptions } from "@/lib/api/document.service";
 import { getTenants, getCompanyRequests } from "@/lib/api/tenant.service";
@@ -311,7 +312,12 @@ export function AppShell({
       const isAccountant = user.role === "ACCOUNTANT";
       const canSeeExceptions = isAccountant || user.role === "LOCAL_ADMIN";
       const [audit, exceptions, notifications] = await Promise.all([
-        getAuditLogs(user),
+        // A Super Admin is refused (403) outside a support session. Only that is read as "no entries", so the refusal
+        // does not take the notifications and the pending count with it; every other failure still fails the load.
+        getAuditLogs(user).catch((error) => {
+          if (user.role === "SUPER_ADMIN" && error instanceof ApiError && error.status === 403) return [];
+          throw error;
+        }),
         canSeeExceptions ? getExceptions(user) : Promise.resolve([]),
         getNotifications().catch(() => []),
       ]);
