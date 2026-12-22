@@ -48,6 +48,7 @@ import { ruleSentence } from "@/lib/glossary";
 import { GlobalSearch } from "./global-search";
 import type { User } from "@/types";
 import { logout } from "@/lib/api/auth.service";
+import { ApiError } from "@/lib/api/client";
 import { getAuditLogs } from "@/lib/api/audit.service";
 import { getExceptions } from "@/lib/api/document.service";
 import { getTenants, getCompanyRequests } from "@/lib/api/tenant.service";
@@ -311,7 +312,12 @@ export function AppShell({
       const isAccountant = user.role === "ACCOUNTANT";
       const canSeeExceptions = isAccountant || user.role === "LOCAL_ADMIN";
       const [audit, exceptions, notifications] = await Promise.all([
-        getAuditLogs(user),
+        // A Super Admin is refused (403) outside a support session. Only that is read as "no entries", so the refusal
+        // does not take the notifications and the pending count with it; every other failure still fails the load.
+        getAuditLogs(user).catch((error) => {
+          if (user.role === "SUPER_ADMIN" && error instanceof ApiError && error.status === 403) return [];
+          throw error;
+        }),
         canSeeExceptions ? getExceptions(user) : Promise.resolve([]),
         getNotifications().catch(() => []),
       ]);
@@ -361,6 +367,30 @@ export function AppShell({
   const activeParent = navParent(sections, activeItem);
   const activeHref = activeItem ? navHref(prefix, activeItem) : "";
   const ledgerView = currentPage === "ledger" && !activeItem ? LEDGER_VIEW_TITLES[searchParams?.get("section") ?? ""] : undefined;
+  // FIX-03: the whole path, for the tip shown when a crumb is cut short (the crumbs' own text is always complete for a
+  // screen reader; only CSS shortens it). The first crumb is the company's full name, as the old tooltip gave it.
+  const pageTitle = activeItem?.label ?? ledgerView ?? PAGE_TITLES[currentPage] ?? (isAdmin ? "Overview" : "Dashboard");
+  const crumbParents = [
+    isAdmin ? "AccordAI Platform" : (user.tenantName || tenant?.name || workspaceName),
+    activeParent?.label ?? (ledgerView ? "Accounting" : undefined),
+  ].filter(Boolean).join(" / ");
+  const crumbTrail = `${crumbParents} / ${pageTitle}`;
+  const crumbsRef = useRef<HTMLElement>(null);
+  const [crumbsCut, setCrumbsCut] = useState(false);
+  // Not a layout effect: a state change there makes React run the other effects early, and the back-to-top button's
+  // scroll listener then hears the closed phone menu scrolling itself to the current page.
+  useEffect(() => {
+    const crumbs = crumbsRef.current;
+    if (!crumbs) return;
+    // Phones hide the parent crumbs and show .crumb-spoken instead (1 px, for a screen reader): the path is cut there.
+    const measure = () => setCrumbsCut([...crumbs.children].some((crumb) => crumb.matches(".crumb-spoken")
+      ? (crumb as HTMLElement).offsetWidth > 0
+      : crumb.scrollWidth > crumb.clientWidth + 1));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(crumbs);
+    return () => observer.disconnect();
+  }, [crumbTrail]);
 
   const restoredNav = useRef("");
   useLayoutEffect(() => {
@@ -594,16 +624,28 @@ export function AppShell({
                 <ArrowLeft size={17} />
               </button>
             )}
-            {/* The company's short name (the office is in the sidebar), on one line; the full name is the tooltip. */}
-            <Link className="breadcrumb-home" href={homeHref} title={isAdmin ? undefined : (user.tenantName || tenant?.name)}>
-              {isAdmin ? "AccordAI Platform" : workspaceName}
-            </Link>
-            <span className="crumb-divider">/</span>
-            {activeParent && <><span>{activeParent.label}</span><span className="crumb-divider">/</span></>}
-            {!activeParent && ledgerView && <><span>Accounting</span><span className="crumb-divider">/</span></>}
-            <strong>
-              {activeItem?.label ?? ledgerView ?? PAGE_TITLES[currentPage] ?? (isAdmin ? "Overview" : "Dashboard")}
-            </strong>
+            {/* FIX-03: the path on one line. Each crumb shortens with an ellipsis (the company name first, the page
+                title last) and never runs under the search box; when one is cut, the whole path shows on hover or
+                focus, and the breadcrumb itself takes focus so a keyboard can reach that. */}
+            <nav
+              ref={crumbsRef}
+              className="topbar-crumbs"
+              aria-label="Breadcrumb"
+              data-cut={crumbsCut ? "" : undefined}
+              tabIndex={crumbsCut ? 0 : undefined}
+            >
+              {/* Read out on phones only, where the parent crumbs are not drawn. */}
+              <span className="crumb-spoken">{crumbParents} / </span>
+              {/* The company's short name (the office is in the sidebar); the full name is in the tip. */}
+              <Link className="breadcrumb-home" href={homeHref}>
+                {isAdmin ? "AccordAI Platform" : workspaceName}
+              </Link>
+              <span className="crumb-divider" aria-hidden="true">/</span>
+              {activeParent && <><span>{activeParent.label}</span><span className="crumb-divider" aria-hidden="true">/</span></>}
+              {!activeParent && ledgerView && <><span>Accounting</span><span className="crumb-divider" aria-hidden="true">/</span></>}
+              <strong aria-current="page">{pageTitle}</strong>
+            </nav>
+            {crumbsCut && <div className="crumb-tip" aria-hidden="true">{crumbTrail}</div>}
           </div>
           {!isAdmin && <GlobalSearch base={`/${prefix}`} />}
           <div className="topbar-right">
@@ -725,7 +767,8 @@ export function AppShell({
             </button>
             {profile && (
               <div className="profile-menu">
-                <strong>{user.email}</strong>
+                {/* FIX-03: the full name here, since the top bar may shorten it. */}
+                <strong className="profile-menu-who">{user.name}<small>{user.email}</small></strong>
                 <Link href={`/${prefix}/profile`} onClick={() => setProfile(false)}>
                   My profile
                 </Link>
