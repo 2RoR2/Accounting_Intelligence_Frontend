@@ -1,7 +1,8 @@
-import { fixed, formatMoney, formatMonthLong, formatMonthShort, formatNumber, formatPercent, isoMonth } from "@/lib/format";
+import type { ChartTable } from "@/components/common/charts/types";
+import { fixed, formatMoney, formatMonthLong, formatMonthShort, formatNumber, formatPercent, isoMonth, NOT_AVAILABLE } from "@/lib/format";
 import { WORKSPACE_PAGES } from "@/lib/constants/routes";
 import type {
-  CommentaryFact, ForecastBucket, ForecastHorizon, Horizon, InsightAnomaly, InsightsForecast, SpendRow, SpendSection, TrendPoint,
+  CommentaryFact, ForecastHorizon, Horizon, InsightAnomaly, InsightsForecast, SpendRow, SpendSection, TrendPoint,
 } from "./insights-api";
 
 /** Pure helpers behind the Insights charts: periods, windows, scales and geometry. No figure is invented here. */
@@ -88,10 +89,6 @@ export function compactMoney(value: number): string {
   return formatMoney(value, { compact: true });
 }
 
-export function linePath(coords: Array<[number, number]>): string {
-  return coords.map(([x, y], index) => `${index ? "L" : "M"}${fixed(x, 1)} ${fixed(y, 1)}`).join(" ");
-}
-
 /* ---------- cash forecast ---------- */
 
 /** The horizon each due-date bucket belongs to. "After 90 days" is on no chart. */
@@ -149,8 +146,30 @@ export function forecastIsEmpty(forecast: InsightsForecast, days: Horizon): bool
   return forecastColumns(forecast, days).every((column) => column.key === "opening" || (isZero(column.receivables) && isZero(column.payables)));
 }
 
-export function bucketRows(forecast: InsightsForecast): ForecastBucket[] {
-  return forecast.buckets;
+/** " (3 bills)" after an amount; nothing when the API gave no count. */
+export const plural = (count: number | null, one: string) => (count === null ? "" : ` (${count} ${one}${count === 1 ? "" : "s"})`);
+
+/** The one sentence over the forecast chart, from the API's own figures. */
+export function forecastSummary(forecast: InsightsForecast, days: Horizon): string {
+  const end = horizonFor(forecast, days)?.projectedBalance;
+  const figures = [
+    forecast.openingBalance !== null ? `${formatMoney(forecast.openingBalance)} now` : null,
+    end ? `${formatMoney(end)} at the end` : null,
+  ].filter(Boolean).join(", ");
+  return `Projected cash over the next ${days} days from recorded due dates${figures ? `: ${figures}` : ""}.`;
+}
+
+export function forecastTable(columns: ForecastColumn[], days: Horizon): ChartTable {
+  return {
+    caption: `Cash forecast, next ${days} days`,
+    columns: [{ label: "Period" }, { label: "Receivables due", numeric: true }, { label: "Payables due", numeric: true }, { label: "Projected cash", numeric: true }],
+    rows: columns.map((column) => [
+      column.title,
+      column.receivables === null ? NOT_AVAILABLE : `${formatMoney(column.receivables)}${plural(column.receivableCount, "invoice")}`,
+      column.payables === null ? NOT_AVAILABLE : `${formatMoney(column.payables)}${plural(column.payableCount, "bill")}`,
+      column.balance === null ? "Counted in the 30-day figure" : formatMoney(column.balance),
+    ]),
+  };
 }
 
 /* ---------- spend ---------- */
@@ -169,37 +188,23 @@ export function percent(share: string | null): string | null {
   return formatPercent(share);
 }
 
-/** Bar length as a share of the largest row (never negative). */
-export function barWidth(amount: string, largest: string): number {
-  const whole = Number(largest);
-  return whole > 0 ? Math.max(0, Math.min(1, Number(amount) / whole)) : 0;
+/** "Purchases is the largest category, at RM 11,605.50 (58.4% of spend)." The API's order is largest first, "Other" last. */
+export function spendSummary(rows: SpendRow[], what: "supplier" | "category"): string {
+  const top = rows.find((row) => !row.isOther);
+  if (!top) return `Spend is not split by ${what} for this month.`;
+  const share = percent(top.share);
+  return `${top.name} is the largest ${what}, at ${formatMoney(top.amount)}${share ? ` (${share} of spend)` : ""}.`;
 }
 
-export function largestAmount(rows: SpendRow[]): string {
-  return String(Math.max(0, ...rows.map((row) => Number(row.amount))));
-}
-
-export type DonutSlice = { row: SpendRow; start: number; end: number; path: string };
-
-function arc(cx: number, cy: number, outer: number, inner: number, start: number, end: number): string {
-  const point = (radius: number, angle: number) => `${fixed(cx + radius * Math.sin(angle), 2)} ${fixed(cy - radius * Math.cos(angle), 2)}`;
-  const large = end - start > Math.PI ? 1 : 0;
-  return `M${point(outer, start)} A${outer} ${outer} 0 ${large} 1 ${point(outer, end)} L${point(inner, end)} A${inner} ${inner} 0 ${large} 0 ${point(inner, start)} Z`;
-}
-
-/** Donut slices in the order given. A single row is drawn as a full ring (an arc cannot start and end at one point). */
-export function donutSlices(rows: SpendRow[], cx: number, cy: number, outer: number, inner: number): DonutSlice[] {
-  const positive = rows.filter((row) => Number(row.amount) > 0);
-  const total = positive.reduce((sum, row) => sum + Number(row.amount), 0);
-  if (total <= 0) return [];
-  let angle = 0;
-  return positive.map((row) => {
-    const sweep = (Number(row.amount) / total) * Math.PI * 2;
-    const start = angle;
-    angle += sweep;
-    const end = positive.length === 1 ? start + Math.PI * 2 - 0.0001 : angle;
-    return { row, start, end, path: arc(cx, cy, outer, inner, start, end) };
-  });
+export function spendTable(rows: SpendRow[], caption: string, first: "Supplier" | "Category"): ChartTable {
+  const counted = rows.some((row) => row.entries !== null);
+  return {
+    caption,
+    columns: [{ label: first }, { label: "Amount", numeric: true }, { label: "Share of spend", numeric: true }, ...(counted ? [{ label: "Entries", numeric: true }] : [])],
+    rows: rows.map((row) => [
+      row.name, formatMoney(row.amount), percent(row.share) ?? NOT_AVAILABLE, ...(counted ? [row.entries === null ? NOT_AVAILABLE : String(row.entries)] : []),
+    ]),
+  };
 }
 
 /* ---------- trend ---------- */
@@ -227,6 +232,39 @@ export function trendIsEmpty(trend: TrendPoint[]): boolean {
 export function unplottedAnomalies(trend: TrendPoint[], anomalies: InsightAnomaly[]): InsightAnomaly[] {
   const months = new Set(trend.map((point) => point.month));
   return anomalies.filter((anomaly) => !isMonthAnomaly(anomaly) || !anomaly.month || !months.has(anomaly.month));
+}
+
+const monthName = (point: TrendPoint) => `${periodLabel(point.month)}${point.partial ? " (to date)" : ""}`;
+
+/**
+ * The one sentence over the trend chart: the best and the worst month, and how many flags are marked. A month still
+ * running is left out of the comparison: it would nearly always be the lowest.
+ */
+export function trendSummary(columns: TrendColumn[]): string {
+  const flags = columns.reduce((total, column) => total + column.anomalies.length, 0);
+  const marked = `${flags} flagged ${flags === 1 ? "item is" : "items are"} marked`;
+  const full = columns.filter((column) => !column.point.partial);
+  const compared = full.length ? full : columns;
+  const best = compared.reduce((a, b) => (b.net > a.net ? b : a));
+  const worst = compared.reduce((a, b) => (b.net < a.net ? b : a));
+  const at = (column: TrendColumn) => `${formatMoney(column.point.net)} in ${monthName(column.point)}`;
+  if (best.net === worst.net) return `Net result was ${at(best)}; ${marked}.`;
+  return `${compared.length < columns.length ? "Of the full months, net result" : "Net result"} was highest at ${at(best)} and lowest at ${at(worst)}; ${marked}.`;
+}
+
+export function trendTable(columns: TrendColumn[]): ChartTable {
+  const flagged = columns.some((column) => column.anomalies.length > 0);
+  return {
+    caption: `Sales, expenses and net result, last ${columns.length} ${columns.length === 1 ? "month" : "months"}`,
+    columns: [
+      { label: "Month" }, { label: "Sales", numeric: true }, { label: "Expenses", numeric: true }, { label: "Net result", numeric: true },
+      ...(flagged ? [{ label: "Flagged" }] : []),
+    ],
+    rows: columns.map((column) => [
+      monthName(column.point), formatMoney(column.point.revenue), formatMoney(column.point.expenses), formatMoney(column.point.net),
+      ...(flagged ? [column.anomalies.map((anomaly) => anomaly.reason).join(" ") || "None"] : []),
+    ]),
+  };
 }
 
 /** A fact's value as the backend wrote it into the text (`display`), else formatted from its unit. */
