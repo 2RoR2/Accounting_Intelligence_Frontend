@@ -3,7 +3,7 @@ import type { Role } from "@/types";
 export const PUBLIC_ROUTES = new Set(["login", "welcome", "request-access", "activate", "forgot-password", "reset-password", "help"]);
 export const WORKSPACE_AREA: Record<Role, string> = { SUPER_ADMIN: "admin", LOCAL_ADMIN: "company", ACCOUNTANT: "workspace" };
 export const WORKSPACE_PAGES: Record<string, ReadonlySet<string>> = {
-  admin: new Set(["dashboard", "approvals", "tenants", "users", "processing", "performance", "records", "audit", "settings", "profile"]),
+  admin: new Set(["dashboard", "approvals", "tenants", "platform-stop", "users", "processing", "performance", "records", "audit", "settings", "profile"]),
   // "dashboard" stays allowed for old links; its page redirects to "today" (B3 rebuilds Today).
   company: new Set([
   "today", "system", "performance",

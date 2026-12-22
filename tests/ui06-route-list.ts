@@ -22,4 +22,4 @@ export const ROUTES_BEFORE_UI06 = [
 ];
 /** Pages added by later packages, each with its own page file. FE-01: the local admin's agent console (the
  *  accountant's /workspace/agents is served by the catch-all, so it adds no page file). */
-export const ROUTES_ADDED_AFTER_UI06 = ["/company/agents"];
+export const ROUTES_ADDED_AFTER_UI06 = ["/company/agents", "/admin/platform-stop"];
