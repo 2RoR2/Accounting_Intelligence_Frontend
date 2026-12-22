@@ -1,8 +1,8 @@
 "use client";
 import { formatDateTime, formatNumber, readable } from "@/lib/format";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, CircleX, FileCheck2, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, CircleDashed, CircleX, FileCheck2, Pencil, RefreshCw, Sparkles } from "lucide-react";
 import type { CurrencyReview, EvidenceStatus, ExtractedField, SourceEvidence, User } from "@/types";
 import { MissingLineForm } from "./missing-line-form";
 import { documentDisplayName } from "@/lib/document-display-name";
@@ -36,18 +36,20 @@ import {
   ErrorState,
   Field,
   LoadingState,
-  PageHeader,
+  Modal,
   Panel,
   StatusBadge,
   Toast,
   formatDate,
   useConfirm,
 } from "@/components/common/ui";
-import { checkSentence, documentKindLabel, duplicateState, evidenceLabel, extractionStateLabel, readingFacts, readingReason, reviewSignalLabel, ruleCode, typePendingCheck } from "@/lib/glossary";
+import { formatMoney } from "@/lib/format";
+import { ApprovalTick } from "@/components/common/ui/motion";
+import { checkSentence, formatChosenBy, documentKindLabel, duplicateState, evidenceLabel, extractionStateLabel, readingFacts, readingReason, reviewSignalLabel, ruleCode, typePendingCheck } from "@/lib/glossary";
 import { ChooseTypeControl, DocumentTypeNotice } from "./choose-type";
 import { ApiError } from "@/lib/api/client";
 import { canEditDocument, canDecideReview } from "@/lib/permissions/document-review";
-import { decimalDisplay as money, fieldLabel, reviewableFinding, sourceKind, standardisationAvailable, validationState, validationSummary } from "@/lib/api/document-contract";
+import { decimalDisplay as money, fieldLabel, reviewableFinding, sourceKind, standardisationAvailable, validationState, validationSummary, documentReference } from "@/lib/api/document-contract";
 import { TransactionAnomalyVisual } from "@/features/common/documents/transaction-anomaly-visual";
 import { SourceEvidenceList } from "@/components/common/documents/document-viewer";
 import { DocumentDetailPreview } from "@/features/common/documents/invoice-detail-preview";
@@ -141,7 +143,20 @@ function CurrencyReviewPanel({ review, readonly, saving, onConfirm }: { review: 
 /** Another document may have added this contact since this result was stored: then only revalidation is needed. */
 const addedOrExisting = (request: Promise<unknown>) => request.catch(e => { if (!(e instanceof ApiError && e.status === 409)) throw e; });
 
-/** Focus target after the last field: the "Save and submit" button. */
+const STATE_ICON = { verified: CheckCircle2, check: AlertTriangle, suggestion: Sparkles, missing: CircleDashed } as const;
+const DATE_FIELDS = new Set(["date", "due", "due_date", "received_date"]);
+const MONEY_FIELDS = new Set(["total", "subtotal", "tax", "discount", "amount_due", "amount_paid"]);
+
+/** Below this width the original opens in a dialog, so the first field is on the first screen. */
+function usePhone() {
+  return useSyncExternalStore(
+    (onChange) => { const query = window.matchMedia("(max-width: 760px)"); query.addEventListener("change", onChange); return () => query.removeEventListener("change", onChange); },
+    () => window.matchMedia("(max-width: 760px)").matches,
+    () => false,
+  );
+}
+
+/** Focus target after the last field: the main button of the action bar. */
 const SUBMIT_TARGET = "__submit__";
 
 /** What the review page's keyboard handler can do inside one field (task B4b). */
@@ -179,7 +194,14 @@ function SuggestedFixes({ documentId, fieldForCheck, disabled, onApply }: {
   );
 }
 
-function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDirtyChange, currencyReview, signal, inputRef, onInputKey, onPendingChange, savedDraft, locked, appliedSuggestion, onSuggestionFilled, headingAction, belowInput }: {
+function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDirtyChange, currencyReview, signal, inputRef, onInputKey, onPendingChange, savedDraft, locked, appliedSuggestion, onSuggestionFilled, headingAction, belowInput, userId, format, currency, onViewSource }: {
+  /** The reader, so their own corrections say "Changed by you". */
+  userId?: string;
+  /** How the value reads while it is not being edited. */
+  format?: "money" | "date";
+  currency?: string;
+  /** On a phone the original is in a dialog: View source opens it. */
+  onViewSource?: () => void;
   field: ExtractedField; fieldKey?: string; onSave: (value: string) => Promise<void>; onFocus?: () => void; readonly: boolean; selected?: boolean;
   onDirtyChange?: (label: string, dirty: boolean) => void; currencyReview?: CurrencyReview | null;
   /** Review signal in plain words; header fields only. */
@@ -250,28 +272,44 @@ function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDir
   const notes = field.warnings ?? [];
   const history = field.correctedBy ? notes : [];
   const current = field.correctedBy ? [] : notes;
-  return <div className={`shoebox-field${selected ? " selected" : ""}${signal ? ` review-signal-${signal}` : ""}`} onFocusCapture={onFocus} data-field={fieldKey}>
+  // Money and dates read as on the rest of the app until the input is focused or edited; the stored text is what is
+  // edited, compared and sent.
+  const [focused, setFocused] = useState(false);
+  const shown = focused || dirty || !format ? value
+    : format === "date" ? (/^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value) : value)
+    : /^-?\d+(\.\d{1,2})?$/.test(value) ? formatMoney(value, currency ? { currency } : {}) : value;
+  // A row that needs a person is open. Any other opens on focus or click and stays open, so nothing moves under the pointer.
+  const [opened, setOpened] = useState(false);
+  const open = opened || signal === "check" || signal === "suggestion" || !!suggestion || current.length > 0 || dirty || !!error
+    || !!currencyReview?.needed || readings.length > 0 || currencies.length > 0 || appliedSuggestion !== undefined;
+  const mine = !!field.correctedBy && field.correctedBy === userId;
+  const stateText = currencyReview?.decision && field.correctedBy ? "Confirmed by a person, not read from the document"
+    : field.correctedBy ? (mine ? "Changed by you" : `Corrected by ${corrector}`)
+    : signal ? (signal === "verified" ? "Read" : SIGNAL_TEXT[signal]) : fieldStateText(field);
+  const StateIcon = field.correctedBy ? Pencil : signal ? STATE_ICON[signal] : null;
+  return <div className={`shoebox-field${selected ? " is-located" : ""}${open ? " is-open" : ""}${signal ? ` review-signal-${signal}` : ""}`}
+    onFocusCapture={() => { setOpened(true); onFocus?.(); }} onClick={() => setOpened(true)} data-field={fieldKey}>
     <div className="shoebox-field-heading"><label className="shoebox-label" htmlFor={inputId}>{field.label}</label>
-      {(headingAction || onFocus) && <span className="shoebox-field-actions">{headingAction}
-        {onFocus && <button type="button" className="text-link" aria-label={`View source for ${field.label}`} aria-pressed={!!selected} onClick={onFocus}>View source</button>}</span>}
+      {onFocus && <span className="shoebox-field-actions">
+        {onFocus && <button type="button" className="text-link" aria-label={`View source for ${field.label}`} aria-pressed={!!selected} onClick={() => { onFocus(); onViewSource?.(); }}>View source</button>}</span>}
     </div>
-    <span className={`shoebox-field-state${signal ? ` review-signal is-${signal}` : ""}`}>{currencyReview?.decision && field.correctedBy ? "Confirmed by a person, not read from the document" : field.correctedBy ? `Corrected by ${corrector}` : signal ? SIGNAL_TEXT[signal] : fieldStateText(field)}</span>
-    <input id={inputId} ref={inputRef} list={fieldKey === "currency" ? `${inputId}-currency-options` : undefined} aria-label={field.label} value={value} disabled={readonly || saving || locked}
+    <div className={`shoebox-field-state${field.correctedBy ? " is-changed" : signal ? ` review-signal is-${signal}` : ""}`}>
+      {StateIcon && <StateIcon size={14} aria-hidden="true" />}{stateText}</div>
+    <input id={inputId} ref={inputRef} className={format === "money" ? "is-money" : undefined} list={fieldKey === "currency" ? `${inputId}-currency-options` : undefined} aria-label={field.label} value={shown} disabled={readonly || saving || locked}
       aria-describedby={suggestion && onInputKey ? `${inputId}-enter` : undefined}
       onKeyDown={onInputKey ? event => onInputKey(event, { value, dirty, suggestion, save }) : undefined}
-      onFocus={onFocus} onChange={e => { setValue(e.target.value); setDirty(true); setConflict(false); setError(""); }} />
+      onFocus={() => { setFocused(true); onFocus?.(); }} onBlur={() => setFocused(false)}
+      onChange={e => { setValue(e.target.value); setDirty(true); setConflict(false); setError(""); }} />
     {suggestion && onInputKey && <small className="review-enter-hint" id={`${inputId}-enter`}>Press Enter to use {suggestion}</small>}
     {belowInput}
     {fieldKey === "currency" && <datalist id={`${inputId}-currency-options`}>{currencyOptions.map(code => <option key={code} value={code} />)}</datalist>}
-    {selected && <div className="shoebox-mobile-evidence"><strong>Selected source evidence</strong>
-      {field.evidence?.length ? field.evidence.map((item, index) => <div key={index}><strong>Source page {item.page ?? "not provided"}</strong><p>{item.text ?? "Source text not provided"}</p></div>) : <p>Source evidence not available.</p>}
-    </div>}
+    {open && <>
+    {headingAction}
     <details className="shoebox-field-metadata"><summary>Details</summary>
       <dl><dt>Raw source value</dt><dd>{field.rawValue ?? "Not provided"}</dd>
         <dt>Extracted value</dt><dd>{readable(field.original) || "Not provided"}</dd>
         <dt>Saved current value</dt><dd>{readable(field.value) || "Not provided"}</dd>
         <dt>Method</dt><dd>{field.method ?? "Not provided"}</dd>
-        <dt>Confidence</dt><dd>{field.confidence == null ? "Not measured" : String(field.confidence)}</dd>
         {field.ocrEngineScore && <><dt>OCR engine score</dt><dd>{field.ocrEngineScore.min === field.ocrEngineScore.max ? formatNumber(field.ocrEngineScore.min, { fractionDigits: 3 }) : `${formatNumber(field.ocrEngineScore.min, { fractionDigits: 3 })} to ${formatNumber(field.ocrEngineScore.max, { fractionDigits: 3 })}`} (text recognition only, not field correctness)</dd></>}
         {field.correctedBy && <><dt>Corrected by</dt><dd>{field.correctedByName ?? field.correctedBy}</dd><dt>Corrected at</dt><dd>{formatDateTime(field.correctedAt, "Not provided")}</dd></>}
         {history.length > 0 && <><dt>Before the correction</dt><dd><ul className="review-field-history">{history.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul></dd></>}
@@ -280,7 +318,7 @@ function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDir
     {!field.correctedBy && candidates.source.length > 0 && <div className="shoebox-field-candidates"><small>Printed in source, not selected:</small>
       <ul>{candidates.source.map((item, index) => <li key={index}>{candidateText(item)}
         {!readonly && item.value != null && readings.length === 0 && <button type="button" className="text-link" disabled={locked} onClick={() => fillFromCandidate(item.value!)}>Use this value</button>}</li>)}</ul></div>}
-    {!field.correctedBy && candidates.model.length > 0 && <div className="shoebox-field-candidates"><small>Model suggestion, not verified as an accounting fact. Not applied:</small>
+    {!field.correctedBy && candidates.model.length > 0 && <div className="shoebox-field-candidates is-suggestion"><small>Model suggestion, not verified as an accounting fact. Not applied:</small>
       <ul>{candidates.model.map((item, index) => <li key={index}>{candidateText(item)}
         {!readonly && item.value != null && <button type="button" className="text-link" disabled={locked} onClick={() => fillFromCandidate(item.value!)}>Use this value</button>}</li>)}</ul>
       {field.value != null && <small>Parser value: {field.value}. The parser value is kept unless you change it.</small>}</div>}
@@ -289,9 +327,10 @@ function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDir
     {currencyReview && <CurrencyReviewPanel review={currencyReview} readonly={readonly} saving={saving || !!locked} onConfirm={code => void save(code)} />}
     {!readonly && currencies.length > 0 && <div className="shoebox-field-candidates"><small>&quot;$&quot; does not name a currency. If the document or supplier shows which one, choose:</small>
       <ul>{currencies.map(code => <li key={code}><button type="button" className="text-link" disabled={locked} onClick={() => fillFromCandidate(code)}>{code}</button></li>)}</ul></div>}
-    {field.confirmationRequired && field.evidenceStatus !== "source_backed" && <small>Accountant confirmation required</small>}
+    {field.confirmationRequired && field.evidenceStatus !== "source_backed" && current.length === 0 && <small>Accountant confirmation required</small>}
     {current.map((warning, index) => <p role="status" key={warning.code + index}>Please check: {warning.message}</p>)}
     {!readonly && <button type="button" className="btn small" aria-label={"Save " + field.label} disabled={!dirty || saving || conflict || locked} onClick={() => void save(value)}>{saving ? "Saving..." : "Save field"}</button>}
+    </>}
     {error && <p role="alert">{error}{conflict ? " Latest data refreshed; your draft is retained. Edit again after reviewing the saved value." : ""}</p>}
   </div>;
 }
@@ -364,6 +403,11 @@ function DocumentReviewPage({
   // Bumped when a suggested account is applied: the supplier default changed, so the proposed journal is read again.
   const [accountVersion, setAccountVersion] = useState(0);
   const [busy, setBusy] = useState(false);
+  const phone = usePhone();
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const sourceTrigger = useRef<HTMLElement | null>(null);
+  // The field focused on opening must not scroll a phone past the header.
+  const quietFocus = useRef(false);
   // Fraud Shield (F2): advisory flags for this document. Off (403) when AI_ASSIST is off, and then nothing below shows.
   // Audit 2026-11-29: a set-aside document answered 404 "Document not found" here (twice) and showed "Shield unavailable".
   const shield = useFraudShield(documentId, data?.doc.contentRevision, !!data && !data.doc.excludedAt);
@@ -449,13 +493,14 @@ function DocumentReviewPage({
     setOpeningChecks({ doc: documentId, keys: new Set(order.filter(entry => isToCheck(entry.signal)).map(entry => entry.key)), order: order.map(entry => entry.key) });
     pendingValues.current.clear();
     const first = order.find(entry => isToCheck(entry.signal))?.key;
-    if (first) setFocusRequest(first);
+    if (first) { quietFocus.current = true; setFocusRequest(first); }
   }, [current, documentId, openingDoc]);
   // Move focus once the target exists and is enabled (a save disables the inputs while it runs).
   useEffect(() => {
     if (!focusRequest || busy) return;
     const element = focusRequest === SUBMIT_TARGET ? submitButton.current : inputs.current.get(focusRequest);
-    if (element && !element.disabled) element.focus();
+    if (element && !element.disabled) element.focus({ preventScroll: quietFocus.current && window.matchMedia("(max-width: 760px)").matches });
+    quietFocus.current = false;
     setFocusRequest(undefined);
   }, [focusRequest, busy]);
   useEffect(() => {
@@ -525,6 +570,10 @@ function DocumentReviewPage({
       key={key}
       fieldKey={key}
       field={{ ...field, label: fieldLabel(kind, key, field.label) }}
+      userId={user.id}
+      format={DATE_FIELDS.has(key) ? "date" : MONEY_FIELDS.has(key) ? "money" : undefined}
+      currency={extraction.fields.currency?.value ?? undefined}
+      onViewSource={() => { if (!phone) return; sourceTrigger.current = document.activeElement as HTMLElement | null; setSourceOpen(true); }}
       readonly={readonly}
       headingAction={<AskSecondReading reading={secondReading} storedKey={key} label={fieldLabel(kind, key, field.label)} readonly={readonly} disabled={busy} />}
       belowInput={<SecondReadingResult reading={secondReading} storedKey={key} label={fieldLabel(kind, key, field.label)} readonly={readonly} onShowSource={showAssistSource} />}
@@ -557,6 +606,15 @@ function DocumentReviewPage({
   const viewIssues = () => {
     setPanel("validation");
     window.setTimeout(() => validationHeadingRef.current?.focus(), 0);
+  };
+  /** Opens the Checks tab at one check's row. */
+  const openCheck = (rule: string, field?: string | null) => {
+    setPanel("validation");
+    window.setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(`[data-check="${CSS.escape(`${rule}:${field ?? ""}`)}"]`);
+      if (row) { row.scrollIntoView({ block: "center" }); row.focus({ preventScroll: true }); }
+      else validationHeadingRef.current?.focus();
+    }, 0);
   };
   const records = data.records ?? [];
   const comments = data.comments ?? [];
@@ -617,8 +675,6 @@ function DocumentReviewPage({
     setPanel("review");
     window.setTimeout(() => {
       const holder = setAsideRef.current;
-      const drawer = holder?.closest("details");
-      if (drawer && !drawer.open) drawer.open = true;
       holder?.scrollIntoView({ block: "center", behavior: "smooth" });
       const button = holder?.querySelector<HTMLButtonElement>("button");
       if (button && /set aside/i.test(button.textContent ?? "") && !holder?.querySelector("input")) button.click();
@@ -651,12 +707,15 @@ function DocumentReviewPage({
     router.push(`${base}/documents/${encodeURIComponent(id)}`);
   };
   const canSubmit = user.role === "ACCOUNTANT" && canRevalidate && !readonly;
-  /** Saves every unsaved field, runs the checks again, submits when nothing must be fixed, then opens the next document in the lane. */
-  async function saveAndSubmit() {
+  /**
+   * Saves every unsaved field, runs the checks again, submits when nothing must be fixed, then opens the next document in
+   * the lane. With `submit` false (the main button of a blocked form) it stops after the checks.
+   */
+  async function saveAndSubmit(submit = true) {
     if (busy || !current) return;
     if (readonly || !canRevalidate) { setFailure(data!.doc.status === "IN_REVIEW" ? "This document is already submitted for approval." : "This document cannot be changed here."); return; }
     const changes = [...pendingValues.current.entries()];
-    if (unsaved.length > changes.length) { setFailure("Save the line item changes first, then press Ctrl+Enter."); return; }
+    if (unsaved.length > changes.length) { setFailure("Save the line item changes first, then try again."); return; }
     // The revision on screen: what the accountant reviewed. Only their own saves below move it on, so if anyone else
     // changed the document meanwhile, a save or the submit is refused (409) instead of submitting unseen content.
     const reviewed = extraction.contentRevision ?? data!.doc.contentRevision;
@@ -679,6 +738,14 @@ function DocumentReviewPage({
       if (user.role !== "ACCOUNTANT") {
         await refresh();
         setToast(sent.size ? "Changes saved and checked. An accountant submits documents for approval." : "Checked. An accountant submits documents for approval.");
+        return;
+      }
+      if (!submit) {
+        await refresh();
+        const clear = report?.validationStatus === "PASS" && blocking === 0;
+        setToast(`${sent.size ? "Changes saved and checked." : "Checked."} ${clear ? "Nothing blocks it now: check the values, then submit." : "Something still needs fixing."}`);
+        const target = results.map(item => item.result === "FAIL" && item.field ? fieldForCheck(item.field) : undefined).find(Boolean);
+        if (target) focusField(target);
         return;
       }
       if (report?.validationStatus !== "PASS" || blocking > 0) {
@@ -720,256 +787,306 @@ function DocumentReviewPage({
     }
   };
 
+  /* ---------- What the page says once (UI-08) ---------- */
+  const revision = data.doc.contentRevision ?? 1;
+  const editable = canRevalidate && !readonly;
+  const adminDeciding = user.role === "LOCAL_ADMIN" && data.doc.status === "IN_REVIEW" && !setAside;
+  // A blocked form's main button saves and checks; it never submits (Jonathan, UI-08 question 3).
+  const blocked = summary.blocking > 0 || data.validationReport?.validationStatus !== "PASS";
+  const canDecide = adminDeciding && canDecideReview(user, data.doc, data.reviews);
+  const approveReasons = adminDeciding ? approvalBlockers({ canDecide, ownSubmission: data.reviews?.submissions[0]?.submittedBy === user.id,
+    report: data.validationReport, blocking: summary.blocking }) : [];
+  const blockerItems = editable || adminDeciding ? reviewNoticeChecks(validation, () => false) : [];
+  // Each blocking check is listed by itself, so the reasons here are only the ones that are not a check.
+  const blockerReasons = adminDeciding
+    ? approvalBlockers({ canDecide, ownSubmission: data.reviews?.submissions[0]?.submittedBy === user.id, blocking: 0,
+      report: data.validationReport && summary.blocking > 0 ? { ...data.validationReport, validationStatus: "PASS" } : data.validationReport })
+    : !editable ? [] : !data.validationReport ? ["The checks have not run on this version."]
+    : data.validationReport.validationStatus !== "PASS" && summary.blocking === 0 ? ["The checks did not pass on this version."] : [];
+  const lockedLine = adminDeciding || (data.doc.status === "IN_REVIEW") ? "Submitted for independent Local Admin approval. Corrections require a new submission."
+    : ["VALIDATED", "COMPLETED", "STANDARDISED"].includes(data.doc.status) ? "Approved. It can no longer be edited."
+    : !extraction.contentRevision || kind === "UNKNOWN" ? "Choose the document type before this can be edited."
+    : !editable ? "Only the accountant working on this document or a local admin can change it."
+    : user.role === "LOCAL_ADMIN" ? "An Accountant must submit this document for approval. A different Local Admin can then approve it." : null;
+  const approved = ["VALIDATED", "COMPLETED", "STANDARDISED"].includes(data.doc.status);
+
+  // Who, what number and how much, from what was read; the list's name only when nothing was read.
+  const party = receivable ? extraction.fields.customer?.value : newSupplier;
+  const reference = extraction.fields.invoice?.value ?? extraction.fields.invoice_number?.value ?? documentReference(extraction.fields);
+  const heading = [party, reference && `${documentKindLabel(kind)} ${reference}`].filter(Boolean).join(" · ") || displayName;
+  const total = extraction.fields.total?.value;
+  const currency = extraction.fields.currency?.value ?? undefined;
+  const documentDate = extraction.fields.date?.value;
+  const meta = [total && formatMoney(total, currency ? { currency } : {}), documentDate && formatDate(documentDate)].filter(Boolean).join(" · ");
+
+  const openSource = () => {
+    if (!phone) return;
+    sourceTrigger.current = document.activeElement as HTMLElement | null;
+    setSourceOpen(true);
+  };
+  const closeSource = () => {
+    setSourceOpen(false);
+    window.setTimeout(() => sourceTrigger.current?.focus({ preventScroll: true }), 0);
+  };
+  const source = <ReviewSource documentId={documentId} name={displayName} mimeType={data.doc.mimeType} extraction={extraction}
+    onSelectField={(key) => { setSourceOpen(false); focusField(key); }}
+    fields={visibleKeys.map(key => ({ key, label: fieldLabel(kind, key, extraction.fields[key]?.label), evidence: extraction.fields[key]?.evidence ?? [] }))}
+    selected={assistSource ? assistSource : selectedLine ? { label: selectedLine.label, evidence: extraction.lineItems[selectedLine.index]?.evidence?.[selectedLine.key] ?? [], correction: lineCorrection(selectedLine.index, selectedLine.key) }
+      : highlightedField ? { key: highlightedField, label: fieldLabel(kind, highlightedField, extraction.fields[highlightedField]?.label), evidence: extraction.fields[highlightedField]?.evidence ?? [], correction: fieldCorrection(highlightedField) } : undefined} />;
+
+  const setAsideBanner = data.doc.excludedAt && <SetAsideBanner excludedAt={data.doc.excludedAt} reason={data.doc.excludedReason} documentId={documentId}
+    canRestore={user.role === "LOCAL_ADMIN"} onRestored={() => void refresh().then(() => setToast("Restored to the lists."))} />;
+
+  const tabs = [["review", "Review"], ["validation", "Checks"], ["record", "Saved record"], ["activity", "Activity"]] as const;
+  const tabKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step || event.altKey) return;
+    event.preventDefault();
+    const next = tabs[(tabs.findIndex(([id]) => id === panel) + step + tabs.length) % tabs.length][0];
+    setPanel(next);
+    document.getElementById(`review-tab-${next}`)?.focus();
+  };
+
+  // The admin's decision. `before` runs first and, if it fails, the decision is not made (the approve-anyway reason must be recorded).
+  const decide = (decision: "approved" | "returned" | "rejected", text: string, done: string, before?: () => Promise<void>) =>
+    run(async () => {
+      await before?.();
+      await decideDocumentReview(documentId, decision, note || text, revision);
+      if (decision === "approved") await standardiseDocument(user, documentId).catch((e: Error) => { throw new Error(`Approved, but not saved to records: ${e.message} Use Save to records on the Checks tab.`); });
+    }, done);
+
   return (
-    <>
-      <PageHeader
-        eyebrow="DOCUMENT REVIEW"
-        title={displayName}
-        description={`${data.doc.id} · Uploaded ${formatDate(data.doc.createdAt)}`}
-        actions={
-          <>
-            <ShieldChip shield={shield} onOpen={() => setShieldOpen(true)} />
-            <StatusBadge status={data.doc.status} />
-            {queue.length > 1 && <span className="review-queue-nav" role="group" aria-label="Documents in this list">
-              <button type="button" className="btn small" disabled={!previousId} aria-keyshortcuts="Alt+ArrowLeft" title="Previous document (Alt+Left)" onClick={() => previousId && void openDocument(previousId)}>Previous</button>
-              <span className="review-queue-position">{queueIndex >= 0 ? `${queueIndex + 1} of ${queue.length}` : `${queue.length} to review`}</span>
-              <button type="button" className="btn small" disabled={!nextId} aria-keyshortcuts="Alt+ArrowRight" title="Next document (Alt+Right)" onClick={() => nextId && void openDocument(nextId)}>Next</button>
-            </span>}
-            <Link href={`${base}/documents`} className="btn">
-              All documents
-            </Link>
-          </>
-        }
-      />
+    <div className="review-screen">
+      <header className="review-header" data-slot="page-header">
+        <div className="review-header-main">
+          <h1 title={displayName}>{heading}</h1>
+          <div className="review-header-meta">{meta && <b>{meta}</b>}<StatusBadge status={data.doc.status} />
+            <ShieldChip shield={shield} onOpen={() => setShieldOpen(true)} /></div>
+        </div>
+        {queue.length > 1 && <span className="review-queue-nav" role="group" aria-label="Documents in this list">
+          <button type="button" className="btn small" disabled={!previousId} aria-keyshortcuts="Alt+ArrowLeft" title="Previous document (Alt+Left)" onClick={() => previousId && void openDocument(previousId)}>Previous</button>
+          <span className="review-queue-position">{queueIndex >= 0 ? `${queueIndex + 1} of ${queue.length}` : `${queue.length} to review`}</span>
+          <button type="button" className="btn small" disabled={!nextId} aria-keyshortcuts="Alt+ArrowRight" title="Next document (Alt+Right)" onClick={() => nextId && void openDocument(nextId)}>Next</button>
+        </span>}
+      </header>
 
       {shieldOpen && <ShieldPanel shield={shield} prefix={base.slice(1)} onClose={() => setShieldOpen(false)} onRetry={shield.refresh} />}
-      {failure && <ErrorState message={failure} dismissible onClose={() => setFailure("")} />}
-      {data.doc.excludedAt && <SetAsideBanner excludedAt={data.doc.excludedAt} reason={data.doc.excludedReason} documentId={documentId}
-        canRestore={user.role === "LOCAL_ADMIN"} onRestored={() => void refresh().then(() => setToast("Restored to the lists."))} />}
-
-      {!failed && !pending && <DocumentTypeNotice reason={typeReason} decision={decision} needsType={needsType} canChoose={canChooseType}
-        current={chosenKind} busy={busy} onChoose={chooseType} />}
-
-      {!failed && !pending && (
-        <DocumentDetailPreview doc={data.doc} extraction={extraction} />
-      )}
 
       {failed || pending ? (
+        <>
+        {failure && <ErrorState message={failure} dismissible onClose={() => setFailure("")} />}
+        {setAsideBanner}
         <section className={`document-processing-card ${failed ? "is-failed" : "is-pending"}`}>
           <div className="document-processing-head">
-            <div><span className="document-processing-kicker">DOCUMENT</span><h2>{failed ? "This document could not be read" : extracting ? "Reading your document" : "Waiting to be read"}</h2><p>{failed ? "Check the file is a clear invoice, bill or receipt, then try again." : extracting ? "The details are being read and prepared for your review." : "Your document is saved. Reading starts shortly."}</p></div><StatusBadge status={data.doc.status} />
+            <div><h2>{failed ? "This document could not be read" : extracting ? "Reading your document" : "Waiting to be read"}</h2><p>{failed ? "Check the file is a clear invoice, bill or receipt, then try again." : extracting ? "The details are being read and prepared for your review." : "Your document is saved. Reading starts shortly."}</p></div><StatusBadge status={data.doc.status} />
           </div>
           <div className="document-processing-steps"><div className="is-complete"><CheckCircle2 size={18} /><span>Uploaded</span></div><div className={extracting ? "is-current" : ""}><RefreshCw size={18} /><span>{failed ? "Could not read" : extracting ? "Reading details" : "Waiting to be read"}</span></div><div><FileCheck2 size={18} /><span>Ready for review</span></div></div>
           <div className="document-processing-footer"><span>{failed ? "Try again, or upload a clearer copy." : "You can leave this page and come back later."}</span><button className="btn primary" disabled={busy || pending} onClick={() => run(() => retryDocumentProcessing(user, documentId), "The document will be read again.")}><RefreshCw size={16} /> {failed ? "Read again" : extracting ? "Reading…" : "Waiting to be read"}</button></div>
         </section>
+        </>
       ) : (
         <>
-          <div className="review-toolbar">
-            <button className={panel === "review" ? "active" : ""} onClick={() => setPanel("review")}>Review</button>
-            <button className={panel === "validation" ? "active" : ""} onClick={() => setPanel("validation")}>Checks</button>
-            <button className={panel === "record" ? "active" : ""} onClick={() => setPanel("record")}>Saved record</button>
-            <button className={panel === "activity" ? "active" : ""} onClick={() => setPanel("activity")}>Activity</button>
+          <div className="review-toolbar" role="tablist" aria-label="Document views" onKeyDown={tabKeys}>
+            {tabs.map(([id, label]) => <button key={id} type="button" role="tab" id={`review-tab-${id}`} aria-selected={panel === id}
+              aria-controls="review-tabpanel" tabIndex={panel === id ? 0 : -1} className={panel === id ? "active" : ""} onClick={() => setPanel(id)}>
+              {label}{id === "validation" && summary.failed > 0 ? ` · ${summary.failed} failed` : ""}</button>)}
           </div>
 
           {panel === "review" && (
-            <div className="shoebox-split">
-              <div className="shoebox-doc">
-                <ReviewSource documentId={documentId} name={displayName} extraction={extraction} onSelectField={focusField}
-                  fields={visibleKeys.map(key => ({ key, label: fieldLabel(kind, key, extraction.fields[key]?.label), evidence: extraction.fields[key]?.evidence ?? [] }))}
-                  selected={assistSource ? assistSource : selectedLine ? { label: selectedLine.label, evidence: extraction.lineItems[selectedLine.index]?.evidence?.[selectedLine.key] ?? [], correction: lineCorrection(selectedLine.index, selectedLine.key) }
-                    : highlightedField ? { key: highlightedField, label: fieldLabel(kind, highlightedField, extraction.fields[highlightedField]?.label), evidence: extraction.fields[highlightedField]?.evidence ?? [], correction: fieldCorrection(highlightedField) } : undefined} />
-              </div>
-              <div className="shoebox-form">
-                <div className="shoebox-form-head">
-                  <div className="review-form-title-row"><span>{kind === "UNKNOWN" ? "Unknown / Needs Review" : documentKindLabel(kind) + " fields"}</span><small>{allFieldCount} fields · revision {extraction.contentRevision ?? "—"}
-                    {canChooseType && <> · <TypePicker canChoose={canChooseType} needsType={needsType} state={typeMenu} onEvent={onTypeMenu} current={chosenKind} busy={busy} onChoose={chooseTypeInline} /></>}</small></div>
-                  <ReviewStatusStrip parts={stripParts} detailsId={statusDetailsId} onPick={pickStatus} />
-                  {allFieldCount > 0 && <div className="review-filter-bar" role="toolbar" aria-label="Field filters">
-                    <label className="review-only-toggle"><input type="checkbox" role="switch" checked={onlyToCheck} onChange={event => setOnlyToCheck(event.target.checked)} />
-                      Only fields to check <b>{toCheckCount}</b></label>
-                    <small className="review-key-hint">Tab next field · Enter accept · Ctrl+Enter save and submit · Alt+→ next document</small>
-                  </div>}
-                </div>
-                {spotCheck && <div className="review-spot-check" role="status">
-                  <strong>Spot check: compare every field</strong>
-                  <span>This ready document was picked at random (about 1 in 20) for a full check, so every field is shown, not only the flagged ones.</span>
-                </div>}
-                {!spotCheck && laneEntry?.risk && laneEntry.risk.level !== "low" && laneEntry.risk.why.length > 0 &&
-                  <p className={`review-risk-note is-${laneEntry.risk.level}`} role="status">
-                    <strong>{laneEntry.risk.level === "high" ? "Look closely" : "Check"}:</strong> {laneEntry.risk.why.join(" ")}</p>}
-                <BlockingChecksNotice items={reviewNoticeChecks(validation, (name) => { const key = fieldForCheck(name); return !!key && visibleKeys.includes(key) && signalOf.get(key) === "check"; })}
-                  labelFor={(name) => fieldLabel(kind, fieldForCheck(name) ?? name, extraction.fields[fieldForCheck(name) ?? name]?.label)} onOpenChecks={viewIssues}
-                  onFill={(name) => { const key = fieldForCheck(name); if (key) focusField(key); else viewIssues(); }}
-                  documentHref={(id) => `${base}/documents/${encodeURIComponent(id)}`}
-                  onSetAside={canSetAside ? openSetAside : undefined} />
-                {kind === "UNKNOWN" && (Object.keys(extraction.fields).length > 0 || extraction.lineItems.length > 0) &&
-                  <p role="status">Provisional source reads are shown below. Document type and field roles remain unresolved; these candidates are not approved accounting values.</p>}
-                {(workflow.overdue || workflow.duplicates.length > 0 || workflow.relatedNotes.length > 0) && (
-                  <div className="panel-body">
-                    {workflow.overdue && <Badge>Overdue</Badge>}
-                    {/* The same number on another document is a fact, not a duplicate finding: the duplicate check (EX-007)
-                        compares supplier and number, and says "Possible duplicate of …" itself. */}
-                    {workflow.duplicates.length > 0 && !validation.some(item => duplicateState(item) === "found") && <p>Same number printed on: {workflow.duplicates.map((d, index) => <span key={d.id}>{index ? ", " : ""}<Link href={`${base}/documents/${encodeURIComponent(d.id)}`}>{d.code}</Link></span>)}</p>}
-                    {workflow.relatedNotes.length > 0 && <p>Related notes: {workflow.relatedNotes.map((d) => d.code).join(", ")}</p>}
+            <div className="review-split" id="review-tabpanel" role="tabpanel" aria-labelledby="review-tab-review">
+              {!phone && <div className="review-doc">{source}</div>}
+              <div className="review-pane">
+                <div className="review-pane-scroll">
+                  {setAsideBanner}
+                  {(needsType || !!disagreement) && <DocumentTypeNotice reason={typeReason} decision={decision} needsType={needsType} canChoose={canChooseType}
+                    current={chosenKind} busy={busy} onChoose={chooseType} />}
+                  {hasFraudWarnings(shield) && <div className="review-fraud-line" role="status"><AlertTriangle size={16} aria-hidden="true" />
+                    {shield.flags.length} fraud {shield.flags.length === 1 ? "warning" : "warnings"} on this document.
+                    <button type="button" className="text-link" onClick={() => setShieldOpen(true)}>View flags</button></div>}
+                  <div className="review-pane-head">
+                    <div className="review-form-title-row"><span>{kind === "UNKNOWN" ? "Unknown / Needs Review" : documentKindLabel(kind) + " fields"}</span><small>{allFieldCount} fields · revision {extraction.contentRevision ?? "—"}
+                      {canChooseType && <> · <TypePicker canChoose={canChooseType} needsType={needsType} state={typeMenu} onEvent={onTypeMenu} current={chosenKind} busy={busy} onChoose={chooseTypeInline}
+                        about={decision ? <p>{formatChosenBy(decision)}</p> : typeReason ? <p>{typeReason}</p> : null} /></>}</small></div>
+                    {phone && <button type="button" className="btn small" onClick={openSource}>View original document</button>}
+                    <ReviewStatusStrip parts={stripParts} detailsId={statusDetailsId} onPick={pickStatus} />
+                    {allFieldCount > 0 && <div className="review-filter-bar" role="toolbar" aria-label="Field filters">
+                      <label className="review-only-toggle"><input type="checkbox" role="switch" checked={onlyToCheck} onChange={event => setOnlyToCheck(event.target.checked)} />
+                        Only fields to check <b>{toCheckCount}</b></label>
+                      <small className="review-key-hint">Tab next field · Enter accept · Ctrl+Enter save and submit · Alt+→ next document</small>
+                    </div>}
                   </div>
-                )}
-                {allFieldCount === 0 && <p className="review-no-fields">{needsType ? "No fields yet. Choose the type (beside the title above) to get the fields for that type." : "No accounting fields available. Review the original source."}</p>}
-                {visible.length > 0 && <div className="shoebox-fields review-field-list" aria-label={onlyToCheck ? "Fields to check" : "All fields"}>
-                  {visible.map(entry => renderField([entry.key, extraction.fields[entry.key]]))}</div>}
-                {allFieldCount > 0 && toCheckCount === 0 && summary.blocking === 0 && <p className="review-all-read" role="status">Nothing to check: every field was read from the document. Compare the totals with the original, then press Ctrl+Enter to submit, or turn off &quot;Only fields to check&quot; to see them all.</p>}
-                {!readonly && extraction.contentRevision && <DueDateHelper party={receivable ? extraction.fields.customer?.value : (extraction.fields.supplier?.value ?? extraction.fields.merchant?.value)}
-                  partyKind={receivable ? "customer" : "supplier"} documentDate={extraction.fields.date?.value}
-                  due={extraction.fields.due?.value ?? extraction.fields.due_date?.value} printedTerms={extraction.fields.payment_terms?.value} busy={busy}
-                  onUse={(value) => void run(() => updateExtractedField(user, documentId, extraction.fields.due_date && !extraction.fields.due ? "due_date" : "due", value, extraction.contentRevision!),
-                    "Due date saved with a new revision.")} />}
-                {/* Suggested expense account (AI_ASSIST): renders nothing when it is off or there is nothing to suggest. */}
-                {!receivable && !setAside && <AccountSuggestionPanel documentId={documentId} revision={data.doc.contentRevision ?? 1}
-                  lineCount={extraction.lineItems.length}
-                  onApplied={(message) => { setAccountVersion(value => value + 1); setFailure(""); setToast(message); }} />}
-                {extraction.lineItems.length > 0 && (
-                  <div className="shoebox-lines">
-                    <strong>{kind === "BILL" ? "Charges / line items" : kind === "RECEIPT" ? "Receipt items" : "Line items"}</strong>
-                    <DataTable
-                      rows={extraction.lineItems}
-                      rowKey={(r) => r.id ?? r.description ?? "line"}
-                      columns={[
-                        { label: "Description", render: (r) => r.description ?? "Not provided" },
-                        { label: "Qty", render: (r) => r.quantity ?? "Not provided" },
-                        { label: "Unit", render: (r) => money(r.unitPrice, extraction.fields.currency?.value) },
-                        { label: "Amount", render: (r) => money(r.amount, extraction.fields.currency?.value) },
-                      ]}
-                    />
-                    <details open={lineItemsOpen ?? kind === "UNKNOWN"} onToggle={(event) => setLineItemsOpen(event.currentTarget.open)}>
-                      <summary>{kind === "UNKNOWN" ? "Provisional line candidates" : "Correct line items"}</summary>
-                      <p>{kind === "UNKNOWN" ? "Source candidates are retained for inspection. No line value has been selected while the document type is unresolved." : "Save only values supported by the original document. Missing cells stay empty until confirmed."}</p>
-                      {extraction.lineItems.map((line, index) => <div className="shoebox-fields" key={line.id ?? index}>
-                        {LINE_ITEM_FIELDS.map(([key, property, label]) => {
-                          const path = `line_items.${index}.${key}`;
-                          const originalRows = extraction.raw?.line_items as Array<Record<string, {value?: string | null}>> | undefined;
-                          const original = originalRows?.[index]?.[key]?.value ?? null;
-                          const correction = extraction.lineCorrections?.find(item => item.line_item_id === line.id && item.field_key === key);
-                          const guidance = line.guidance?.[key];
-                          return <FormField key={key} readonly={readonly || !line.id} locked={busy}
-                            selected={selectedLine?.index === index && selectedLine.key === key}
-                            appliedSuggestion={appliedSuggestion?.field === path ? appliedSuggestion.value : undefined}
-                            onSuggestionFilled={clearAppliedSuggestion}
-                            inputRef={element => { if (element) inputs.current.set(path, element); else inputs.current.delete(path); }}
-                            onFocus={() => { setAssistSource(undefined); setHighlightedField(undefined); setSelectedLine({ index, key, label: `Line ${index + 1} ${label}` }); }}
-                            field={{label: `Line ${index + 1} ${label}`, value: line[property] == null ? null : String(line[property]),
-                              original, rawValue: line.evidence?.[key]?.map(e => e.text).filter(Boolean).join(" | ") || null,
-                              confidence: null, state: line.fieldStates?.[key], evidence: line.evidence?.[key],
-                              candidates: line.candidates?.[key],
-                              method: line.methods?.[key] ?? "Method not provided",
-                              correctedBy: correction?.corrected_by, correctedAt: correction?.corrected_at, correctedByName: correction?.corrected_by_name,
-                              confirmationRequired: !correction, warnings: guidance?.warnings?.map(w => ({...w, reviewed: !!correction}))}}
-                            onDirtyChange={markDirty}
-                            onSave={value => run(() => updateExtractedLineItem(user, documentId, line.id!, key, value, extraction.contentRevision!), "Line correction saved with a new revision.", true)} />;
-                        })}
-                      </div>)}
-                      {!!extraction.lineCorrections?.length && <details><summary>Line correction history</summary>
-                        {extraction.lineCorrections.map((item, index) => <p key={index}>{item.field_key}: {item.old_value ?? "Not provided"} → {item.new_value ?? "Not provided"} | {item.corrected_by_name ?? item.corrected_by} | {item.corrected_at}</p>)}
-                      </details>}
-                    </details>
-                    <details><summary>Line item source evidence</summary>{extraction.lineItems.map((line, i) => <div key={line.id ?? i}><strong>Line {i + 1}</strong>{Object.entries(line.evidence ?? {}).map(([key, evidence]) => <div key={key}><p>{key}</p><SourceEvidenceList evidence={evidence} documentId={documentId} /></div>)}</div>)}</details>
-                  </div>
-                )}
-                {notFound.length > 0 && <details ref={notFoundRef} className="review-field-group review-not-found" open={notFoundOpen} onToggle={event => setNotFoundOpen(event.currentTarget.open)}><summary><span>Not found on the document</span><b>{notFound.length}</b></summary>
-                  <p className="review-section-help">No check needs these. Fill one only if it is printed on the original.</p>
-                  <div className="shoebox-fields">{notFound.map(entry => renderField([entry.key, extraction.fields[entry.key]]))}</div></details>}
-                {!readonly && <AddMissingInfo busy={busy}
-                  fieldKeys={extraction.contentRevision ? addableFields(kind, Object.keys(extraction.fields)) : []}
-                  onAddField={(key, value) => run(() => updateExtractedField(user, documentId, key, value, extraction.contentRevision!),
-                    "Field added with a new revision. Run the checks again before submitting.", true)}
-                  lineForm={canRevalidate ? <MissingLineForm embedded revision={data.doc.contentRevision ?? 1} disabled={busy || unsaved.length !== 0}
-                    onSave={input => run(() => addExtractedLineItem(documentId, input), "Printed item saved and revalidated.", true)} /> : null} />}
-                {/* The full review status, below the fields (25 Nov redesign): the strip above the fields opens it. */}
-                <details ref={statusDetailsRef} id={statusDetailsId} className="review-field-group review-status-details" open={statusOpen} onToggle={event => setStatusOpen(event.currentTarget.open)}>
-                  <summary><span>Review status</span><small>{stripParts.map(part => part.text).join(" · ") || "Nothing read yet"}</small></summary>
-                  {allFieldCount > 0 && <ul className="review-summary-list">
-                    <li className="is-warning"><b>{counts.check}</b><span>{counts.check === 1 ? "field says" : "fields say"} &quot;Please check&quot;</span></li>
-                    <li className="is-info"><b>{counts.read}</b><span>read from the document or corrected by a person</span></li>
-                    <li className="is-danger"><b>{counts.missing}</b><span>not found on the document</span></li>
-                    <li className="is-neutral"><b>{counts.suggestion}</b><span>{counts.suggestion === 1 ? "field has" : "fields have"} a suggested value; nothing is applied until you accept it</span></li>
-                  </ul>}
-                  {data.validationReport && <p className="review-status-checks"><strong>Checks</strong> {summary.passed} passed · {summary.failed} failed · {summary.notChecked} not checked · {summary.notApplicable} not applicable{summary.blocking ? ` · ${summary.blocking} must be fixed before approval` : ""}
-                    {" "}<button type="button" className="text-link" onClick={viewIssues}>Open the Checks tab</button></p>}
-                  {!!extraction.warnings?.length && <div className="review-status-reading-notes" aria-label="Reading notes"><strong>Reading notes</strong>
-                    <p className="review-section-help">How the document was read. They are separate from the accounting checks.</p>
-                    <ul>{extraction.warnings.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul>
+                  {spotCheck && <div className="review-spot-check" role="status">
+                    <strong>Spot check: compare every field</strong>
+                    <span>This ready document was picked at random (about 1 in 20) for a full check, so every field is shown, not only the flagged ones.</span>
                   </div>}
-                  {readingsElsewhere.length > 0 && <div className="review-status-readings"><strong>Second readings of fields not shown above</strong>
-                    {readingsElsewhere.map(row => <SecondReadingResult key={row.stored_key} reading={secondReading} storedKey={row.stored_key} label={fieldLabel(kind, row.stored_key, extraction.fields[row.stored_key]?.label)} readonly={readonly} onShowSource={showAssistSource} />)}</div>}
-                  <ProcessingPanel trace={extraction.raw?.processing_trace as ProcessingTrace | undefined} type={extraction.classification?.value} status={extraction.classification?.status}
-                    labelFor={(key) => fieldLabel(kind, key, extraction.fields[key]?.label)} />
-                </details>
-                {setAside ? <p className="notice warning review-set-aside-readonly" role="status">
-                  This document is set aside, so it cannot be edited, submitted or approved.{" "}
-                  {user.role === "LOCAL_ADMIN" ? "Restore it with the banner at the top to work on it again." : "A local admin can restore it from the Set aside list at the bottom of All documents."}
-                </p> : (
-                  <details open className="shoebox-actions review-action-drawer">
-                    <summary><span>Review actions</span><small>{unsaved.length ? `${unsaved.length} unsaved change${unsaved.length === 1 ? "" : "s"}` : "Save or submit this review"}</small></summary>
-                    <Field label="Review note · Optional">
-                        <textarea disabled={readonly}
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        placeholder="Add context for the approver or explain a correction…"
-                      />
-                    </Field>
-                    <div className="review-action-bar">
-                      <div className={`review-save-state ${unsaved.length ? "is-dirty" : "is-saved"}`} role="status">
-                        <span aria-hidden="true" />{unsaved.length ? `Unsaved changes: ${unsaved.length}` : "All changes saved"}
-                      </div>
-                      {unsaved.length > 0 && <p className="review-unsaved-hint">Revalidation uses saved values only. Save changes before revalidating.</p>}
-                      {/* The reason a save or submit was refused, next to the buttons (the page-top notice is out of view here). */}
-                      {failure && <p className="notice danger" role="alert">{failure}</p>}
-                      <div className="review-action-buttons">
-                        <button className="btn" disabled={readonly || busy} onClick={() => run(() => saveDocumentDraft(documentId), "Draft saved.")}>Save draft</button>
-                        {canSetAside &&
-                          <span ref={setAsideRef} className="review-set-aside-holder"><SetAsideControl documentId={documentId} busy={busy} onDone={(message) => void refresh().then(() => setToast(message))} /></span>}
-                        {canRevalidate && <button className="btn primary" disabled={readonly || busy || unsaved.length > 0} onClick={() => run(() => revalidateDocument(user, documentId), "Review saved and revalidated.")}><CheckCircle2 size={16} /> Save & revalidate</button>}
-                        {canSubmit && <button ref={submitButton} type="button" className="btn primary review-save-submit" disabled={busy} aria-keyshortcuts="Control+Enter" onClick={() => void saveAndSubmit()}>
-                          Save, check and submit <kbd>Ctrl+Enter</kbd></button>}
-                      </div>
+                  {!spotCheck && blockerItems.length === 0 && laneEntry?.risk && laneEntry.risk.level !== "low" && laneEntry.risk.why.length > 0 &&
+                    <p className={`review-risk-note is-${laneEntry.risk.level}`} role="status">
+                      <strong>{laneEntry.risk.level === "high" ? "Look closely" : "Check"}:</strong> {laneEntry.risk.why.join(" ")}</p>}
+                  {kind === "UNKNOWN" && (Object.keys(extraction.fields).length > 0 || extraction.lineItems.length > 0) &&
+                    <p role="status">Provisional source reads are shown below. Document type and field roles remain unresolved; these candidates are not approved accounting values.</p>}
+                  {(workflow.overdue || workflow.duplicates.length > 0 || workflow.relatedNotes.length > 0) && (
+                    <div className="review-related">
+                      {workflow.overdue && <Badge>Overdue</Badge>}
+                      {/* The same number on another document is a fact, not a duplicate finding: the duplicate check (EX-007)
+                          compares supplier and number, and says "Possible duplicate of …" itself. */}
+                      {workflow.duplicates.length > 0 && !validation.some(item => duplicateState(item) === "found") && <p>Same number printed on: {workflow.duplicates.map((d, index) => <span key={d.id}>{index ? ", " : ""}<Link href={`${base}/documents/${encodeURIComponent(d.id)}`}>{d.code}</Link></span>)}</p>}
+                      {workflow.relatedNotes.length > 0 && <p>Related notes: {workflow.relatedNotes.map((d) => d.code).join(", ")}</p>}
                     </div>
-                    {user.role === "ACCOUNTANT" && canRevalidate && blockingFindings > 0 && <div className="review-blocking-notice" role="status"><strong>{blockingFindings} {blockingFindings === 1 ? "issue blocks" : "issues block"} submission</strong><span>Review the validation findings to continue.</span><button type="button" className="text-link" onClick={viewIssues}>View issues</button></div>}
-                    {user.role === "LOCAL_ADMIN" && canRevalidate && !readonly && <p role="status">An Accountant must submit this document for approval. A different Local Admin can then approve it.</p>}
-                    {data.doc.status === "IN_REVIEW" && <p role="status">Submitted for independent Local Admin approval. Corrections require a new submission.</p>}
-                    {user.role === "LOCAL_ADMIN" && data.doc.status === "IN_REVIEW" && (() => {
-                      // Bug b (24 Nov demo): say why Approve is unavailable, and offer Return / Reject here as well.
-                      const canDecide = canDecideReview(user, data.doc, data.reviews);
-                      const reasons = approvalBlockers({ canDecide, ownSubmission: data.reviews?.submissions[0]?.submittedBy === user.id,
-                        report: data.validationReport, blocking: summary.blocking });
-                      const revision = data.doc.contentRevision ?? 1;
-                      // `before` runs first and, if it fails, the decision is not made (the approve-anyway reason must be recorded).
-                      const decide = (decision: "approved" | "returned" | "rejected", text: string, done: string, before?: () => Promise<void>) =>
-                        run(async () => {
-                          await before?.();
-                          await decideDocumentReview(documentId, decision, note || text, revision);
-                          if (decision === "approved") await standardiseDocument(user, documentId).catch((e: Error) => { throw new Error(`Approved, but not saved to records: ${e.message} Use Save to records on the Checks tab.`); });
-                        }, done);
-                      return <div className="review-admin-decision" role="group" aria-label="Approval decision">
-                        {/* Roadmap P10: what approval would do to the books, before the admin decides. */}
-                        <PostingPreviewPanel documentId={documentId} revision={revision} version={accountVersion} />
-                        {/* Fraud flags advise, they never block: approving past one asks for a reason, kept on the decision's note. */}
-                        <button className="btn primary" disabled={busy || reasons.length > 0}
-                          onClick={() => hasFraudWarnings(shield) ? setAnywayOpen(true) : decide("approved", "Approved", "Document approved and saved to records.")}>Approve document</button>
-                        {anywayOpen && hasFraudWarnings(shield) && <ApproveAnywayDialog flags={shield.flags} prefix={base.slice(1)} busy={busy}
-                          onCancel={() => setAnywayOpen(false)}
-                          onConfirm={(reason) => { setAnywayOpen(false); decide("approved", `Approved anyway: ${reason.trim().slice(0, 300)}`, "Document approved and saved to records.",
-                            // The same reason also becomes the decision's note (unless a note was typed), so it shows in the review history.
-                            // A refused acknowledgement (422: a flag changed, or the reason is too short) re-reads the flags.
-                            () => acknowledgeFraud(documentId, approveAnywayCodes(shield.flags), reason).catch((error) => { shield.refresh(); throw error; })); }} />}
-                        <button className="btn" disabled={busy || !canDecide} onClick={() => decide("returned", "Returned for changes", "Document returned to the accountant.")}>Return</button>
-                        <button className="btn danger" disabled={busy || !canDecide} onClick={() => decide("rejected", "Rejected", "Document rejected.")}>Reject</button>
-                        {reasons.length > 0 && <ul className="review-approve-reasons">{reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
-                      </div>;
-                    })()}
+                  )}
+                  {allFieldCount === 0 && <p className="review-no-fields">{needsType ? "No fields yet. Choose the type (beside the title above) to get the fields for that type." : "No accounting fields available. Review the original source."}</p>}
+                  {visible.length > 0 && <div className="shoebox-fields review-field-list" aria-label={onlyToCheck ? "Fields to check" : "All fields"}>
+                    {visible.map(entry => renderField([entry.key, extraction.fields[entry.key]]))}</div>}
+                  {allFieldCount > 0 && toCheckCount === 0 && summary.blocking === 0 && <p className="review-all-read" role="status">Nothing to check: every field was read from the document. Compare the totals with the original, then press Ctrl+Enter to submit, or turn off &quot;Only fields to check&quot; to see them all.</p>}
+                  {!readonly && extraction.contentRevision && <DueDateHelper party={receivable ? extraction.fields.customer?.value : (extraction.fields.supplier?.value ?? extraction.fields.merchant?.value)}
+                    partyKind={receivable ? "customer" : "supplier"} documentDate={extraction.fields.date?.value}
+                    due={extraction.fields.due?.value ?? extraction.fields.due_date?.value} printedTerms={extraction.fields.payment_terms?.value} busy={busy}
+                    onUse={(value) => void run(() => updateExtractedField(user, documentId, extraction.fields.due_date && !extraction.fields.due ? "due_date" : "due", value, extraction.contentRevision!),
+                      "Due date saved with a new revision.")} />}
+                  {/* Suggested expense account (AI_ASSIST): renders nothing when it is off or there is nothing to suggest. */}
+                  {!receivable && !setAside && <AccountSuggestionPanel documentId={documentId} revision={data.doc.contentRevision ?? 1}
+                    lineCount={extraction.lineItems.length}
+                    onApplied={(message) => { setAccountVersion(value => value + 1); setFailure(""); setToast(message); }} />}
+                  {extraction.lineItems.length > 0 && (
+                    <div className="shoebox-lines">
+                      <strong>{kind === "BILL" ? "Charges / line items" : kind === "RECEIPT" ? "Receipt items" : "Line items"}</strong>
+                      <DataTable
+                        rows={extraction.lineItems}
+                        rowKey={(r) => r.id ?? r.description ?? "line"}
+                        columns={[
+                          { label: "Description", render: (r) => r.description ?? "Not provided" },
+                          { label: "Qty", render: (r) => r.quantity ?? "Not provided" },
+                          { label: "Unit", render: (r) => money(r.unitPrice, extraction.fields.currency?.value) },
+                          { label: "Amount", render: (r) => money(r.amount, extraction.fields.currency?.value) },
+                        ]}
+                      />
+                      <details open={lineItemsOpen ?? kind === "UNKNOWN"} onToggle={(event) => setLineItemsOpen(event.currentTarget.open)}>
+                        <summary>{kind === "UNKNOWN" ? "Provisional line candidates" : "Correct line items"}</summary>
+                        <p>{kind === "UNKNOWN" ? "Source candidates are retained for inspection. No line value has been selected while the document type is unresolved." : "Save only values supported by the original document. Missing cells stay empty until confirmed."}</p>
+                        {extraction.lineItems.map((line, index) => <div className="shoebox-fields" key={line.id ?? index}>
+                          {LINE_ITEM_FIELDS.map(([key, property, label]) => {
+                            const path = `line_items.${index}.${key}`;
+                            const originalRows = extraction.raw?.line_items as Array<Record<string, {value?: string | null}>> | undefined;
+                            const original = originalRows?.[index]?.[key]?.value ?? null;
+                            const correction = extraction.lineCorrections?.find(item => item.line_item_id === line.id && item.field_key === key);
+                            const guidance = line.guidance?.[key];
+                            return <FormField key={key} readonly={readonly || !line.id} locked={busy} userId={user.id}
+                              format={key === "unit_price" || key === "amount" ? "money" : undefined} currency={currency}
+                              onViewSource={openSource}
+                              selected={selectedLine?.index === index && selectedLine.key === key}
+                              appliedSuggestion={appliedSuggestion?.field === path ? appliedSuggestion.value : undefined}
+                              onSuggestionFilled={clearAppliedSuggestion}
+                              inputRef={element => { if (element) inputs.current.set(path, element); else inputs.current.delete(path); }}
+                              onFocus={() => { setAssistSource(undefined); setHighlightedField(undefined); setSelectedLine({ index, key, label: `Line ${index + 1} ${label}` }); }}
+                              field={{label: `Line ${index + 1} ${label}`, value: line[property] == null ? null : String(line[property]),
+                                original, rawValue: line.evidence?.[key]?.map(e => e.text).filter(Boolean).join(" | ") || null,
+                                confidence: null, state: line.fieldStates?.[key], evidence: line.evidence?.[key],
+                                candidates: line.candidates?.[key],
+                                method: line.methods?.[key] ?? "Method not provided",
+                                correctedBy: correction?.corrected_by, correctedAt: correction?.corrected_at, correctedByName: correction?.corrected_by_name,
+                                confirmationRequired: !correction, warnings: guidance?.warnings?.map(w => ({...w, reviewed: !!correction}))}}
+                              onDirtyChange={markDirty}
+                              onSave={value => run(() => updateExtractedLineItem(user, documentId, line.id!, key, value, extraction.contentRevision!), "Line correction saved with a new revision.", true)} />;
+                          })}
+                        </div>)}
+                        {!!extraction.lineCorrections?.length && <details><summary>Line correction history</summary>
+                          {extraction.lineCorrections.map((item, index) => <p key={index}>{item.field_key}: {item.old_value ?? "Not provided"} → {item.new_value ?? "Not provided"} | {item.corrected_by_name ?? item.corrected_by} | {item.corrected_at}</p>)}
+                        </details>}
+                      </details>
+                      <details><summary>Line item source evidence</summary>{extraction.lineItems.map((line, i) => <div key={line.id ?? i}><strong>Line {i + 1}</strong>{Object.entries(line.evidence ?? {}).map(([key, evidence]) => <div key={key}><p>{key}</p><SourceEvidenceList evidence={evidence} documentId={documentId} /></div>)}</div>)}</details>
+                    </div>
+                  )}
+                  {notFound.length > 0 && <details ref={notFoundRef} className="review-field-group review-not-found" open={notFoundOpen} onToggle={event => setNotFoundOpen(event.currentTarget.open)}><summary><span>Not found on the document</span><b>{notFound.length}</b></summary>
+                    <p className="review-section-help">No check needs these. Fill one only if it is printed on the original.</p>
+                    <div className="shoebox-fields">{notFound.map(entry => renderField([entry.key, extraction.fields[entry.key]]))}</div></details>}
+                  {!readonly && <AddMissingInfo busy={busy}
+                    fieldKeys={extraction.contentRevision ? addableFields(kind, Object.keys(extraction.fields)) : []}
+                    onAddField={(key, value) => run(() => updateExtractedField(user, documentId, key, value, extraction.contentRevision!),
+                      "Field added with a new revision. Run the checks again before submitting.", true)}
+                    lineForm={canRevalidate ? <MissingLineForm embedded revision={data.doc.contentRevision ?? 1} disabled={busy || unsaved.length !== 0}
+                      onSave={input => run(() => addExtractedLineItem(documentId, input), "Printed item saved and revalidated.", true)} /> : null} />}
+                  {/* The full review status, below the fields (25 Nov redesign): the strip above the fields opens it. */}
+                  <details ref={statusDetailsRef} id={statusDetailsId} className="review-field-group review-status-details" open={statusOpen} onToggle={event => setStatusOpen(event.currentTarget.open)}>
+                    <summary><span>Review status</span><small>{stripParts.map(part => part.text).join(" · ") || "Nothing read yet"}</small></summary>
+                    {allFieldCount > 0 && <ul className="review-summary-list">
+                      <li className="is-warning"><b>{counts.check}</b><span>{counts.check === 1 ? "field says" : "fields say"} &quot;Please check&quot;</span></li>
+                      <li className="is-info"><b>{counts.read}</b><span>read from the document or corrected by a person</span></li>
+                      <li className="is-danger"><b>{counts.missing}</b><span>not found on the document</span></li>
+                      <li className="is-neutral"><b>{counts.suggestion}</b><span>{counts.suggestion === 1 ? "field has" : "fields have"} a suggested value; nothing is applied until you accept it</span></li>
+                    </ul>}
+                    {data.validationReport && <p className="review-status-checks"><strong>Checks</strong> {summary.passed} passed · {summary.failed} failed · {summary.notChecked} not checked · {summary.notApplicable} not applicable{summary.blocking ? ` · ${summary.blocking} must be fixed before approval` : ""}
+                      {" "}<button type="button" className="text-link" onClick={viewIssues}>Open the Checks tab</button></p>}
+                    {!!extraction.warnings?.length && <div className="review-status-reading-notes" aria-label="Reading notes"><strong>Reading notes</strong>
+                      <p className="review-section-help">How the document was read. They are separate from the accounting checks.</p>
+                      <ul>{extraction.warnings.map((warning, index) => <li key={warning.code + index}>{warning.message}</li>)}</ul>
+                    </div>}
+                    {readingsElsewhere.length > 0 && <div className="review-status-readings"><strong>Second readings of fields not shown above</strong>
+                      {readingsElsewhere.map(row => <SecondReadingResult key={row.stored_key} reading={secondReading} storedKey={row.stored_key} label={fieldLabel(kind, row.stored_key, extraction.fields[row.stored_key]?.label)} readonly={readonly} onShowSource={showAssistSource} />)}</div>}
+                    <ProcessingPanel trace={extraction.raw?.processing_trace as ProcessingTrace | undefined} type={extraction.classification?.value} status={extraction.classification?.status}
+                      labelFor={(key) => fieldLabel(kind, key, extraction.fields[key]?.label)} />
                   </details>
-                )}
+                  {(editable || adminDeciding) && <div className="review-note"><Field label="Review note · Optional">
+                    <textarea disabled={readonly} rows={2}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="Add context for the approver or explain a correction…"
+                    />
+                  </Field></div>}
+                  {/* Roadmap P10: what approval would do to the books, before the admin decides. */}
+                  {adminDeciding && <PostingPreviewPanel documentId={documentId} revision={revision} version={accountVersion} />}
+                </div>
+
+                <div className="review-action-bar" role="group" aria-label="Review actions">
+                  <BlockingChecksNotice reasons={blockerReasons} items={blockerItems}
+                    labelFor={(name) => fieldLabel(kind, fieldForCheck(name) ?? name, extraction.fields[fieldForCheck(name) ?? name]?.label)}
+                    onOpenChecks={(item) => openCheck(item.rule, item.field)}
+                    onFill={(name) => { const key = fieldForCheck(name); if (key) focusField(key); else viewIssues(); }}
+                    documentHref={(id) => `${base}/documents/${encodeURIComponent(id)}`}
+                    onSetAside={canSetAside ? openSetAside : undefined} />
+                  {/* The reason a save or submit was refused, next to the buttons. */}
+                  {failure && <p className="notice danger" role="alert">{failure}
+                    <button type="button" className="text-link" onClick={() => setFailure("")}>Dismiss</button></p>}
+                  {setAside ? <p className="notice warning review-set-aside-readonly" role="status">
+                    This document is set aside, so it cannot be edited, submitted or approved.{" "}
+                    {user.role === "LOCAL_ADMIN" ? "Restore it with the banner at the top to work on it again." : "A local admin can restore it from the Set aside list at the bottom of All documents."}
+                  </p> : lockedLine && <p className="review-locked-line" role="status">{approved && <ApprovalTick label="Approved" />}{lockedLine}</p>}
+                  <div className="review-action-row">
+                    {editable && <div className={`review-save-state ${unsaved.length ? "is-dirty" : "is-saved"}`} role="status">
+                      <span aria-hidden="true" />{unsaved.length ? `Unsaved changes: ${unsaved.length}` : "All changes saved"}
+                    </div>}
+                    <div className="review-action-buttons">
+                      {editable && <button type="button" className="btn" disabled={busy} onClick={() => run(() => saveDocumentDraft(documentId), "Draft saved.")}>Save draft</button>}
+                      {canSetAside &&
+                        <span ref={setAsideRef} className="review-set-aside-holder"><SetAsideControl documentId={documentId} busy={busy} onDone={(message) => void refresh().then(() => setToast(message))} /></span>}
+                      {editable && (canSubmit && !blocked
+                        ? <button ref={submitButton} type="button" className="btn primary review-main-action" disabled={busy} aria-keyshortcuts="Control+Enter" onClick={() => void saveAndSubmit()}>
+                          Save, check and submit <kbd>Ctrl+Enter</kbd></button>
+                        : <button ref={submitButton} type="button" className="btn primary review-main-action" disabled={busy} onClick={() => void saveAndSubmit(false)}>
+                          <CheckCircle2 size={16} aria-hidden="true" /> Save and check again</button>)}
+                      {adminDeciding && <>
+                        <button type="button" className="btn" disabled={busy || !canDecide} onClick={() => decide("returned", "Returned for changes", "Document returned to the accountant.")}>Return</button>
+                        <button type="button" className="btn danger" disabled={busy || !canDecide} onClick={() => decide("rejected", "Rejected", "Document rejected.")}>Reject</button>
+                        {/* Fraud flags advise, they never block: approving past one asks for a reason, kept on the decision's note. */}
+                        <button type="button" className="btn primary review-main-action" disabled={busy || approveReasons.length > 0}
+                          onClick={() => hasFraudWarnings(shield) ? setAnywayOpen(true) : decide("approved", "Approved", "Document approved and saved to records.")}>Approve document</button>
+                      </>}
+                    </div>
+                  </div>
+                  {adminDeciding && anywayOpen && hasFraudWarnings(shield) && <ApproveAnywayDialog flags={shield.flags} prefix={base.slice(1)} busy={busy}
+                    onCancel={() => setAnywayOpen(false)}
+                    onConfirm={(reason) => { setAnywayOpen(false); decide("approved", `Approved anyway: ${reason.trim().slice(0, 300)}`, "Document approved and saved to records.",
+                      // The same reason also becomes the decision's note (unless a note was typed), so it shows in the review history.
+                      // A refused acknowledgement (422: a flag changed, or the reason is too short) re-reads the flags.
+                      () => acknowledgeFraud(documentId, approveAnywayCodes(shield.flags), reason).catch((error) => { shield.refresh(); throw error; })); }} />}
+                </div>
               </div>
+              {phone && sourceOpen && <Modal title="Original document" onClose={closeSource}><div className="review-doc is-dialog">{source}</div></Modal>}
             </div>
           )}
 
+          {panel !== "review" && (
+          <div className="review-tab-panel" id="review-tabpanel" role="tabpanel" aria-labelledby={`review-tab-${panel}`}>
+          {failure && <ErrorState message={failure} dismissible onClose={() => setFailure("")} />}
+          {setAsideBanner}
           {panel === "validation" && (
             <Panel title="Checks" subtitle="What to fix before this document can be approved.">
               {data.validationReport && <div className="validation-overview">
@@ -1000,7 +1117,7 @@ function DocumentReviewPage({
                 rows={[...validation].sort((a, b) => validationRank(a) - validationRank(b))}
                 rowKey={(v) => JSON.stringify([v.rule, v.field ?? null, validation.indexOf(v)])}
                 columns={[
-                  { label: "Check", render: (v) => <div className="validation-rule"><span className={`validation-icon ${v.result.toLowerCase()}`}>{v.result === "PASS" ? <CheckCircle2 size={16} /> : v.result === "WARNING" ? <AlertTriangle size={16} /> : <CircleX size={16} />}</span><strong>{checkSentence(v)}</strong></div> },
+                  { label: "Check", render: (v) => <div className="validation-rule" data-check={`${v.rule}:${v.field ?? ""}`} tabIndex={-1}><span className={`validation-icon ${v.result.toLowerCase()}`}>{v.result === "PASS" ? <CheckCircle2 size={16} /> : v.result === "WARNING" ? <AlertTriangle size={16} /> : <CircleX size={16} />}</span><strong>{checkSentence(v)}</strong></div> },
                   { label: "Result", render: (v) => <><StatusBadge status={validationState(v)} />{v.preventsApproval && !typePendingCheck(v.rule) && <small> Must be fixed before approval</small>}</> },
                   { label: "Field", render: (v) => v.field ? fieldLabel(kind, v.field, extraction.fields[v.field]?.label) : "Whole document" },
                   { label: "Priority", render: (v) => v.severity ? v.severity[0].toUpperCase() + v.severity.slice(1).toLowerCase() : "Normal" },
@@ -1039,6 +1156,7 @@ function DocumentReviewPage({
                 >
                   <FileCheck2 size={16} /> Save to records
                 </button>
+                {unsaved.length > 0 && <p className="review-unsaved-hint">Revalidation uses saved values only. Save changes before revalidating.</p>}
               </div>
             </Panel>
           )}
@@ -1063,6 +1181,9 @@ function DocumentReviewPage({
 
           {panel === "activity" && (
             <>
+            <Panel title="How this document was read">
+              <DocumentDetailPreview doc={data.doc} extraction={extraction} />
+            </Panel>
             <Panel title="Document activity">
               <div className="panel-body">
                 <Field label="Correction comment">
@@ -1114,10 +1235,12 @@ function DocumentReviewPage({
             </Panel>
             </>
           )}
+          </div>
+          )}
         </>
       )}
       <Toast message={toast} />
       {leaveBox}
-    </>
+    </div>
   );
 }

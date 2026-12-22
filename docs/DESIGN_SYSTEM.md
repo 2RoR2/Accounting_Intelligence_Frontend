@@ -270,10 +270,10 @@ its ceiling in the script and in this table, in the same pull request. Nobody ra
 | Different font sizes | 89 | 131 |
 | Font sizes under 12 px (places) | 16 | 222 in the app |
 | Different font weights | 7 | 11 |
-| Different colours written out | 1,418 | 1,773 |
-| Colours written out (places) | 4,198 | 5,070 |
-| Dark-theme selectors that set a property | 1,402 | 1,432 |
-| Different media-query widths | 30 | at least 12 |
+| Different colours written out | 1,410 | 1,773 |
+| Colours written out (places) | 4,181 | 5,070 |
+| Dark-theme selectors that set a property | 1,398 | 1,432 |
+| Different media-query widths | 29 | at least 12 |
 | Glass (`backdrop-filter`) | 56 | 90 |
 | Gradients | 325 | 289 |
 | Animations that loop for ever | 28 | 66 |

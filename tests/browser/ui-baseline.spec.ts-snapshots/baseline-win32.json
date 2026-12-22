@@ -42,13 +42,9 @@
   "acc-document-review dark": {
     "animationsRunning": 0,
     "axe": {
-      "color-contrast": {
-        "impact": "serious",
-        "nodes": 4
-      },
       "label-content-name-mismatch": {
         "impact": "serious",
-        "nodes": 16
+        "nodes": 9
       }
     }
   },
@@ -57,11 +53,11 @@
     "axe": {
       "color-contrast": {
         "impact": "serious",
-        "nodes": 7
+        "nodes": 2
       },
       "label-content-name-mismatch": {
         "impact": "serious",
-        "nodes": 16
+        "nodes": 9
       }
     }
   },

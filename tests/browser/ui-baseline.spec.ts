@@ -34,7 +34,7 @@ const SCREENS: Screen[] = [
   { name: "public-sign-in", url: "/login", role: null },
   { name: "acc-dashboard", url: "/workspace/dashboard", role: "ACCOUNTANT" },
   { name: "acc-documents", url: "/workspace/documents", role: "ACCOUNTANT" },
-  { name: "acc-document-review", url: "/workspace/documents/33333333-3333-4333-8333-333333333301", role: "ACCOUNTANT", scrollTo: ".review-toolbar" },
+  { name: "acc-document-review", url: "/workspace/documents/33333333-3333-4333-8333-333333333301", role: "ACCOUNTANT" },
   { name: "acc-ai-inbox", url: "/workspace/ai-inbox", role: "ACCOUNTANT" },
   { name: "acc-quotation-form", url: "/workspace/sales/new?type=quotation", role: "ACCOUNTANT" },
   { name: "acc-reconciliation", url: "/workspace/reconciliation", role: "ACCOUNTANT" },
