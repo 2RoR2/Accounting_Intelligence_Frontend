@@ -50,6 +50,13 @@ test("attention lists only work with something to do, in working order, and link
   assert.equal(view.headline, "3 things need you today");
 });
 
+test("the agents' lines are counted with the list, and keep it from saying nothing needs you", () => {
+  assert.equal(dashboardView(summary({ needsFixing: 64 }), "ACCOUNTANT", 3).headline, "4 things need you today");
+  const only = dashboardView(summary(), "ACCOUNTANT", 1);
+  assert.equal(only.headline, "1 thing needs you today");
+  assert.equal(only.allClear, false);
+});
+
 test("overdue money counts as something to do; money due soon does not", () => {
   const view = dashboardView(summary({ billsDueSoon: 2, billsOverdue: 1 }), "ACCOUNTANT");
   assert.deepEqual(view.money.map((tile) => tile.id), ["billsDueSoon", "billsOverdue", "invoicesOverdue"]);

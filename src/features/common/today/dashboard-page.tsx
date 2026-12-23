@@ -94,8 +94,7 @@ export function DashboardPage({ user }: { user: User }) {
   if (summary.loading) return <DashboardSkeleton />;
   if (summary.error || !summary.data) return <ErrorState message={summary.error} retry={summary.refresh} />;
 
-  const view = dashboardView(summary.data, role);
-  const allClear = view.allClear && agentRows.length === 0;
+  const view = dashboardView(summary.data, role, agentRows.length);
   const closeLine = closeLineView(summary.data, role);
   const owed = isOwedPosition(summary.data.owed) ? summary.data.owed : null;
   // Only the report for the selected dates: the previous period's figures are not shown while the new one loads.
@@ -152,7 +151,7 @@ export function DashboardPage({ user }: { user: User }) {
 
   return (
     <div data-slot="dashboard" className="grid min-w-0 gap-4">
-      <DayBanner name={firstName(user.name)} description={`${formatLongDate(summary.data.asOf)} · ${view.allClear && !allClear ? "Work from the agents is waiting" : view.headline}`}
+      <DayBanner name={firstName(user.name)} description={`${formatLongDate(summary.data.asOf)} · ${view.headline}`}
         actions={<>
           <button type="button" className="btn" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit layout"}</button>
           {editing && (
@@ -171,13 +170,13 @@ export function DashboardPage({ user }: { user: User }) {
               {view.attention.map((tile) => <TileRow key={tile.id} tile={tile} />)}
               <AgentRows user={user} rows={agentRows} />
             </AttentionList>}
-            {allClear && (
+            {view.allClear && (
               <div className={cn(SURFACE, "flex flex-wrap items-center justify-between gap-3 px-4 py-4")}>
                 <p className="m-0 text-base font-semibold text-ink">Nothing needs you today</p>
                 <Link className="btn small" href={`${base}/upload`}>Upload documents</Link>
               </div>
             )}
-            {!allClear && view.attention.length === 0 && agentRows.length === 0 && <div className={SURFACE}><SectionNote>What is overdue is listed under Money.</SectionNote></div>}
+            {!view.allClear && view.attention.length === 0 && agentRows.length === 0 && <div className={SURFACE}><SectionNote>What is overdue is listed under Money.</SectionNote></div>}
           </Section>
         ),
         monthEnd: <MonthClose close={closeLine} />,

@@ -22,7 +22,8 @@ const WORK_IDS: TileId[] = ["toReview", "needsFixing", "readyToApprove", "waitin
   "paymentsToPost"];
 const MONEY_IDS: TileId[] = ["billsDueSoon", "billsOverdue", "invoicesOverdue"];
 
-export function dashboardView(summary: HomeSummary, role: TodayRole): DashboardView {
+/** `agentRows`: the lines the agents add to the list (FE-02), so that the count agrees with what is listed. */
+export function dashboardView(summary: HomeSummary, role: TodayRole, agentRows = 0): DashboardView {
   const tiles = todayTiles(summary, role);
   const byId = new Map(tiles.map((tile) => [tile.id, tile]));
   const pick = (ids: TileId[]) => ids.map((id) => byId.get(id)).filter((tile): tile is TodayTileView => !!tile);
@@ -30,7 +31,7 @@ export function dashboardView(summary: HomeSummary, role: TodayRole): DashboardV
   const attention = pick(WORK_IDS).filter((tile) => tile.tone !== "clear");
   const overdueTiles = pick(["billsOverdue", "invoicesOverdue"]);
   const things = attention.filter((tile) => tile.tone !== "unavailable").length
-    + overdueTiles.filter((tile) => tile.tone === "attention").length;
+    + overdueTiles.filter((tile) => tile.tone === "attention").length + agentRows;
   const unknown = [...attention, ...overdueTiles].some((tile) => tile.tone === "unavailable");
   const allClear = things === 0 && !unknown;
   const needs = `${things} ${things === 1 ? "thing needs" : "things need"} you today`;

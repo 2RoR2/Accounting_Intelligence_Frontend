@@ -239,6 +239,7 @@ test.describe("behaviour", () => {
     await wide(page);
     await open(page, "LOCAL_ADMIN", "dashboard");
     await expect(page.getByRole("link", { name: /Agents: clean bills to approve/ })).toHaveAttribute("href", "/company/agents?tab=approve", { timeout: 60_000 });
+    await expect(page.getByText("12 things need you today")).toBeVisible(); // 7 lines of documents and bank, 2 overdue, 3 from the agents
     await page.goto("/company/ai-inbox");
     await expect(page.getByRole("region", { name: "From the agents" }).getByRole("link")).toHaveCount(3);
   });
