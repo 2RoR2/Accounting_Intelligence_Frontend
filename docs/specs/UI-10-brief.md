@@ -5,7 +5,7 @@ row in the backend's `docs/plan/agentic_ui_ux_design.md` (7.1): Documents, Recor
 Approvals and Audit. Done when: "Each list sorts and pages on the new table". The picture beside this page is
 `UI-10-wireframe.svg` (`.png`). It shows places and sizes; colours, type and radii come from the tokens of UI-02.
 
-**Look approval: not given yet.** No screen code is written before Jonathan approves the wireframe.
+**Wireframe approved, 23 December 2026.** Jonathan was shown the wireframe, asked "Do you approve this UI-10 wireframe to build?" and answered "Yes, build this". The look of the built screens still needs their sign-off before the merge (section 7).
 
 ## 1. The brief
 
