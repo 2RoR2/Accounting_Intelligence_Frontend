@@ -50,6 +50,21 @@ test("attention lists only work with something to do, in working order, and link
   assert.equal(view.headline, "3 things need you today");
 });
 
+test("the agents' lines are counted with the list, and keep it from saying nothing needs you", () => {
+  assert.equal(dashboardView(summary({ needsFixing: 64 }), "ACCOUNTANT", { waiting: 3 }).headline, "4 things need you today");
+  const only = dashboardView(summary(), "ACCOUNTANT", { waiting: 1 });
+  assert.equal(only.headline, "1 thing needs you today");
+  assert.equal(only.allClear, false);
+});
+
+test("nothing is said to be done while the agents' lists load, or when one could not be read", () => {
+  const view = (agents: Parameters<typeof dashboardView>[2]) => { const { headline, allClear } = dashboardView(summary(), "ACCOUNTANT", agents); return [headline, allClear]; };
+  assert.deepEqual(view({ waiting: 0 }), ["Nothing needs you today", true]);
+  assert.deepEqual(view({ waiting: 0, loading: true }), ["Checking what needs you today", false]);
+  assert.deepEqual(view({ waiting: 0, unknown: true }), ["Some figures are not available yet", false]);
+  assert.deepEqual(view({ waiting: 2, unknown: true }), ["2 things need you today · some figures are not available yet", false]);
+});
+
 test("overdue money counts as something to do; money due soon does not", () => {
   const view = dashboardView(summary({ billsDueSoon: 2, billsOverdue: 1 }), "ACCOUNTANT");
   assert.deepEqual(view.money.map((tile) => tile.id), ["billsDueSoon", "billsOverdue", "invoicesOverdue"]);

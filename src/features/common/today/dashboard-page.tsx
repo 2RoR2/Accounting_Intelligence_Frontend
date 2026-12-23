@@ -13,6 +13,7 @@ import { MoneyChartCard } from "./money-chart";
 import { MonthClose } from "./month-close";
 import { ChartSkeleton } from "@/components/common/charts/chart-frame";
 import { ErrorState } from "@/components/common/ui";
+import { AgentRows, useAgentAttention } from "@/features/common/agents/agent-attention";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { getHomeSummary } from "@/lib/api/home.service";
 import { getDocuments } from "@/lib/api/document.service";
@@ -76,11 +77,13 @@ export function DashboardPage({ user }: { user: User }) {
     .then(([moneyIn, moneyOut]) => [...moneyIn, ...moneyOut]).catch(() => null), `dashboard-bank:${user.id}`);
   const recent = useResource(() => getDocuments(user).catch(() => null), `dashboard-docs:${user.id}`);
   const toReview = useResource(() => getDocuments(user, { lane: "to-review" }).catch(() => null), `dashboard-review:${user.id}`);
-  const { refresh: r1 } = summary, { refresh: r2 } = pnl, { refresh: r3 } = monthly, { refresh: r5 } = recent, { refresh: r6 } = toReview;
+  // FE-02: what the agents ask of this person. It loads beside the dashboard and adds no row at nothing.
+  const agents = useAgentAttention(user);
+  const { refresh: r1 } = summary, { refresh: r2 } = pnl, { refresh: r3 } = monthly, { refresh: r5 } = recent, { refresh: r6 } = toReview, { refresh: r7 } = agents;
   // An open Dashboard stays current: refresh every 30 s while the tab is visible, and on return to it.
   // Bank lines load once: that list is the whole imported history, too heavy to poll.
-  useEffect(() => pollWhileVisible(() => { [r1, r2, r3, r5, r6].forEach((refresh) => void refresh()); }, DASHBOARD_REFRESH_MS, document),
-    [r1, r2, r3, r5, r6]);
+  useEffect(() => pollWhileVisible(() => { [r1, r2, r3, r5, r6, r7].forEach((refresh) => void refresh()); }, DASHBOARD_REFRESH_MS, document),
+    [r1, r2, r3, r5, r6, r7]);
   const bankRows = useMemo(() => bank.data ?? [], [bank.data]);
   const bankAccounts = useMemo(() => [...new Set(bankRows.map((row) => row.bankAccountRef).filter((ref): ref is string => !!ref))].sort(), [bankRows]);
 
@@ -91,7 +94,7 @@ export function DashboardPage({ user }: { user: User }) {
   if (summary.loading) return <DashboardSkeleton />;
   if (summary.error || !summary.data) return <ErrorState message={summary.error} retry={summary.refresh} />;
 
-  const view = dashboardView(summary.data, role);
+  const view = dashboardView(summary.data, role, agents);
   const closeLine = closeLineView(summary.data, role);
   const owed = isOwedPosition(summary.data.owed) ? summary.data.owed : null;
   // Only the report for the selected dates: the previous period's figures are not shown while the new one loads.
@@ -163,14 +166,18 @@ export function DashboardPage({ user }: { user: User }) {
       <DashboardWidgets editing={editing} order={layout.order} onOrderChange={layout.update} widgets={{
         attention: (
           <Section id="dash-attention-title" title="Attention needed" hint="Your work for today, in the order to do it.">
-            {view.attention.length > 0 && <AttentionList>{view.attention.map((tile) => <TileRow key={tile.id} tile={tile} />)}</AttentionList>}
+            {(view.attention.length > 0 || agents.rows.length > 0) && <AttentionList>
+              {view.attention.map((tile) => <TileRow key={tile.id} tile={tile} />)}
+              <AgentRows user={user} rows={agents.rows} />
+            </AttentionList>}
             {view.allClear && (
               <div className={cn(SURFACE, "flex flex-wrap items-center justify-between gap-3 px-4 py-4")}>
                 <p className="m-0 text-base font-semibold text-ink">Nothing needs you today</p>
                 <Link className="btn small" href={`${base}/upload`}>Upload documents</Link>
               </div>
             )}
-            {!view.allClear && view.attention.length === 0 && <div className={SURFACE}><SectionNote>What is overdue is listed under Money.</SectionNote></div>}
+            {!view.allClear && view.attention.length === 0 && agents.rows.length === 0 && <div className={SURFACE} role="status">
+              <SectionNote>{agents.loading ? "Checking what the agents ask of you…" : "What is overdue is listed under Money."}</SectionNote></div>}
           </Section>
         ),
         monthEnd: <MonthClose close={closeLine} />,

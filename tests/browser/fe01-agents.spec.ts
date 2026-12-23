@@ -5,7 +5,8 @@
  *
  *   npx playwright test -c tests/browser/fe01-agents.config.ts
  *
- * Every test also records each request to /api/agents and fails on any that is not a GET: the page only reads.
+ * Every test also records each request to /api/agents and fails on any that is not a GET: these three tabs only read.
+ * The tabs that decide (Needs you, To approve, Daily batch, Settings) are FE-02's: fe02.spec.ts.
  */
 import { test, expect, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -58,7 +59,7 @@ for (const role of ["ACCOUNTANT", "LOCAL_ADMIN"] as const) {
 
   test(`${role}: Agents is in the menu, and Activity lists the proposals with their reasons, read-only`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    const calls = await open(page, role, `/${area}/agents`);
+    const calls = await open(page, role, `/${area}/agents?tab=activity`);
     await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator("aside.sidebar").getByRole("link", { name: "Agents" })).toHaveAttribute("href", `/${area}/agents`);
     await expect(page.getByRole("tab", { name: "Activity" })).toHaveAttribute("aria-selected", "true");
@@ -142,12 +143,12 @@ for (const role of ["ACCOUNTANT", "LOCAL_ADMIN"] as const) {
     await expect(page.locator(".agents-page table tbody tr")).toHaveCount(31);
     await expect(page.locator(".agents-page table")).toContainText("Confirm a match with an exact reference");
     await expect(page.locator(".agents-page").getByRole("button", { name: /^(approve|reject|switch|save)\b/i })).toHaveCount(0);
-    expect(calls, "the tier map needs no request").toEqual([]);
+    onlyReads(calls);
   });
 }
 
 test("the tabs move with the arrow keys and keep the address", async ({ page }) => {
-  await open(page, "ACCOUNTANT", "/workspace/agents");
+  await open(page, "ACCOUNTANT", "/workspace/agents?tab=activity");
   const activity = page.getByRole("tab", { name: "Activity" });
   await expect(activity).toBeVisible({ timeout: 60_000 });
   await activity.focus();
@@ -155,13 +156,13 @@ test("the tabs move with the arrow keys and keep the address", async ({ page }) 
   await expect(page).toHaveURL(/\/workspace\/agents\?tab=shadow$/);
   await expect(page.getByRole("tab", { name: "Shadow report" })).toBeFocused();
   await page.keyboard.press("End");
-  await expect(page).toHaveURL(/\?tab=tiers$/);
+  await expect(page).toHaveURL(/\?tab=settings$/);
   await page.keyboard.press("Home");
   await expect(page).toHaveURL(/\/workspace\/agents$/);
 });
 
 test("an empty company, and a refusal, each have their own state", async ({ page }) => {
-  const calls = await open(page, "LOCAL_ADMIN", "/company/agents", {
+  const calls = await open(page, "LOCAL_ADMIN", "/company/agents?tab=activity", {
     override: (path) => path === "/api/agents/actions" ? { json: { items: [] } }
       : path === "/api/agents/shadow/report" ? { status: 403, json: { detail: { code: "SUPER_ADMIN_NOT_ALLOWED", message: "The shadow report is open to the company's own users only." } } }
         : undefined,
@@ -184,7 +185,8 @@ test("SUPER_ADMIN: no Agents entry, and neither address opens the page or calls 
     await expect(page.getByRole("heading", { level: 1, name: "Agents" }), url).toHaveCount(0);
     await expect(page.locator(".agents-page"), url).toHaveCount(0);
   }
-  expect(calls, "a Super Admin's browser never asks for agent data").toEqual([]);
+  // The Super Admin dashboard reads the platform's own stops (UI-09); no company's agent data is asked for.
+  expect(calls.filter((call) => !call.startsWith("GET /api/agents/policy/platform/")), "a Super Admin's browser never asks for a company's agent data").toEqual([]);
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -192,7 +194,7 @@ for (const theme of ["light", "dark"] as const) {
     test(`screens, axe and reduced motion: ${theme} at ${width}`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: width === 375 ? 812 : 1000 });
       await page.emulateMedia({ reducedMotion: "reduce" });
-      const calls = await open(page, "LOCAL_ADMIN", "/company/agents", { theme });
+      const calls = await open(page, "LOCAL_ADMIN", "/company/agents?tab=activity", { theme });
       for (const [tab, ready] of [["activity", ".agents-page table tbody tr"], ["shadow", ".agents-evidence-panel"], ["tiers", ".agents-legend"]] as const) {
         if (tab !== "activity") await page.goto(`/company/agents?tab=${tab}`);
         await expect(page.locator(ready).first()).toBeVisible({ timeout: 60_000 });
@@ -210,7 +212,7 @@ for (const theme of ["light", "dark"] as const) {
         expect(overflow, `${tab}: the page does not scroll sideways at ${width}`).toBeLessThanOrEqual(1);
         await page.screenshot({ path: testInfo.outputPath(`fe01-agents-${tab}-${width}-${theme}.png`), fullPage: true });
       }
-      await page.goto("/company/agents");
+      await page.goto("/company/agents?tab=activity");
       await page.getByRole("button", { name: "Details of Prepare a supplier bill for posting" }).click();
       const dialog = page.getByRole("dialog", { name: "Proposal" });
       await expect(dialog).toContainText("Shadow record.");

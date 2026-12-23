@@ -217,8 +217,8 @@ export const documentPostingPreview = (type: DocumentType, id: string) =>
 export const listDocumentFiles = (type: DocumentType, id: string) => get<{ items: DocumentFile[] }>(`${documentPath(type, id)}/files`);
 export const documentHistory = (type: DocumentType, id: string) =>
   get<DocumentHistory>(`/api/erp/documents/${seg(type)}/${seg(id)}/history`);
-/** L5: post an approved scanned invoice/bill/credit note through the same rule (posts once on either path). */
-export const postScannedRecord = (recordId: string, input: { accountId?: string; journalDate?: string; expectedPlanHash?: string } = {}) =>
+/** L5: post an approved scanned invoice/bill/credit note, or a receipt with the account it was paid from (LED-01), through the same rule (posts once on either path). */
+export const postScannedRecord = (recordId: string, input: { accountId?: string; journalDate?: string; expectedPlanHash?: string; paidFromAccountId?: string } = {}) =>
   api<{ id: string; status: string; idempotent: boolean; recordId: string }>(`/api/erp/scanned/${seg(recordId)}/post`, json("POST", input));
 export type JournalPreview = {
   recordId: string;
@@ -232,8 +232,10 @@ export type JournalPreview = {
   previouslyReversed: boolean;
   problem?: string;
 };
-export const getScannedPostPreview = (recordId: string) =>
-  get<JournalPreview>(`/api/erp/scanned/${seg(recordId)}/post-preview`);
+/** `paidFromAccountId` is for a receipt only (LED-01): the account the money left. The server refuses it on a bill. */
+export const getScannedPostPreview = (recordId: string, paidFromAccountId?: string) => paidFromAccountId
+  ? get<JournalPreview>(`/api/erp/scanned/${seg(recordId)}/post-preview?${new URLSearchParams({ paidFromAccountId })}`)
+  : get<JournalPreview>(`/api/erp/scanned/${seg(recordId)}/post-preview`);
 export const postScannedRecords = (recordIds: string[]) =>
   api<{ results: Array<{ recordId: string; ok: boolean; journalId?: string; idempotent?: boolean; reason?: string }> }>(
     "/api/erp/scanned/post-bulk", json("POST", { recordIds }),

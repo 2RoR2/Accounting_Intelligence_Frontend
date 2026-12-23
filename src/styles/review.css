@@ -227,6 +227,28 @@
 .app-shell .review-screen summary { min-height: 24px; }
 /* A message must not cover the decision buttons at the bottom. */
 .app-shell .review-screen .toast { top: 84px; bottom: auto; }
+/* SEC-06: the held bank account, the numbers on file and the calls made. */
+.payee-hold { display: grid; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-warn-bg); color: var(--color-ink); font-size: var(--text-sm); }
+.payee-hold.is-clear { background: var(--color-success-bg); }
+p.payee-hold { display: block; }
+.payee-hold :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
+.app-shell .payee-hold :is(h2, h3) { color: var(--color-ink); font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
+.payee-hold h2 { display: flex; align-items: center; gap: 8px; }
+.payee-hold h2 svg { flex: none; color: var(--color-warn); }
+.payee-hold.is-clear h2 svg { color: var(--color-success); }
+.payee-hold :is(ul, dl) { display: grid; gap: 6px; list-style: none; }
+.payee-hold dl > div { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.payee-hold dt { min-width: 120px; }
+.payee-hold li small { display: block; }
+.app-shell .payee-hold small { color: var(--color-ink); font-size: var(--text-xs); }
+.payee-hold dd a { color: var(--color-ink); font-variant-numeric: tabular-nums; text-decoration: underline; }
+.payee-hold > .btn { justify-self: start; }
+.payee-call > p:first-child { margin: 0 0 14px; }
+.payee-call fieldset { display: grid; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; }
+.payee-call legend { margin-bottom: 8px; padding: 0; color: var(--color-ink); font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
+.payee-call fieldset label { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.payee-call fieldset p { margin: 0; color: var(--color-danger); font-size: var(--text-sm); }
+.payee-call .field label { color: var(--color-ink); }
 .review-note textarea { width: 100%; min-height: 58px; resize: vertical; }
 
 /* The action bar: what blocks, then the decision. */
