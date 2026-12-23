@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, Sparkles, X } from "lucide-react";
 import type { Document, User } from "@/types";
+import { placeText, readFields, SourceLink } from "@/components/common/documents/source-link";
 import { DataTable, EmptyState, ErrorState, Field, LoadingState, Modal, Money, Panel, type Column } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { useReviewTimer } from "@/features/common/reports/use-review-timer";
@@ -16,7 +17,7 @@ import { proposerName, reasonText, words } from "./agent-words";
 import { EvidenceSplit, JournalTable, loadEvidence, partyName, postedLines, type Evidence } from "./evidence-pane";
 import {
   approvalBlock, approvedOutcome, bankFacts, canApprove, cannotDecideText, checkText, failureOutcome, invoiceNumber, isCleanBill,
-  fieldText, notAutomaticReasons, proposalChecks, proposalDocumentId, proposalJournalId, proposalNote, proposedJournal,
+  fieldText, notAutomaticReasons, proposalChecks, proposalDocumentId, proposalJournalId, proposalNote, proposalRevision, proposedJournal,
   recordedOutcome, verifiedFields, type Outcome,
 } from "./supervision-logic";
 
@@ -169,7 +170,12 @@ function Decision({ user, action, evidence, retry, onAction, onDecided, onChange
   const clean = isCleanBill(action);
   const documentId = proposalDocumentId(action);
   const journal = proposedJournal(action);
-  const fields = verifiedFields(action);
+  // The boxes belong to the reading of one revision: a document changed since the proposal is not outlined.
+  const revision = proposalRevision(action);
+  const stale = revision !== undefined && evidence.doc?.contentRevision !== undefined && evidence.doc.contentRevision !== revision;
+  const shown = stale && evidence.extraction ? { ...evidence, extraction: { ...evidence.extraction, fields: {} } } : evidence;
+  const fields = readFields(shown.extraction, verifiedFields(action));
+  const source = useSourceReturn(setField);
   const checks = proposalChecks(action);
   const why = notAutomaticReasons(action);
   const facts = bankFacts(action);
@@ -226,7 +232,8 @@ function Decision({ user, action, evidence, retry, onAction, onDecided, onChange
   }
 
   return (
-    <EvidenceSplit evidence={evidence} documentId={documentId} fields={fields} selected={field} onSelect={setField} retry={retry}>
+    <EvidenceSplit evidence={shown} documentId={documentId} fields={fields} selected={field} onSelect={setField} retry={retry}
+      onBack={field ? source.back : undefined}>
       <p className="agents-by"><Sparkles size={14} aria-hidden="true" className="text-ai" /> {proposerName(action.proposedBy)} proposed this on {formatDate(action.createdAt)}</p>
       <p className="agents-ask">{action.description}</p>
       {facts.length > 0 && <dl className="agents-pairs">{facts.map(([name, value]) => <div className="agents-pair" key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
@@ -271,11 +278,10 @@ function Decision({ user, action, evidence, retry, onAction, onDecided, onChange
         <ul className="agents-fields">
           {fields.map((item) => (
             <li key={item.key}>
-              <button type="button" aria-pressed={field === item.key} onClick={() => setField(item.key)}>
-                <span>{evidence.extraction?.fields[item.key]?.label ?? words(item.key)}</span>
-                <strong>{fieldText(item.key, item.value ?? evidence.extraction?.fields[item.key]?.value, evidence.extraction?.fields.currency?.value)}</strong>
-                <span className="agents-muted">{item.pages.length ? `Page ${item.pages.join(", ")}` : "Page not recorded"}</span>
-              </button>
+              <SourceLink ref={source.ref(item.key)} selected={field === item.key} onSelect={() => source.open(item.key)}
+                label={shown.extraction?.fields[item.key]?.label ?? words(item.key)}
+                value={fieldText(item.key, item.value, shown.extraction?.fields.currency?.value)}
+                place={placeText(shown.extraction?.fields[item.key]?.evidence, item.pages)} />
             </li>
           ))}
         </ul>
@@ -283,6 +289,30 @@ function Decision({ user, action, evidence, retry, onAction, onDecided, onChange
       {rejecting && <RejectDialog clean={clean} busy={busy === "reject"} onClose={() => setRejecting(false)} onReject={(reason) => void decide("reject", reason)} />}
     </EvidenceSplit>
   );
+}
+
+/**
+ * Where the page sits above the list (a narrow screen), choosing a field brings the page into view, and the button
+ * under it gives the focus back to the field.
+ */
+function useSourceReturn(select: (key: string) => void) {
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const last = useRef("");
+  return {
+    ref: (key: string) => (element: HTMLButtonElement | null) => { if (element) buttons.current.set(key, element); else buttons.current.delete(key); },
+    open: (key: string) => {
+      last.current = key;
+      select(key);
+      const page = buttons.current.get(key)?.closest(".agents-split")?.querySelector(".agents-source");
+      const box = page?.getBoundingClientRect();
+      if (page && box && (box.bottom < 120 || box.top > window.innerHeight - 120)) page.scrollIntoView({ block: "start" });
+    },
+    back: () => {
+      const button = buttons.current.get(last.current);
+      button?.scrollIntoView({ block: "center" });
+      button?.focus();
+    },
+  };
 }
 
 function RejectDialog({ clean, busy, onClose, onReject }: { clean: boolean; busy: boolean; onClose: () => void; onReject: (reason: string) => void }) {

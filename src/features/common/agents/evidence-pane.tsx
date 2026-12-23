@@ -29,9 +29,9 @@ export async function loadEvidence(user: User, documentId?: string | null, journ
 /** Whose document it is, for a list: the supplier or customer, else the file's own name. */
 export const partyName = (doc: Document | undefined | null) => doc ? doc.supplier || doc.customer || documentDisplayName(doc, doc.name) : null;
 
-export function EvidenceSplit({ evidence, documentId, fields = [], selected, onSelect, retry, children }: {
+export function EvidenceSplit({ evidence, documentId, fields = [], selected, onSelect, retry, onBack, children }: {
   evidence: Evidence; documentId?: string | null; fields?: VerifiedField[];
-  selected?: string; onSelect?: (key: string) => void; retry: () => void; children: ReactNode;
+  selected?: string; onSelect?: (key: string) => void; retry: () => void; onBack?: () => void; children: ReactNode;
 }) {
   const { doc, extraction } = evidence;
   const [own, setOwn] = useState<string>();
@@ -53,6 +53,7 @@ export function EvidenceSplit({ evidence, documentId, fields = [], selected, onS
             <button type="button" className="btn" onClick={retry}>Try again</button>
           </div>}
       </div>
+      {onBack && <button type="button" className="btn small agents-back-to-field" onClick={onBack}>Back to the field</button>}
       <div className="agents-facts-pane">{children}</div>
     </div>
   );
