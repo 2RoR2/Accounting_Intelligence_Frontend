@@ -2,21 +2,23 @@
 import { formatDateTime } from "@/lib/format";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   AlertTriangle, Banknote, CalendarClock, Check, CheckCircle2, Copy, FileQuestion, Lock, MinusCircle, RefreshCw,
   ShieldCheck, Sparkles, XCircle,
 } from "lucide-react";
 import { ErrorState, LoadingState, Modal, PageHeader } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
-import { resolveEvidenceHref } from "@/features/common/inbox/inbox-contract";
 import { getClose, signOffClose } from "@/lib/api/close.service";
 import type { User } from "@/types";
 import {
   KIND_TEXT, headline, money, requestClipboardText, ringDash, scoreTone, shortDate, signOffButton,
-  type CloseCheck, type CloseEvidence, type CloseState, type MissingDocument, type RequestList,
+  type CloseCheck, type CloseState, type MissingDocument, type RequestList,
 } from "./close-contract";
+import { openStepsNote, type BoardState } from "./board-contract";
+import { CloseBoard } from "./close-board";
 import { emitMonthClosed } from "./close-events";
+import { EvidenceList, pageHref } from "./close-parts";
 // Styles: src/styles/close.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
 export async function copyText(text: string): Promise<boolean> {
@@ -47,19 +49,6 @@ export function CopyRequestButton({ request, primary = true, copy = copyText }: 
     </button>
     <span className="cl-sr" role="status">{state === "copied" ? "Request list copied to the clipboard." : state === "failed" ? "Could not copy. Select the text and copy it yourself." : ""}</span>
   </>;
-}
-
-const pageHref = (path: string | undefined, prefix: string) => (path?.startsWith("#") ? path : resolveEvidenceHref(path, prefix));
-
-function EvidenceList({ items, prefix }: { items: CloseEvidence[]; prefix: string }) {
-  if (!items.length) return null;
-  return <ul className="cl-evidence">{items.map((entry, index) => {
-    const href = pageHref(entry.href, prefix);
-    return <li key={`${entry.label}-${index}`}>
-      <span className="cl-ev-label">{entry.label}</span>
-      <span className="cl-ev-value">{href ? <Link href={href}>{entry.value || "Open"}</Link> : entry.value}</span>
-    </li>;
-  })}</ul>;
 }
 
 // ---------------------------------------------------------------- the score ring
@@ -141,8 +130,8 @@ export function MissingRow({ item, prefix }: { item: MissingDocument; prefix: st
 
 // ---------------------------------------------------------------- sign-off
 
-export function SignOffDialog({ state, busy, error, onConfirm, onCancel }: {
-  state: CloseState; busy: boolean; error: string; onConfirm: (note: string) => void; onCancel: () => void;
+export function SignOffDialog({ state, stepsNote, busy, error, onConfirm, onCancel }: {
+  state: CloseState; stepsNote?: string | null; busy: boolean; error: string; onConfirm: (note: string) => void; onCancel: () => void;
 }) {
   const [note, setNote] = useState("");
   const warnings = state.checks.filter((check) => check.status === "fail" && !check.blocking);
@@ -153,6 +142,7 @@ export function SignOffDialog({ state, busy, error, onConfirm, onCancel }: {
       {warnings.length > 0 && <div className="cl-dialog-warn" role="note">
         <AlertTriangle size={16} aria-hidden="true" /> <span>You are signing off with {warnings.length === 1 ? "one judgement check" : `${warnings.length} judgement checks`} open: {warnings.map((check) => check.title).join("; ")}.</span>
       </div>}
+      {stepsNote && <div className="cl-dialog-warn" role="note"><AlertTriangle size={16} aria-hidden="true" /> <span>{stepsNote} You can still sign off.</span></div>}
       <label className="cl-note">Note for the audit trail (optional)
         <textarea value={note} maxLength={500} rows={3} onChange={(event) => setNote(event.target.value)} placeholder="For example: reviewed with the client on WhatsApp" />
       </label>
@@ -172,10 +162,16 @@ export function SignOffDialog({ state, busy, error, onConfirm, onCancel }: {
 export interface CloseViewProps {
   state: CloseState; prefix: string; isLocalAdmin: boolean; closedNow?: boolean;
   onRefresh: () => void; onPeriod: (code: string) => void; onSignOff: () => void;
+  /** FE-06: the close steps, above the score. With them the check list starts folded, unless `checksOpen`. */
+  board?: ReactNode; checksOpen?: boolean;
+  /** Said beside the sign-off button when the checks pass and steps are still open. It does not block. */
+  stepsNote?: string | null;
+  /** Dialogs, inside the page's own colours. */
+  children?: ReactNode;
 }
 
 /** The page without its data source, so every state can be rendered and tested. */
-export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRefresh, onPeriod, onSignOff }: CloseViewProps) {
+export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRefresh, onPeriod, onSignOff, board, checksOpen = !board, stepsNote, children }: CloseViewProps) {
   const closed = state.period.status === "closed";
   const button = signOffButton(state, isLocalAdmin);
   const failing = state.checks.filter((check) => check.status === "fail");
@@ -193,6 +189,8 @@ export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRe
         </label>
         <button type="button" className="btn" onClick={onRefresh}><RefreshCw size={14} aria-hidden="true" /> Refresh</button>
       </div>} />
+
+    {board}
 
     <section className={`cl-hero is-${tone}`} aria-labelledby="cl-hero-title">
       <ScoreRing state={state} />
@@ -216,33 +214,34 @@ export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRe
           {closed && <span className="cl-closed-pill"><Lock size={14} aria-hidden="true" /> Closed</span>}
           {button.show && button.reason && !button.enabled && <small id="cl-signoff-reason" className="cl-reason">{button.reason}</small>}
         </div>
+        {stepsNote && state.ready && !closed && <p className="cl-steps-note">{stepsNote} You can still sign off.</p>}
         {closedNow && <p className="cl-success" role="status"><CheckCircle2 size={16} aria-hidden="true" /> {state.period.label} is signed off and closed.</p>}
       </div>
       {/* The mascot's "Month closed" celebration attaches here (see close-events.ts). */}
       <div className="close-celebration-slot" data-slot="mascot" aria-hidden="true" />
     </section>
 
-    <div className="cl-grid">
-      <section className="panel cl-panel" aria-labelledby="cl-checks-title">
-        <div className="panel-heading"><div><h2 id="cl-checks-title">Pre-close review</h2><p>{state.score.label}</p></div></div>
-        <ol className="cl-checks">{state.checks.map((check) => <CheckRow key={check.key} check={check} prefix={prefix} />)}</ol>
-      </section>
+    <section className="panel cl-panel" id="missing" aria-labelledby="cl-missing-title">
+      <div className="panel-heading">
+        <div><h2 id="cl-missing-title">Missing documents</h2><p>{state.missing.count ? state.missing.summary : "Nothing to ask the client for."}</p></div>
+        {state.requestList.count > 0 && <CopyRequestButton request={state.requestList} />}
+      </div>
+      {state.missing.items.length > 0
+        ? <ul className="cl-missing">{state.missing.items.map((item) => <MissingRow key={item.id} item={item} prefix={prefix} />)}</ul>
+        : <p className="cl-empty"><CheckCircle2 size={18} aria-hidden="true" /> Every bank payment has a document{state.aiAssist ? " and every regular bill has arrived" : ""}.</p>}
+      {state.requestList.count > 0 && <details className="cl-request">
+        <summary>Preview the request list ({state.requestList.count} {state.requestList.count === 1 ? "line" : "lines"})</summary>
+        <pre className="cl-request-body">{state.requestList.body}</pre>
+        <p className="cl-request-note">{state.requestList.note || "Nothing is sent from here. Copy it into WhatsApp or your own email."}</p>
+      </details>}
+    </section>
 
-      <section className="panel cl-panel" id="missing" aria-labelledby="cl-missing-title">
-        <div className="panel-heading">
-          <div><h2 id="cl-missing-title">Missing documents</h2><p>{state.missing.count ? state.missing.summary : "Nothing to ask the client for."}</p></div>
-          {state.requestList.count > 0 && <CopyRequestButton request={state.requestList} />}
-        </div>
-        {state.missing.items.length > 0
-          ? <ul className="cl-missing">{state.missing.items.map((item) => <MissingRow key={item.id} item={item} prefix={prefix} />)}</ul>
-          : <p className="cl-empty"><CheckCircle2 size={18} aria-hidden="true" /> Every bank payment has a document{state.aiAssist ? " and every regular bill has arrived" : ""}.</p>}
-        {state.requestList.count > 0 && <details className="cl-request">
-          <summary>Preview the request list ({state.requestList.count} {state.requestList.count === 1 ? "line" : "lines"})</summary>
-          <pre className="cl-request-body">{state.requestList.body}</pre>
-          <p className="cl-request-note">{state.requestList.note || "Nothing is sent from here. Copy it into WhatsApp or your own email."}</p>
-        </details>}
-      </section>
-    </div>
+    <section className="panel cl-panel" aria-label="All pre-close checks">
+      <details className="cl-all-checks" open={checksOpen}>
+        <summary><strong>All pre-close checks</strong> <span className="cl-muted">{state.score.label}</span></summary>
+        <ol className="cl-checks">{state.checks.map((check) => <CheckRow key={check.key} check={check} prefix={prefix} />)}</ol>
+      </details>
+    </section>
 
     {state.signOff.history.length > 0 && <section className="panel cl-panel" aria-labelledby="cl-history-title">
       <div className="panel-heading"><div><h2 id="cl-history-title">Sign-off history</h2></div></div>
@@ -254,23 +253,41 @@ export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRe
         {entry.note && <span className="cl-muted">“{entry.note}”</span>}
       </li>)}</ul>
     </section>}
+    {children}
   </div>;
 }
 
 export function ClosePage({ user }: { user: User }) {
-  const router = useRouter();
   const search = useSearchParams();
-  const prefix = user.role === "LOCAL_ADMIN" ? "company" : "workspace";
   const period = search.get("period") ?? undefined;
-  const close = useResource(() => getClose(period), `close:${period ?? "suggested"}`);
+  // A new company or month starts afresh: nothing of the last one may show while the next one loads.
+  return <CloseMonth key={`${user.tenantId}:${period ?? "suggested"}`} user={user} period={period} pack={search.get("pack")} />;
+}
+
+function CloseMonth({ user, period, pack }: { user: User; period: string | undefined; pack: string | null }) {
+  const router = useRouter();
+  const prefix = user.role === "LOCAL_ADMIN" ? "company" : "workspace";
+  const close = useResource(() => getClose(period), `close:${user.tenantId}:${period ?? "suggested"}`);
   const [dialog, setDialog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [closedNow, setClosedNow] = useState(false);
+  const [refreshes, setRefreshes] = useState(0);
+  const [board, setBoard] = useState<BoardState | "failed" | undefined>();
+  // `?pack=<id>` opens one pack, so another screen can link to it.
+  const [packId, setPackId] = useState(pack);
+  useEffect(() => setPackId(pack), [pack]);
+  const showPack = useCallback((id: string | null) => {
+    setPackId(id);
+    if (!id && pack) router.replace(`/${prefix}/close${period ? `?period=${encodeURIComponent(period)}` : ""}`);
+  }, [pack, period, prefix, router]);
 
   if (close.error && !close.data) return <ErrorState message={close.error} retry={() => void close.refresh()} />;
   if (!close.data) return <LoadingState />;
   const state = close.data;
+  const loaded = board === "failed" ? undefined : board;
+  const stepsNote = openStepsNote(loaded);
+  const refresh = () => { setRefreshes((count) => count + 1); return close.refresh(); };
   const confirm = async (note: string) => {
     setBusy(true);
     setError("");
@@ -278,7 +295,7 @@ export function ClosePage({ user }: { user: User }) {
       const result = await signOffClose(state.period.code, note);
       setDialog(false);
       setClosedNow(true);
-      await close.refresh();
+      await refresh();
       emitMonthClosed({ period: state.period.code, label: state.period.label, score: result.score?.label ?? state.score.label });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The month could not be signed off.");
@@ -287,10 +304,11 @@ export function ClosePage({ user }: { user: User }) {
       setBusy(false);
     }
   };
-  return <>
-    <CloseView state={state} prefix={prefix} isLocalAdmin={user.role === "LOCAL_ADMIN"} closedNow={closedNow}
-      onRefresh={() => void close.refresh()} onSignOff={() => { setError(""); setDialog(true); }}
-      onPeriod={(code) => { setClosedNow(false); router.push(`/${prefix}/close?period=${encodeURIComponent(code)}`); }} />
-    {dialog && <SignOffDialog state={state} busy={busy} error={error} onConfirm={(note) => void confirm(note)} onCancel={() => setDialog(false)} />}
-  </>;
+  return <CloseView state={state} prefix={prefix} isLocalAdmin={user.role === "LOCAL_ADMIN"} closedNow={closedNow}
+    onRefresh={() => void refresh()} onSignOff={() => { setError(""); setDialog(true); }}
+    onPeriod={(code) => router.push(`/${prefix}/close?period=${encodeURIComponent(code)}`)}
+    stepsNote={stepsNote} checksOpen={board === "failed" || loaded?.steps.length === 0}
+    board={<CloseBoard key={state.period.code} period={state.period.code} prefix={prefix} refreshes={refreshes} packId={packId} onPack={showPack} onBoard={setBoard} />}>
+    {dialog && <SignOffDialog state={state} stepsNote={stepsNote} busy={busy} error={error} onConfirm={(note) => void confirm(note)} onCancel={() => setDialog(false)} />}
+  </CloseView>;
 }

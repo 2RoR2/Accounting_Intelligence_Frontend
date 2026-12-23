@@ -10,7 +10,7 @@ export { USERS, type Role };
 export type Reply = { status: number; json: unknown };
 export type Call = { method: string; path: string; query: URLSearchParams; body: Record<string, unknown> | null };
 
-type Pack = { id: string; version: number; bankAccountRef: string; reviewed: boolean; createdAt: string; agent: boolean };
+type Pack = { id: string; version: number; bankAccountRef: string; reviewed: boolean; createdAt: string; agent: boolean; books: number };
 type Step = { key: string; title: string; due: string; blocking: boolean; owner: "accountant" | "local_admin" | "agent"; person?: boolean;
   fix?: { label: string; path: string }; pass: boolean; ok: string; bad?: string; count?: number; evidence?: Array<{ label: string; value: string; href: string }>;
   revision: number; done?: { kind: "agent" | "person"; name: string; at: string; packs: string[] }; reopened: number; reason?: string; needsPerson?: boolean };
@@ -52,8 +52,10 @@ const OWNER = { accountant: "Accountant", local_admin: "Local admin", agent: "Cl
 export class Backend {
   today = "2026-12-08";
   steps = steps();
-  packs: Pack[] = ACCOUNTS.map((account, i) => ({ id: `pack-${i + 1}`, version: 1, bankAccountRef: account.bankAccountRef, reviewed: true, createdAt: "2026-12-04T22:00:00+00:00", agent: true }));
-  accounts = ACCOUNTS;
+  packs: Pack[] = ACCOUNTS.map((account, i) => ({ id: `pack-${i + 1}`, version: 1, bankAccountRef: account.bankAccountRef, reviewed: true, createdAt: "2026-12-04T22:00:00+00:00", agent: true, books: 1 }));
+  accounts: Array<(typeof ACCOUNTS)[number]> = ACCOUNTS;
+  /** Goes up when the books change, so a pack's input hash does too. */
+  books = 1;
   closed = false;
   /** Sources the backend could not read. */
   unread: string[] = [];
@@ -62,7 +64,7 @@ export class Backend {
 
   step(key: string) { return this.steps.find((item) => item.key === key)!; }
   /** What someone does elsewhere in the app, such as matching the last bank line. */
-  settle(key: string, pass = true) { const item = this.step(key); item.pass = pass; if (!pass) item.done = undefined; item.revision += 1; }
+  settle(key: string, pass = true) { const item = this.step(key); item.pass = pass; if (!pass) item.done = undefined; item.revision += 1; this.books += 1; }
   /** The Close agent's run: it ticks the reconciliation when a reviewed pack covers every account. */
   agentRun() {
     const item = this.step("reconciliation_done"), proof = this.proof();
@@ -140,7 +142,7 @@ export class Backend {
 
   private pack(pack: Pack) {
     return { id: pack.id, template: "bank_reconciliation", version: pack.version, bankAccountRef: pack.bankAccountRef, accountId: "a", periodStart: "2026-11-01", periodEnd: "2026-11-30",
-      inputSha256: sha("1a2b"), workbookSha256: sha("3c4d"), pdfSha256: sha("5e6f"),
+      inputSha256: sha(`1a${pack.books}b`), workbookSha256: sha("3c4d"), pdfSha256: sha("5e6f"),
       review: { status: pack.reviewed ? "reviewed" : "pending", reviewer: pack.reviewed ? "Aina Rahman" : null, reviewedOn: pack.reviewed ? "2026-12-04" : null },
       agentKey: pack.agent ? "close" : null, actionId: `act-${pack.id}`, builtBy: "u-1", createdAt: pack.createdAt };
   }
@@ -172,7 +174,7 @@ export class Backend {
     if (path === "/api/agents/evidence-packs") {
       if (method === "GET") return ok({ items: [...this.packs].reverse().map((pack) => this.pack(pack)) });
       const ref = String(body?.bankAccountRef ?? this.accounts[0]!.bankAccountRef);
-      const made = { id: `pack-${this.packs.length + 1}`, version: (this.newest(ref)?.version ?? 0) + 1, bankAccountRef: ref, reviewed: false, createdAt: `${this.today}T01:20:00+00:00`, agent: false };
+      const made = { id: `pack-${this.packs.length + 1}`, version: (this.newest(ref)?.version ?? 0) + 1, bankAccountRef: ref, reviewed: false, createdAt: `${this.today}T01:20:00+00:00`, agent: false, books: this.books };
       this.packs.push(made);
       return ok(this.pack(made), 201);
     }

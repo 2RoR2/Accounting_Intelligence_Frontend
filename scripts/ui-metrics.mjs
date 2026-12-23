@@ -40,7 +40,7 @@ const CEILINGS = {
   variableUses: null,
   important: null,
   darkSelectors: 1383,
-  mediaWidths: 29,
+  mediaWidths: 28,
   backdropFilters: 56,
   gradients: 324,
   animations: null,

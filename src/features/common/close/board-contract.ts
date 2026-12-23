@@ -128,6 +128,22 @@ export function packsForPeriod(packs: readonly EvidencePack[], template: string,
   return [...newest.values()].sort((a, b) => a.bankAccountRef.localeCompare(b.bankAccountRef));
 }
 
+/** The packs a step shows: those that prove it, then a newer one of the period that does not count yet. */
+export function stepPacks(item: BoardStep, packs: readonly EvidencePack[], endsOn: string): PackRef[] {
+  const template = packTemplate(item);
+  if (!template) return [];
+  const proof = item.packs;
+  const newer = packsForPeriod(packs, template, endsOn).filter((pack) => !proof.some((used) =>
+    used.id === pack.id || (used.bankAccountRef === pack.bankAccountRef && used.version >= pack.version)));
+  return [...proof, ...newer];
+}
+export function packUse(item: BoardStep, pack: PackRef): { label: string; tone: BadgeTone } {
+  if (pack.reviewStatus !== "reviewed") return { label: "Review pending", tone: "amber" };
+  return item.packs.some((used) => used.id === pack.id) ? { label: "Reviewed", tone: "green" } : { label: "Reviewed, not used as proof", tone: "neutral" };
+}
+/** Two packs read the same books when their input hashes agree. */
+export const sameBooks = (pack: EvidencePack, before: EvidencePack | undefined) => Boolean(before?.inputSha256) && pack.inputSha256 === before?.inputSha256;
+
 /** A pack of the period may be built once the period has ended and while it is open. */
 export const mayBuildPack = (board: BoardState, item: BoardStep) =>
   packTemplate(item) !== null && board.live && item.status !== "off" && board.asOf > board.period.endsOn;

@@ -92,8 +92,53 @@
 .cl-ring-text small { color: var(--cl-muted); font-size: var(--text-sm); margin-top: 4px; }
 @media (prefers-reduced-motion: reduce) { .cl-ring-value { transition: none; } }
 
-/* ------------------------------------------------------------------ two columns: checks and missing documents */
-.cl-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+/* ------------------------------------------------------------------ the close steps (FE-06, close-board.tsx) */
+/* finance.css has the last word on a panel's border and draws it from these colours; the lines inside keep the usual one. */
+.close-page .cl-attention { --fin-hairline: var(--cl-bad-line); --fin-hairline-strong: var(--cl-bad-line); }
+.close-page .cl-attention > * { --fin-hairline: var(--cl-line); }
+.close-page .cl-steps table { min-width: 0; }
+.close-page .cl-steps :is(th, td) { white-space: normal; vertical-align: top; }
+.close-page .cl-steps + .pagination { display: none; }
+.cl-steps .cl-c-step { width: 40%; }
+.cl-due { white-space: nowrap; }
+.cl-steps .cl-c-due .badge { display: flex; width: fit-content; margin-top: 4px; }
+.cl-step { display: grid; gap: 4px; justify-items: start; overflow-wrap: anywhere; }
+.cl-step-by { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.cl-step .cl-more { margin-top: 0; justify-self: stretch; }
+.cl-steps .badge { white-space: nowrap; }
+.cl-proof { display: grid; gap: 8px; justify-items: start; }
+.cl-pack { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; overflow-wrap: anywhere; }
+.cl-steps-empty, .cl-notice, .cl-unread { margin: 14px 22px; }
+.cl-notice { color: var(--cl-ink); font-weight: var(--font-weight-semibold); }
+.cl-steps-note { padding: 10px 12px; border: 1px solid var(--cl-warn-line); border-radius: var(--radius-container); background: var(--cl-warn-bg); }
+.cl-hero-text p.cl-steps-note { margin: 12px 0 0; color: var(--cl-ink); overflow-wrap: anywhere; }
+.cl-all-checks > summary { padding: 14px 22px; cursor: pointer; color: var(--cl-ink); }
+.cl-facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; margin: 0; }
+.cl-facts dt { color: var(--cl-muted); }
+.cl-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* By the panel's own width, not the window's: beside the menu a tablet has less room than a wide phone. */
+.close-page .cl-steps { container-type: inline-size; }
+@container (max-width: 640px) {
+  /* Each step stacks: title and status, then owner and due day, proof and action. */
+  .close-page .cl-steps thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .close-page .cl-steps :is(table, tbody) { display: block; }
+  .close-page .cl-steps tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 8px; padding: 12px 16px; border-bottom: 1px solid var(--cl-line); }
+  /* Old rules draw a line under every cell and cannot be overruled here, so it is clipped: the line belongs to the row.
+     The padding leaves room for a button's focus ring. */
+  .close-page .cl-steps td { display: block; width: auto; padding: 0 0 4px; clip-path: inset(-5px -5px 1px -5px); }
+  .close-page .cl-steps .cl-c-step { grid-area: 1 / 1 / 2 / 3; }
+  .close-page .cl-steps .cl-c-status { grid-area: 1 / 3; }
+  .close-page .cl-steps .cl-c-owner { grid-area: 2 / 1; }
+  .close-page .cl-steps .cl-c-due { grid-area: 2 / 2 / 3 / 4; }
+  .close-page .cl-steps .cl-c-due .badge { display: inline-flex; margin: 0 0 0 4px; }
+  .cl-due::before { content: "· due "; }
+  .close-page .cl-steps .cl-c-proof { grid-area: 3 / 1 / 4 / 4; }
+  .close-page .cl-steps .cl-c-action { grid-area: 4 / 1 / 5 / 4; position: static; }
+  .close-page .cl-steps .cl-c-action:empty { display: none; }
+}
+
+/* ------------------------------------------------------------------ checks and missing documents */
 .cl-panel { margin-bottom: 18px; }
 .cl-panel .panel-heading { gap: 12px; flex-wrap: wrap; }
 .cl-panel .panel-heading > div:first-child { flex: 1 1 220px; min-width: 0; }
@@ -152,12 +197,12 @@
 .cl-history time { color: var(--cl-muted); }
 
 /* ------------------------------------------------------------------ sign-off dialog */
-.cl-dialog { display: grid; gap: 12px; max-width: 520px; padding: 4px 2px 2px; }
+.cl-dialog { display: grid; gap: 12px; padding: 16px 20px 20px; }
 .cl-dialog p { margin: 0; }
 .cl-dialog-score { display: flex; gap: 6px; align-items: center; color: var(--cl-good); font-weight: var(--font-weight-semibold); }
 .cl-dialog-warn { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-container); background: var(--cl-warn-bg); border: 1px solid var(--cl-warn-line); color: var(--cl-warn); }
 .cl-note { display: grid; gap: 6px; font-weight: var(--font-weight-semibold); }
-.cl-note textarea { font: inherit; font-weight: var(--font-weight-normal); padding: 8px 10px; border-radius: var(--radius-container); border: 1px solid var(--cl-line); resize: vertical; }
+.cl-note :is(textarea, select) { width: 100%; min-width: 0; font: inherit; font-weight: var(--font-weight-normal); padding: 8px 10px; border-radius: var(--radius-container); border: 1px solid var(--cl-line); resize: vertical; }
 .cl-error { color: var(--cl-bad); font-weight: var(--font-weight-semibold); }
 .cl-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
@@ -173,7 +218,6 @@
 .ib-close-ai { display: flex; gap: 6px; align-items: center; margin: 8px 0 0; color: var(--cl-muted); font-size: var(--text-sm); }
 
 /* ------------------------------------------------------------------ narrow screens */
-@media (max-width: 1080px) { .cl-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
   .cl-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 18px 16px; }
   .cl-hero-facts, .cl-hero-actions { justify-content: center; }
