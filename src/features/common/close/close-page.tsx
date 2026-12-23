@@ -308,7 +308,7 @@ function CloseMonth({ user, period, pack }: { user: User; period: string | undef
     onRefresh={() => void refresh()} onSignOff={() => { setError(""); setDialog(true); }}
     onPeriod={(code) => router.push(`/${prefix}/close?period=${encodeURIComponent(code)}`)}
     stepsNote={stepsNote} checksOpen={board === "failed" || loaded?.steps.length === 0}
-    board={<CloseBoard key={state.period.code} period={state.period.code} prefix={prefix} refreshes={refreshes} packId={packId} onPack={showPack} onBoard={setBoard} />}>
+    board={<CloseBoard key={state.period.code} user={user} period={state.period.code} prefix={prefix} refreshes={refreshes} packId={packId} onPack={showPack} onBoard={setBoard} />}>
     {dialog && <SignOffDialog state={state} stepsNote={stepsNote} busy={busy} error={error} onConfirm={(note) => void confirm(note)} onCancel={() => setDialog(false)} />}
   </CloseView>;
 }

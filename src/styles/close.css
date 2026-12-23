@@ -232,4 +232,30 @@
   .cl-period select { width: 100%; }
   .cl-header-actions .btn { flex: none; }
 }
+
+/* FE-13: the figures stored in a pack, in the pack box. The source sits beside the list where two columns fit. */
+.close-page dialog:has(.cl-figures) { width: min(1100px, calc(100vw - 16px)); max-width: calc(100vw - 16px); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.cl-figures { container-type: inline-size; min-width: 0; }
+.cl-figures-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.cl-figure-list, .cl-source { min-width: 0; }
+.cl-figure-rows, .cl-entries { list-style: none; margin: 8px 0 0; padding: 0; }
+.cl-figure-rows > li, .cl-entry { border-bottom: 1px solid var(--cl-line); }
+.close-page .cl-figure { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; width: 100%; min-height: 0; padding: 10px 4px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--cl-ink); font: inherit; text-align: left; }
+.close-page button.cl-figure:hover, .close-page button.cl-figure[aria-expanded="true"] { background: var(--cl-soft); }
+.cl-figure strong { text-align: right; }
+.cl-figure small { grid-column: 2 / 4; }
+.cl-figure-body { padding: 4px 4px 8px 22px; }
+.cl-entry { padding: 8px 0; }
+.cl-entry-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; overflow-wrap: anywhere; }
+.cl-dialog p.cl-entry-why { margin-top: 4px; }
+.cl-entry-why.is-exception { color: var(--cl-ink); font-weight: var(--font-weight-semibold); }
+.cl-entry-doc { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 4px; overflow-wrap: anywhere; }
+.cl-pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.cl-source .cl-source-close { justify-self: start; }
+@container (min-width: 900px) {
+  .cl-figures.has-source .cl-figures-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@container (max-width: 899px) {
+  .cl-figures.has-source .cl-figure-list { display: none; }
+}
 } /* end @layer legacy */
