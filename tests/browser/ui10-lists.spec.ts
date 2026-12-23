@@ -76,7 +76,7 @@ const LISTS: List[] = [
     columns: [["Total", asNumber], ["Supplier", asText], ["Invoice date", asDate], ["Category", asText]] },
   { name: "exceptions", url: "/workspace/exceptions", role: "ACCOUNTANT",
     columns: [["Severity", asSeverity], ["Document", asText], ["Created", asDate]] },
-  { name: "contacts", url: "/workspace/contacts", role: "ACCOUNTANT", rows: 24, // 30 contacts, every fifth inactive and hidden
+  { name: "contacts", url: "/workspace/contacts", role: "ACCOUNTANT",
     columns: [["Open balance", asNumber], ["Name", asText], ["Code", asText]] },
   { name: "catalogue", url: "/company/catalog?kind=payment-term", role: "LOCAL_ADMIN", columns: [["Days", asNumber], ["Name", asText]] },
   { name: "products", url: "/company/catalog?kind=products", role: "LOCAL_ADMIN", columns: [["Sale price", asNumber], ["Name", asText]] },

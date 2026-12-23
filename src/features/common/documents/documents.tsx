@@ -1,4 +1,5 @@
 "use client";
+import { LIST_PAGE_SIZES, sortDate, sortNumber } from "@/components/common/ui/data-table-model";
 import { formatFileSize } from "@/lib/format";
 import Link from "next/link";
 import { PAGE_PURPOSE, otherPageHref, type PagePurposeKey } from "@/lib/page-purpose";
@@ -36,7 +37,7 @@ import {
   formatDate,
   StatusBadge,
 } from "@/components/common/ui";
-import { documentKindLabel, readyLabel, statusLabel } from "@/lib/glossary";
+import { documentKindLabel, documentStatusLabel, readyLabel, statusLabel } from "@/lib/glossary";
 import { READ_TOTAL_HINT, listedTotal } from "@/features/common/documents/document-total";
 import { CameraCapture } from "@/features/common/documents/camera-capture";
 import { DocumentTabBar } from "@/features/common/documents/document-tab-bar";
@@ -213,6 +214,7 @@ export function DocumentList({ user, tab }: { user: User; tab?: string }) {
         </BulkControls>}
         <DataTable
           key={`${lane}:${selectedTab}`}
+          pageSizes={LIST_PAGE_SIZES}
           rows={visibleDocuments}
           rowKey={(d) => d.id}
           emptyMessage={search || status || date || amount || business
@@ -237,6 +239,7 @@ export function DocumentList({ user, tab }: { user: User; tab?: string }) {
             }] : []),
             {
               label: "Document",
+              sortValue: (d) => documentDisplayName(d, d.name),
               render: (d) => (
                 <Link
                   href={`${base}/documents/${d.id}`}
@@ -253,17 +256,17 @@ export function DocumentList({ user, tab }: { user: User; tab?: string }) {
                 </Link>
               ),
             },
-            { label: "Type", render: (d) => documentKindLabel(d.type) },
+            { label: "Type", sortValue: (d) => documentKindLabel(d.type), render: (d) => documentKindLabel(d.type) },
             // What an accountant scans a register for (audit 24 Nov): who, how much, and when it is due.
-            { label: "Supplier / customer", render: (d) => (d.category === "ACCOUNTS_RECEIVABLE" ? d.customer : d.supplier) || d.supplier || d.customer || "—" },
+            { label: "Supplier / customer", render: (d) => documentParty(d) || "—", sortValue: documentParty },
             // The saved record's total once approved; until then what the AI read, muted and marked "read".
-            { label: "Total", render: (d) => {
+            { label: "Total", sortValue: (d) => sortNumber(d.totalAmount), render: (d) => {
               const total = listedTotal(d);
               return total.read ? <span className="total-read" title={READ_TOTAL_HINT}>{total.text} <small>read</small></span> : total.text;
             } },
-            { label: "Due", render: (d) => d.dueDate ? formatDate(d.dueDate) : "—" },
-            { label: "Uploaded", render: (d) => formatDate(d.createdAt) },
-            { label: "Status", render: (d) => <StatusBadge status={d.status} ready={d.readyToSubmit} role={user.role} /> },
+            { label: "Due", sortValue: (d) => sortDate(d.dueDate), render: (d) => d.dueDate ? formatDate(d.dueDate) : "—" },
+            { label: "Uploaded", sortValue: (d) => sortDate(d.createdAt), render: (d) => formatDate(d.createdAt) },
+            { label: "Status", sortValue: (d) => documentStatusLabel(d.status, d.readyToSubmit, user.role), render: (d) => <StatusBadge status={d.status} ready={d.readyToSubmit} role={user.role} /> },
             ...(lane === "needs-fixing" && data.queryKey === queryKey ? [{
               label: "Needs fixing",
               render: (doc: (typeof visibleDocuments)[number]) =>
@@ -289,6 +292,11 @@ export function DocumentList({ user, tab }: { user: User; tab?: string }) {
     </>
   );
 }
+/** Who a document is from or to: the customer on a sale, else the supplier. */
+function documentParty(d: { category?: string | null; supplier?: string | null; customer?: string | null }) {
+  return (d.category === "ACCOUNTS_RECEIVABLE" ? d.customer : d.supplier) || d.supplier || d.customer;
+}
+
 function laneEmptyMessage(lane: string, listMessage: string, role?: string) {
   switch (lane) {
     case "ready": return "Nothing ready yet. Documents appear here once every check passes.";

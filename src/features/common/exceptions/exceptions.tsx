@@ -1,4 +1,5 @@
 "use client";
+import { LIST_PAGE_SIZES, sortDate, sortSeverity } from "@/components/common/ui/data-table-model";
 import Link from "next/link";
 import { PAGE_PURPOSE, otherPageHref } from "@/lib/page-purpose";
 import { useState } from "react";
@@ -144,6 +145,7 @@ export function ExceptionsPage({ user }: { user: User }) {
           />
         </div>
         <DataTable
+          pageSizes={LIST_PAGE_SIZES}
           rows={exceptions.filter(
             (e) =>
               (!status || e.status === status) &&
@@ -161,6 +163,7 @@ export function ExceptionsPage({ user }: { user: User }) {
           columns={[
             {
               label: "Document",
+              sortValue: (e) => e.documentName,
               render: (e) => (
                 <Link
                   className="document-link"
@@ -172,6 +175,7 @@ export function ExceptionsPage({ user }: { user: User }) {
             },
             {
               label: "What to do",
+              sortValue: (e) => ruleSentence(e.type),
               render: (e) => (
                 <div>
                   <strong>{ruleSentence(e.type)}</strong>
@@ -179,15 +183,16 @@ export function ExceptionsPage({ user }: { user: User }) {
                 </div>
               ),
             },
-            { label: "Severity", render: (e) => <Badge>{e.severity}</Badge> },
+            { label: "Severity", sortValue: (e) => sortSeverity(e.severity), render: (e) => <Badge>{e.severity}</Badge> },
             {
               label: "Assigned to",
+              sortValue: (e) => data.users.find((u) => u.id === e.assignedTo)?.name ?? e.assignedTo,
               render: (e) =>
                 data.users.find((u) => u.id === e.assignedTo)?.name ??
                 e.assignedTo,
             },
-            { label: "Created", render: (e) => formatDate(e.createdAt) },
-            { label: "Status", render: (e) => <StatusBadge status={e.status} /> },
+            { label: "Created", sortValue: (e) => sortDate(e.createdAt), render: (e) => formatDate(e.createdAt) },
+            { label: "Status", sortValue: (e) => e.status, render: (e) => <StatusBadge status={e.status} /> },
             {
               label: "Action",
               render: (e) => (

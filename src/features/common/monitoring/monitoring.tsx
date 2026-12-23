@@ -1,4 +1,5 @@
 "use client";
+import { LIST_PAGE_SIZES, sortDate } from "@/components/common/ui/data-table-model";
 import { formatTime } from "@/lib/format";
 import { useState } from "react";
 import { Activity, Download, ScanLine, Eye, RefreshCw, Files, FileCheck2, CircleAlert, ClipboardCheck, AlertCircle } from "lucide-react";
@@ -268,7 +269,9 @@ export function AuditPage({
             options={Array.from(new Set(data.map((a) => a.action)))}
           />
         </div>
+        <p className="today-filter-note">Shows the newest 500 entries at most. Sorting and search cover only these.</p>
         <DataTable
+          pageSizes={LIST_PAGE_SIZES}
           rows={data.filter(
             (a) =>
               (!tenantId || a.tenantId === tenantId) &&
@@ -281,6 +284,7 @@ export function AuditPage({
           columns={[
             {
               label: "Timestamp",
+              sortValue: (a) => sortDate(a.timestamp),
               render: (a) => (
                 <div>
                   {formatDate(a.timestamp)}
@@ -292,10 +296,12 @@ export function AuditPage({
             },
             {
               label: "User",
+              sortValue: (a) => a.user,
               render: (a) => <strong>{a.user}</strong>,
             },
             {
               label: "Role",
+              sortValue: (a) => a.role,
               render: (a) => (
                 <span className="audit-role">
                   {a.role.replaceAll("_", " ")}
@@ -304,13 +310,14 @@ export function AuditPage({
             },
             {
               label: "Action",
+              sortValue: (a) => a.action,
               render: (a) => (
                 <span className="audit-action">
                   {a.action.replaceAll("_", " ")}
                 </span>
               ),
             },
-            { label: "Resource", render: (a) => a.resource },
+            { label: "Resource", sortValue: (a) => a.resource, render: (a) => a.resource },
             {
               label: "Details",
               render: (a) =>
@@ -333,15 +340,16 @@ export function AuditPage({
           </div>
           {aiAudit.loading ? <LoadingState /> : aiAudit.error ? <ErrorState message={aiAudit.error} retry={aiAudit.refresh} /> : (
             <DataTable
+              pageSizes={LIST_PAGE_SIZES}
               rows={aiAudit.data ?? []}
               rowKey={(a) => a.id}
               columns={[
-                { label: "Date", render: (a) => formatDate(a.timestamp) },
-                { label: "Document", render: (a) => a.documentCode },
-                { label: "Provider / model", render: (a) => `${a.provider ?? "local"} / ${a.model ?? "n/a"}` },
-                { label: "Seconds", render: (a) => a.seconds ?? "—" },
-                { label: "Tokens", render: (a) => `${a.promptTokens ?? 0} + ${a.completionTokens ?? 0}` },
-                { label: "Outcome", render: (a) => a.outcome },
+                { label: "Date", sortValue: (a) => sortDate(a.timestamp), render: (a) => formatDate(a.timestamp) },
+                { label: "Document", sortValue: (a) => a.documentCode, render: (a) => a.documentCode },
+                { label: "Provider / model", sortValue: (a) => `${a.provider ?? "local"} / ${a.model ?? "n/a"}`, render: (a) => `${a.provider ?? "local"} / ${a.model ?? "n/a"}` },
+                { label: "Seconds", sortValue: (a) => a.seconds, render: (a) => a.seconds ?? "—" },
+                { label: "Tokens", sortValue: (a) => (a.promptTokens ?? 0) + (a.completionTokens ?? 0), render: (a) => `${a.promptTokens ?? 0} + ${a.completionTokens ?? 0}` },
+                { label: "Outcome", sortValue: (a) => a.outcome, render: (a) => a.outcome },
               ]}
             />
           )}

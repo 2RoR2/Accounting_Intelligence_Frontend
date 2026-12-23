@@ -5,6 +5,7 @@
  * The same reason form is used at the bottom of the review tab (SetAsideControl) and as a row action on
  * All documents and Exceptions (SetAsideRowAction), both calling POST /api/documents/{id}/exclude.
  */
+import { LIST_PAGE_SIZES, sortDate } from "@/components/common/ui/data-table-model";
 import Link from "next/link";
 import { useState } from "react";
 import { DataTable, ErrorState, LoadingState, Modal, formatDate } from "@/components/common/ui";
@@ -107,11 +108,13 @@ function SetAsideRows({ base, canRestore, version, onRestored }: { base: string;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
   return <>
     {failure && <p className="notice danger" role="alert">{failure}</p>}
-    <DataTable rows={data} rowKey={(row) => row.id} emptyMessage="No document is set aside." columns={[
-      { label: "Document", render: (row) => <Link className="text-link" href={`${base}/documents/${encodeURIComponent(row.id)}`}>{row.code || row.name}</Link> },
-      { label: "Type", render: (row) => documentKindLabel(row.kind) },
-      { label: "Set aside", render: (row) => formatDate(row.excludedAt) },
-      { label: "By", render: (row) => row.excludedBy || "—" },
+    {/* The server sends the newest 200 at most, so sorting covers only those. */}
+    {data.length >= 200 && <p className="today-filter-note">Showing the newest 200 set-aside documents. Sorting covers only these.</p>}
+    <DataTable pageSizes={LIST_PAGE_SIZES} rows={data} rowKey={(row) => row.id} emptyMessage="No document is set aside." columns={[
+      { label: "Document", sortValue: (row) => row.code || row.name, render: (row) => <Link className="text-link" href={`${base}/documents/${encodeURIComponent(row.id)}`}>{row.code || row.name}</Link> },
+      { label: "Type", sortValue: (row) => documentKindLabel(row.kind), render: (row) => documentKindLabel(row.kind) },
+      { label: "Set aside", sortValue: (row) => sortDate(row.excludedAt), render: (row) => formatDate(row.excludedAt) },
+      { label: "By", render: (row) => row.excludedBy || "—", sortValue: (row) => row.excludedBy },
       { label: "Reason", render: (row) => row.reason || "—" },
       ...(canRestore ? [{ label: "Action", render: (row: ExcludedDocument) => <button type="button" className="btn small" onClick={async () => {
         setFailure("");

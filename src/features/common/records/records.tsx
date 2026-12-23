@@ -1,4 +1,5 @@
 "use client";
+import { LIST_PAGE_SIZES, sortDate, sortNumber } from "@/components/common/ui/data-table-model";
 import Link from "next/link";
 import { documentDisplayName } from "@/lib/document-display-name";
 import { useEffect, useState } from "react";
@@ -97,8 +98,7 @@ export function RecordDetail({
 
 /** A record's total as a number to sort by; a missing or unreadable total sorts last. */
 export function recordTotal(value: unknown): number | undefined {
-  const total = Number(String(value ?? "").replace(/,/g, ""));
-  return value === undefined || value === null || value === "" || Number.isNaN(total) ? undefined : total;
+  return sortNumber(value);
 }
 
 export function RecordsPage({
@@ -272,27 +272,31 @@ export function RecordsPage({
       {exportError && <p className="error-text" role="alert">{exportError}</p>}
       {(toPost || receiptsOnly) && postSummary && <p className="notice" role="status">{postSummary}</p>}
       {exportsLoaded && <Panel title="Export history" subtitle="Download a previous export or check when it was created.">
-        {exports.length ? <DataTable rows={exports} rowKey={(row) => row.id} columns={[{ label: "Resource", render: (row) => row.resource }, { label: "Format", render: (row) => row.format.toUpperCase() }, { label: "Rows", render: (row) => row.rowCount }, { label: "Status", render: (row) => <Badge>{row.status}</Badge> }, { label: "Created", render: (row) => formatDate(row.createdAt) }, { label: "Action", render: (row) => <a className="btn small" href={downloadExport(row.id)} target="_blank" rel="noreferrer">Download</a> }]} /> : <div className="empty-state"><strong>No exports yet</strong><p>Create an export to see it here.</p></div>}
+        {exports.length ? <DataTable pageSizes={LIST_PAGE_SIZES} rows={exports} rowKey={(row) => row.id} columns={[{ label: "Resource", sortValue: (row) => row.resource, render: (row) => row.resource }, { label: "Format", sortValue: (row) => row.format, render: (row) => row.format.toUpperCase() }, { label: "Rows", sortValue: (row) => row.rowCount, render: (row) => row.rowCount }, { label: "Status", sortValue: (row) => row.status, render: (row) => <Badge>{row.status}</Badge> }, { label: "Created", sortValue: (row) => sortDate(row.createdAt), render: (row) => formatDate(row.createdAt) }, { label: "Action", render: (row) => <a className="btn small" href={downloadExport(row.id)} target="_blank" rel="noreferrer">Download</a> }]} /> : <div className="empty-state"><strong>No exports yet</strong><p>Create an export to see it here.</p></div>}
       </Panel>}
       {admin && !selectedTenant ? (
         <Panel title="Records by tenant">
           <DataTable
+            pageSizes={LIST_PAGE_SIZES}
             rows={data.tenants}
             rowKey={(t) => t.id}
             columns={[
-              { label: "Tenant", render: (t) => <strong>{t.name}</strong> },
+              { label: "Tenant", sortValue: (t) => t.name, render: (t) => <strong>{t.name}</strong> },
               {
                 label: "Total records",
+                sortValue: (t) => data.metadata.filter((r) => r.tenantId === t.id).length,
                 render: (t) =>
                   data.metadata.filter((r) => r.tenantId === t.id).length,
               },
               {
                 label: "Validated",
+                sortValue: (t) => data.metadata.filter((r) => r.tenantId === t.id).length,
                 render: (t) =>
                   data.metadata.filter((r) => r.tenantId === t.id).length,
               },
               {
                 label: "Exceptions",
+                sortValue: (t) => data.exceptions.filter((e) => e.tenantId === t.id && e.status !== "RESOLVED").length,
                 render: (t) =>
                   data.exceptions.filter(
                     (e) => e.tenantId === t.id && e.status !== "RESOLVED",
@@ -300,6 +304,7 @@ export function RecordsPage({
               },
               {
                 label: "Last processed",
+                sortValue: (t) => sortDate(data.metadata.find((r) => r.tenantId === t.id)?.createdAt),
                 render: (t) => {
                   const r = data.metadata.find((r) => r.tenantId === t.id);
                   return r ? formatDate(r.createdAt) : "—";
@@ -334,14 +339,16 @@ export function RecordsPage({
           }
         >
           <DataTable
+            pageSizes={LIST_PAGE_SIZES}
             rows={data.metadata.filter((r) => r.tenantId === selectedTenant)}
             rowKey={(r) => r.id}
             columns={[
-              { label: "Record ID", render: (r) => <strong>{r.id}</strong> },
-              { label: "Document", render: (r) => r.document?.name },
-              { label: "Document type", render: (r) => r.document?.type },
+              { label: "Record ID", sortValue: (r) => r.id, render: (r) => <strong>{r.id}</strong> },
+              { label: "Document", sortValue: (r) => r.document?.name, render: (r) => r.document?.name },
+              { label: "Document type", sortValue: (r) => r.document?.type, render: (r) => r.document?.type },
               {
                 label: "Category",
+                sortValue: (r) => r.category,
                 render: (r) =>
                   r.category === "ACCOUNTS_RECEIVABLE"
                     ? "Accounts Receivable"
@@ -349,13 +356,15 @@ export function RecordsPage({
               },
               {
                 label: "Validation",
+                sortValue: (r) => r.validation,
                 render: (r) => <Badge>{r.validation}</Badge>,
               },
               {
                 label: "Processing",
+                sortValue: (r) => r.document?.seconds,
                 render: (r) => `${r.document?.seconds} sec`,
               },
-              { label: "Processed at", render: (r) => formatDate(r.createdAt) },
+              { label: "Processed at", sortValue: (r) => sortDate(r.createdAt), render: (r) => formatDate(r.createdAt) },
               {
                 label: "Actions",
                 render: (r) => (
@@ -432,6 +441,7 @@ export function RecordsPage({
           <DataTable
             // The shared table keeps the first cells it was given: the buttons come alive once this list has loaded.
             key={`${currentList}:${receiptsOnly}`}
+            pageSizes={LIST_PAGE_SIZES}
             rows={records}
             rowKey={(r) => r.id}
             // UI-05: the table draws the boxes, the select-all box and the bar; the picks stay in useBulkSelection.
@@ -455,6 +465,7 @@ export function RecordsPage({
             columns={[
               {
                 label: "Record / invoice",
+                sortValue: (r) => documentDisplayName(r, r.code ?? r.id),
                 render: (r) => (
                   <div>
                     <strong title={r.id}>{documentDisplayName(r, r.code ?? r.id)}</strong>
@@ -464,6 +475,7 @@ export function RecordsPage({
               },
               {
                 label: "Category",
+                sortValue: (r) => r.category,
                 render: (r) => (
                   <Badge>
                     {r.category === "ACCOUNTS_RECEIVABLE" ? "AR" : "AP"}
@@ -473,23 +485,23 @@ export function RecordsPage({
               {
                 label: "Supplier",
                 render: (r) => (r.extraction.fields.supplier?.value ?? ""),
-                // UI-05: sorting is on where records are picked for posting; the other record lists stay as they were.
-                sortValue: canPost ? (r) => r.extraction.fields.supplier?.value : undefined,
+                sortValue: (r) => r.extraction.fields.supplier?.value,
               },
               {
                 label: "Invoice date",
                 render: (r) => readable(r.extraction.fields.date?.value),
-                sortValue: canPost ? (r) => r.extraction.fields.date?.value : undefined,
+                sortValue: (r) => sortDate(r.extraction.fields.date?.value),
               },
               {
                 label: "Total",
                 render: (r) => (
                   <strong>{money((r.extraction.fields.total?.value ?? ""))}</strong>
                 ),
-                sortValue: canPost ? (r) => recordTotal(r.extraction.fields.total?.value) : undefined,
+                sortValue: (r) => recordTotal(r.extraction.fields.total?.value),
               },
               {
                 label: "Currency",
+                sortValue: (r) => r.extraction.fields.currency?.value,
                 render: (r) => (r.extraction.fields.currency?.value ?? ""),
               },
               {

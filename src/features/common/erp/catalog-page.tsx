@@ -1,4 +1,5 @@
 "use client";
+import { LIST_PAGE_SIZES, sortDate, sortNumber } from "@/components/common/ui/data-table-model";
 import { useId, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -86,7 +87,7 @@ function CatalogListPanel({ kind, canEdit, userId }: { kind: VisibleCatalogKind;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
 
   const columns: Column<CatalogEntry>[] = [...kindColumns(kind), {
-    label: "Status", render: (row) => <Badge>{row.isActive ? "ACTIVE" : "INACTIVE"}</Badge>,
+    label: "Status", sortValue: (row) => (row.isActive ? "ACTIVE" : "INACTIVE"), render: (row) => <Badge>{row.isActive ? "ACTIVE" : "INACTIVE"}</Badge>,
   }];
   if (permanent) columns.pop();
   if (canEdit) columns.push({
@@ -108,7 +109,7 @@ function CatalogListPanel({ kind, canEdit, userId }: { kind: VisibleCatalogKind;
       {KIND_HELP[kind] && <p style={{ marginTop: 0 }}>{KIND_HELP[kind]}</p>}
       {actionError && <div className="notice danger">{actionError}</div>}
     </div>
-    <DataTable rows={data.entries} rowKey={(row) => row.id} columns={columns} />
+    <DataTable key={kind} pageSizes={LIST_PAGE_SIZES} rows={data.entries} rowKey={(row) => row.id} columns={columns} />
     {editing && <CatalogEntryModal kind={kind} entry={editing === "new" ? null : editing} accounts={data.accounts}
       onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void refresh(); }} />}
     {confirmBox}
@@ -118,42 +119,42 @@ function CatalogListPanel({ kind, canEdit, userId }: { kind: VisibleCatalogKind;
 const dash = (value: unknown) => (value === undefined || value === null || value === "" ? "—" : String(value));
 
 function kindColumns(kind: VisibleCatalogKind): Column<CatalogEntry>[] {
-  const name: Column<CatalogEntry> = { label: "Name", render: (row) => <strong>{row.name}</strong> };
-  const code: Column<CatalogEntry> = { label: "Code", render: (row) => dash(row.code) };
+  const name: Column<CatalogEntry> = { label: "Name", sortValue: (row) => row.name, render: (row) => <strong>{row.name}</strong> };
+  const code: Column<CatalogEntry> = { label: "Code", sortValue: (row) => row.code, render: (row) => dash(row.code) };
   switch (kind) {
-    case "payment-term": return [name, code, { label: "Days", render: (row) => dash(row.data.days) }];
-    case "tax-code": return [{ label: "Tax code", render: (row) => <strong>{dash(row.code)}</strong> },
-      { label: "Description", render: (row) => row.name }];
+    case "payment-term": return [name, code, { label: "Days", sortValue: (row) => sortNumber(row.data.days), render: (row) => dash(row.data.days) }];
+    case "tax-code": return [{ label: "Tax code", sortValue: (row) => row.code, render: (row) => <strong>{dash(row.code)}</strong> },
+      { label: "Description", sortValue: (row) => row.name, render: (row) => row.name }];
     case "payment-method": return [name, {
-      label: "Type", render: (row) => PAYMENT_METHOD_LABELS[row.data.type as keyof typeof PAYMENT_METHOD_LABELS] ?? dash(row.data.type),
+      label: "Type", sortValue: (row) => PAYMENT_METHOD_LABELS[row.data.type as keyof typeof PAYMENT_METHOD_LABELS] ?? String(row.data.type ?? ""), render: (row) => PAYMENT_METHOD_LABELS[row.data.type as keyof typeof PAYMENT_METHOD_LABELS] ?? dash(row.data.type),
     }];
     case "currency": {
       const today = isoDateIn("Asia/Kuala_Lumpur");
       return [
-        { label: "Code", render: (row) => <strong>{dash(row.code)}</strong> }, { label: "Name", render: (row) => row.name },
-        { label: "Symbol", render: (row) => dash(row.data.symbol) },
-        { label: "Default rate (MYR per unit)", render: (row) => dash(row.data.rate) },
-        { label: "Rate date", render: (row) => dash(row.data.rateDate) },
-        { label: "Rate today", render: (row) => row.code?.toUpperCase() === COMPANY_CURRENCY ? "1" : dash(effectiveRate(row.data, today)) },
+        { label: "Code", sortValue: (row) => row.code, render: (row) => <strong>{dash(row.code)}</strong> }, { label: "Name", sortValue: (row) => row.name, render: (row) => row.name },
+        { label: "Symbol", sortValue: (row) => String(row.data.symbol ?? ""), render: (row) => dash(row.data.symbol) },
+        { label: "Default rate (MYR per unit)", sortValue: (row) => sortNumber(row.data.rate), render: (row) => dash(row.data.rate) },
+        { label: "Rate date", sortValue: (row) => sortDate(row.data.rateDate), render: (row) => dash(row.data.rateDate) },
+        { label: "Rate today", sortValue: (row) => sortNumber(row.code?.toUpperCase() === COMPANY_CURRENCY ? "1" : effectiveRate(row.data, today)), render: (row) => row.code?.toUpperCase() === COMPANY_CURRENCY ? "1" : dash(effectiveRate(row.data, today)) },
       ];
     }
-    case "bank-account": return [name, code, { label: "Ledger account", render: (row) => dash(row.ledgerAccountCode) },
-      { label: "Account number", render: (row) => dash(row.data.accountNumber) },
-      { label: "Bank", render: (row) => dash(row.data.bankName) }];
+    case "bank-account": return [name, code, { label: "Ledger account", sortValue: (row) => row.ledgerAccountCode, render: (row) => dash(row.ledgerAccountCode) },
+      { label: "Account number", sortValue: (row) => String(row.data.accountNumber ?? ""), render: (row) => dash(row.data.accountNumber) },
+      { label: "Bank", sortValue: (row) => String(row.data.bankName ?? ""), render: (row) => dash(row.data.bankName) }];
     case "tag": return [{
-      label: "Name", render: (row) => <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+      label: "Name", sortValue: (row) => row.name, render: (row) => <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
         <span aria-hidden="true" style={{ width: 12, height: 12, borderRadius: 999, background: String(row.data.color ?? "#64748b") }} />
         <strong>{row.name}</strong>
       </span>,
     }];
-    case "custom-field": return [{ label: "Label", render: (row) => <strong>{row.name}</strong> },
-      { label: "Key", render: (row) => <code>{dash(row.code)}</code> },
-      { label: "Field type", render: (row) => CUSTOM_FIELD_LABELS[row.data.fieldType as keyof typeof CUSTOM_FIELD_LABELS] ?? dash(row.data.fieldType) },
-      { label: "Options", render: (row) => (Array.isArray(row.data.options) && row.data.options.length ? row.data.options.join(", ") : "—") },
-      { label: "Required", render: (row) => (row.data.required === true ? "Yes" : "No") }];
-    case "number-format": return [name, { label: "Document type", render: (row) => documentTypeLabel(row.data.documentType) },
-      { label: "Example", render: (row) => numberPreview(String(row.data.prefix ?? ""), Number(row.data.padding)) || "—" }];
-    default: return [name, code, { label: "Description", render: (row) => dash(row.description) }];
+    case "custom-field": return [{ label: "Label", sortValue: (row) => row.name, render: (row) => <strong>{row.name}</strong> },
+      { label: "Key", sortValue: (row) => row.code, render: (row) => <code>{dash(row.code)}</code> },
+      { label: "Field type", sortValue: (row) => CUSTOM_FIELD_LABELS[row.data.fieldType as keyof typeof CUSTOM_FIELD_LABELS] ?? String(row.data.fieldType ?? ""), render: (row) => CUSTOM_FIELD_LABELS[row.data.fieldType as keyof typeof CUSTOM_FIELD_LABELS] ?? dash(row.data.fieldType) },
+      { label: "Options", sortValue: (row) => (Array.isArray(row.data.options) ? row.data.options.join(", ") : ""), render: (row) => (Array.isArray(row.data.options) && row.data.options.length ? row.data.options.join(", ") : "—") },
+      { label: "Required", sortValue: (row) => (row.data.required === true ? "Yes" : "No"), render: (row) => (row.data.required === true ? "Yes" : "No") }];
+    case "number-format": return [name, { label: "Document type", sortValue: (row) => documentTypeLabel(row.data.documentType), render: (row) => documentTypeLabel(row.data.documentType) },
+      { label: "Example", sortValue: (row) => numberPreview(String(row.data.prefix ?? ""), Number(row.data.padding)), render: (row) => numberPreview(String(row.data.prefix ?? ""), Number(row.data.padding)) || "—" }];
+    default: return [name, code, { label: "Description", sortValue: (row) => row.description, render: (row) => dash(row.description) }];
   }
 }
 

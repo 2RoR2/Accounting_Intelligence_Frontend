@@ -1,5 +1,6 @@
 "use client";
 
+import { LIST_PAGE_SIZES, sortNumber } from "@/components/common/ui/data-table-model";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -69,23 +70,23 @@ function ContactList({ user, base }: { user: User; base: string }) {
       </form>
       {loading ? <LoadingState variant="table" />
         : error || !data ? <ErrorState message={error || "Unable to load contacts."} retry={refresh} />
-          : <DataTable rows={rows} rowKey={(row) => row.id}
+          : <DataTable pageSizes={LIST_PAGE_SIZES} rows={rows} rowKey={(row) => row.id}
             emptyMessage={appliedSearch || data.length
               ? "No contacts match this view. Change the search or contact type, or select Show inactive."
               : "No contacts yet. Select New contact to add a customer, supplier or employee."}
             columns={[
-              { label: "Name", render: (row) => <Link className="text-link" href={`${base}/contacts/${encodeURIComponent(row.id)}`}>{row.legalName}</Link> },
-              { label: "Type", render: (row) => <span className="badge neutral"><span className="badge-dot" />{kindLabel(row.kind)}</span> },
-              { label: "Code", render: (row) => row.code || "—" },
+              { label: "Name", sortValue: (row) => row.legalName, render: (row) => <Link className="text-link" href={`${base}/contacts/${encodeURIComponent(row.id)}`}>{row.legalName}</Link> },
+              { label: "Type", sortValue: (row) => kindLabel(row.kind), render: (row) => <span className="badge neutral"><span className="badge-dot" />{kindLabel(row.kind)}</span> },
+              { label: "Code", sortValue: (row) => row.code, render: (row) => row.code || "—" },
               // Open items only (unpaid approved invoices and bills): a customer owes us, we owe a supplier.
-              { label: "Open balance", render: (row) => { const balance = balanceOf.get(row.id);
+              { label: "Open balance", sortValue: (row) => { const balance = balanceOf.get(row.id); return sortNumber(row.kind === "customer" ? balance?.receivable : balance?.payable); }, render: (row) => { const balance = balanceOf.get(row.id);
                 if (!balance) return "—";
                 const amount = row.kind === "customer" ? balance.receivable : balance.payable;
                 return <>{money(amount)}<small> {row.kind === "customer" ? "owed by customer" : "owed to supplier"}</small>{Number(balance.overdue) > 0 && <small className="fail-text"> · {money(balance.overdue)} overdue</small>}</>; } },
-              { label: "Registration no.", render: (row) => row.registrationNumber || "—" },
-              { label: "Email", render: (row) => row.email || "—" },
-              { label: "Phone", render: (row) => row.phone || "—" },
-              { label: "Status", render: (row) => <span className={`badge ${row.isActive ? "green" : "neutral"}`}><span className="badge-dot" />{row.isActive ? "Active" : "Inactive"}</span> },
+              { label: "Registration no.", sortValue: (row) => row.registrationNumber, render: (row) => row.registrationNumber || "—" },
+              { label: "Email", sortValue: (row) => row.email, render: (row) => row.email || "—" },
+              { label: "Phone", sortValue: (row) => row.phone, render: (row) => row.phone || "—" },
+              { label: "Status", sortValue: (row) => (row.isActive ? "Active" : "Inactive"), render: (row) => <span className={`badge ${row.isActive ? "green" : "neutral"}`}><span className="badge-dot" />{row.isActive ? "Active" : "Inactive"}</span> },
             ]} />}
     </Panel>
     {creating && <NewContactModal base={base} initialKind={tab === "all" ? "customer" : tab} onClose={() => setCreating(false)} />}

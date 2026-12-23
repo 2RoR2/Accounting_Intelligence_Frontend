@@ -2590,6 +2590,17 @@ tbody tr:last-child td {
   gap: 10px;
 }
 
+/* UI-10: at 375 px the pager wraps; it used to squeeze the "Rows per page" box until its number was cut off. */
+.pagination,
+.pagination > div {
+  flex-wrap: wrap;
+}
+
+.pagination label,
+.pagination select {
+  flex: none;
+}
+
 .pagination button {
   display: grid;
   place-items: center;
