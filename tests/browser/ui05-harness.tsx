@@ -6,7 +6,12 @@ import { createRoot } from "react-dom/client";
 import { DataTable, money, type Column } from "../../src/components/common/ui";
 
 type Row = { id: string; number: string; party: string; amount: number; due: string | null };
-type Harness = { acted: string[][]; setDensity: (density: "comfortable" | "compact") => void };
+type Harness = {
+  acted: string[][];
+  setDensity: (density: "comfortable" | "compact") => void;
+  /** Names that arrive after the first render, by party: the Customer column shows and sorts by them. */
+  setNames: (names: Record<string, string>) => void;
+};
 declare global {
   interface Window {
     ui05: Harness;
@@ -27,9 +32,9 @@ const ROWS: Row[] = Array.from({ length: 500 }, (_, index) => {
 });
 const LIMIT = 100;
 
-const columns: Column<Row>[] = [
+const columnsFor = (names: Record<string, string>): Column<Row>[] => [
   { label: "Invoice", render: (row) => row.number, sortValue: (row) => row.number },
-  { label: "Customer", render: (row) => row.party, sortValue: (row) => row.party },
+  { label: "Customer", render: (row) => names[row.party] ?? row.party, sortValue: (row) => names[row.party] ?? row.party },
   { label: "Due", render: (row) => row.due ?? "—", sortValue: (row) => row.due },
   { label: "Amount", render: (row) => money(row.amount), sortValue: (row) => row.amount },
 ];
@@ -38,7 +43,9 @@ function Page() {
   const [filter, setFilter] = React.useState("");
   const [density, setDensity] = React.useState<"comfortable" | "compact">("comfortable");
   const [picked, setPicked] = React.useState<string[]>([]);
+  const [names, setNames] = React.useState<Record<string, string>>({});
   window.ui05.setDensity = setDensity;
+  window.ui05.setNames = setNames;
   const rows = ROWS.filter((row) => !filter || row.party.toLowerCase().includes(filter.toLowerCase()));
   // As the app's useBulkSelection does: picks outside the shown rows drop out; "all" is the first 100 shown.
   const shown = new Set(rows.map((row) => row.id));
@@ -53,7 +60,7 @@ function Page() {
           Customer filter <input value={filter} onChange={(event) => setFilter(event.target.value)} />
         </label>
         <DataTable
-          columns={columns}
+          columns={columnsFor(names)}
           rows={rows}
           rowKey={(row) => row.id}
           pageSizes={[8, 25, 50, 100]}
@@ -80,7 +87,7 @@ function Page() {
   );
 }
 
-window.ui05 = { acted: [], setDensity: () => {} };
+window.ui05 = { acted: [], setDensity: () => {}, setNames: () => {} };
 // With html[data-shell] set ("light" or "dark"), the page sits in the app shell class the old CSS scopes rules to.
 const shell = document.documentElement.dataset.shell;
 const page = shell === undefined ? <Page /> : <div className={`app-shell${shell === "dark" ? " theme-dark" : ""}`}><Page /></div>;

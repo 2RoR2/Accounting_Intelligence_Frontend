@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import React, { createElement } from "react";
+import React, { createElement, useState } from "react";
 import { DataTable, type Column } from "../src/components/common/ui";
 import {
   DEFAULT_PAGE_SIZE,
@@ -66,6 +66,23 @@ test("column definitions follow the labels and the sortable columns, not the ren
   assert.equal(accessor(rows[0]), "Synthetic 1");
   assert.equal(empty.accessorFn({}), undefined);
   assert.equal(empty.sortUndefined, "last");
+});
+
+test("cells use the render functions of the latest render, not the first", () => {
+  // DataTable is called as a function, so its hooks belong to Page. Setting state while Page renders makes React
+  // render it again with the same refs and memos, as a browser re-render does, and only the last output is kept.
+  function Page() {
+    const [names, setNames] = useState<Record<string, string>>({});
+    if (!names.r1) setNames({ r1: "Loaded later" });
+    return DataTable<Row>({
+      columns: [{ label: "Name", render: (row) => names[row.id] ?? "Not loaded" }],
+      rows: rows.slice(0, 1),
+      rowKey: (row) => row.id,
+    });
+  }
+  const page = renderToStaticMarkup(createElement(Page));
+  assert.match(page, /<td>Loaded later<\/td>/);
+  assert.doesNotMatch(page, /Not loaded/);
 });
 
 test("the fade arms only when the set of rows changes, and covers ten rows", () => {
