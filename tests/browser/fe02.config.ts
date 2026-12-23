@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import base from "../../playwright.config";
 
-// FE-02: fe02.spec.ts against a production build on port 3102, with the backend faked inside the page: no backend or
+// FE-02: fe02.spec.ts and fe02-payee.spec.ts against a production build on port 3102, with the backend faked inside the page: no backend or
 // database is needed.
 //
 //   npx playwright test -c tests/browser/fe02.config.ts
@@ -14,7 +14,7 @@ const external = process.env.FE02_BASE_URL;
 export default defineConfig({
   ...base,
   testDir: ".",
-  testMatch: /fe02\.spec\.ts/,
+  testMatch: /fe02(-payee)?\.spec\.ts/,
   testIgnore: [],
   timeout: 180_000,
   workers: 1,

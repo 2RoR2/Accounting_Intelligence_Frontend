@@ -74,6 +74,7 @@ import { ReviewSource } from "./review/source-pages";
 import { AddMissingInfo, BlockingChecksNotice, DueDateHelper } from "./review/review-extras";
 import { addableFields, approvalBlockers, blockingFields, keyFieldsPresent, reviewNoticeChecks } from "./review/key-fields";
 import { useReviewQueue } from "./review/use-review-queue";
+import { PayeeHold } from "./review/payee-hold";
 import { PostingPreviewPanel } from "./review/posting-preview";
 import { AccountSuggestionPanel } from "./review/account-suggestion";
 import { ApproveAnywayDialog, ShieldChip, ShieldPanel, hasFraudWarnings, useFraudShield } from "@/features/common/inbox/shield";
@@ -903,6 +904,9 @@ function DocumentReviewPage({
                   {hasFraudWarnings(shield) && <div className="review-fraud-line" role="status"><AlertTriangle size={16} aria-hidden="true" />
                     {shield.flags.length} fraud {shield.flags.length === 1 ? "warning" : "warnings"} on this document.
                     <button type="button" className="text-link" onClick={() => setShieldOpen(true)}>View flags</button></div>}
+                  {/* SEC-06: a bill whose bank account changed is held by the server until someone has phoned the supplier. */}
+                  {!receivable && !setAside && (user.role === "LOCAL_ADMIN" || user.role === "ACCOUNTANT") &&
+                    <PayeeHold documentId={documentId} revision={revision} version={failure ? 1 : 0} onStale={refresh} />}
                   <div className="review-pane-head">
                     <div className="review-form-title-row"><span>{kind === "UNKNOWN" ? "Unknown / Needs Review" : documentKindLabel(kind) + " fields"}</span><small>{allFieldCount} fields · revision {extraction.contentRevision ?? "—"}
                       {canChooseType && <> · <TypePicker canChoose={canChooseType} needsType={needsType} state={typeMenu} onEvent={onTypeMenu} current={chosenKind} busy={busy} onChoose={chooseTypeInline}
