@@ -4,8 +4,9 @@ import type { User } from "@/types";
 import { DataTable, ErrorState, Field, Modal, Panel, type Column } from "@/components/common/ui";
 import { laneName, tierLabel } from "@/features/common/agents/agent-words";
 import type { StopRequest } from "@/features/common/agents/pause-control";
+import { useFreshCode } from "@/features/common/agents/step-up";
 import {
-  changedSettings, failureOutcome, figureLines, laneLimitText, laneSampleText, laneState, needsNote, pauses, receiptTypes,
+  changedSettings, failureOutcome, FreshCodeCancelled, figureLines, laneLimitText, laneSampleText, laneState, needsNote, pauses, receiptTypes,
   SETTING_FIELDS, settingsErrors, settingsForm, stopTarget, stopTargetName, unconfirmsLanes, type SettingKey,
 } from "@/features/common/agents/supervision-logic";
 import { useResource } from "@/features/common/hooks/use-resource";
@@ -71,12 +72,13 @@ function evidenceText(lane: PolicyLane, report: ShadowReport | undefined): strin
   return `${row.agreed} of ${row.decided} agreed${row.meetsThreshold ? ", enough evidence" : ", not enough yet"}`;
 }
 
-/** Saves once, whatever is clicked, and reads the server again after a refusal or a lost answer. */
+/** Saves once, whatever is clicked, asks for a fresh code when the server wants one (RBAC-05), and reads the server again after a refusal or a lost answer. */
 function useSave({ onChanged, onMessage }: Pick<Props, "onChanged" | "onMessage">) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const sending = useRef(false);
   const alive = useRef(true);
+  const freshCode = useFreshCode();
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   async function save(work: () => Promise<unknown>, done: string): Promise<boolean> {
     if (sending.current) return false;
@@ -84,13 +86,13 @@ function useSave({ onChanged, onMessage }: Pick<Props, "onChanged" | "onMessage"
     setBusy(true);
     setFailure("");
     try {
-      await work();
+      await freshCode.run(work);
       onMessage(done);
       await onChanged();
       return true;
     } catch (error) {
       const outcome = failureOutcome(error);
-      await onChanged();
+      if (!(error instanceof FreshCodeCancelled)) await onChanged();
       // A changed version remounts the form, so a save that did go through shows its stored figures.
       if (alive.current) setFailure(outcome.message);
       else onMessage("The settings were read again. Check them before you change anything.");
@@ -100,14 +102,14 @@ function useSave({ onChanged, onMessage }: Pick<Props, "onChanged" | "onMessage"
       if (alive.current) setBusy(false);
     }
   }
-  return { busy, failure, save };
+  return { busy, failure, save, codeDialog: freshCode.dialog };
 }
 
 function LaneDialog({ lane, report, onClose, ...props }: Props & { lane: PolicyLane; report: ShadowReport | undefined; onClose: () => void }) {
   const [mode, setMode] = useState<LaneMode>(lane.mode);
   const [note, setNote] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const { busy, failure, save } = useSave(props);
+  const { busy, failure, save, codeDialog } = useSave(props);
   // A live lane whose figures changed is confirmed again at the new ones.
   const again = lane.mode === "live" && (lane.why === "unconfirmed" || lane.why === "owner_left");
   const same = mode === lane.mode && !again;
@@ -116,7 +118,7 @@ function LaneDialog({ lane, report, onClose, ...props }: Props & { lane: PolicyL
     if (same || (mode === "live" && !confirmed)) return;
     if (await save(() => setLaneMode(lane, mode, note), `${laneName(lane.name)}: ${MODES[mode].toLowerCase()}.`)) onClose();
   }
-  return (
+  return <>
     <Modal title={laneName(lane.name)} onClose={onClose} closeDisabled={busy}>
       <form className="panel-body" onSubmit={submit} noValidate>
         <p>{lane.description}</p>
@@ -143,7 +145,8 @@ function LaneDialog({ lane, report, onClose, ...props }: Props & { lane: PolicyL
         </div>
       </form>
     </Modal>
-  );
+    {codeDialog}
+  </>;
 }
 
 function SettingsPanel({ policy, admin, ...props }: Props & { admin: boolean }) {
@@ -151,7 +154,7 @@ function SettingsPanel({ policy, admin, ...props }: Props & { admin: boolean }) 
   const [form, setForm] = useState(() => settingsForm(saved));
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
-  const { busy, failure, save } = useSave(props);
+  const { busy, failure, save, codeDialog } = useSave(props);
   const errors = settingsErrors(form);
   const invalid = Object.keys(errors).length > 0;
   const changes = invalid ? {} : changedSettings(form, saved);
@@ -164,7 +167,7 @@ function SettingsPanel({ policy, admin, ...props }: Props & { admin: boolean }) 
     if (invalid || !changed || noteMissing) return;
     await save(() => savePolicySettings(changes, note), "Settings saved.");
   }
-  return (
+  return <>
     <Panel title="Limits and checks" subtitle="One set of figures for the whole company. A lane is confirmed at these figures.">
       <form className="panel-body" onSubmit={submit} noValidate>
         {SETTING_FIELDS.map((group) => <fieldset key={group.title} className="agents-group" disabled={!admin || busy}>
@@ -195,14 +198,15 @@ function SettingsPanel({ policy, admin, ...props }: Props & { admin: boolean }) 
         </div>}
       </form>
     </Panel>
-  );
+    {codeDialog}
+  </>;
 }
 
 function TwoPeoplePanel({ policy, admin, ...props }: Props & { admin: boolean }) {
   const [amount, setAmount] = useState(policy.twoPeopleAbove ?? "");
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
-  const { busy, failure, save } = useSave(props);
+  const { busy, failure, save, codeDialog } = useSave(props);
   const value = amount.trim();
   const valid = value === "" || (/^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0);
   const changed = value !== (policy.twoPeopleAbove ?? "");
@@ -214,7 +218,7 @@ function TwoPeoplePanel({ policy, admin, ...props }: Props & { admin: boolean })
     if (!valid || !changed || noteMissing) return;
     await save(() => setTwoPeopleAbove(value || null, note), value ? `Two people above ${formatMoney(value)}.` : "The two-people rule is off.");
   }
-  return (
+  return <>
     <Panel title="Two people" subtitle="From this amount no lane acts by itself. It is the same amount as the approval limit in Validation rules.">
       <form className="panel-body" onSubmit={submit} noValidate>
         <fieldset className="agents-group" disabled={!admin || busy}><div className="agents-form">
@@ -227,5 +231,6 @@ function TwoPeoplePanel({ policy, admin, ...props }: Props & { admin: boolean })
         {admin && <div className="agents-decide"><button type="submit" className="btn primary" disabled={busy || !changed}>{busy ? "Saving…" : "Save amount"}</button></div>}
       </form>
     </Panel>
-  );
+    {codeDialog}
+  </>;
 }

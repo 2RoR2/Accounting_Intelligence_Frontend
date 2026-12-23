@@ -190,6 +190,9 @@ export const setLaneMode = (lane: PolicyLane, mode: LaneMode, note: string) =>
   put<unknown>(`${POLICY}/lanes/${encodeURIComponent(lane.name)}`, { mode, ...(mode === "live" ? { confirm: lane.figures } : {}), note: noteOf(note) });
 export const setTwoPeopleAbove = (amount: string | null, note: string) => put<unknown>(`${POLICY}/two-people`, { amount, note: noteOf(note) });
 
+/** RBAC-05 (round 16): proves a fresh authenticator code for this session. Sent once; it is never retried or stored. */
+export const sendStepUpCode = (code: string) => post<{ verifiedUntil: string }>("/api/auth/step-up", { code });
+
 export type StopTarget = { kind: "company" } | { kind: "lane"; name: string } | { kind: "agent"; name: string };
 const stopPath = (target: StopTarget) => target.kind === "company" ? `${POLICY}/stop` : `${POLICY}/${target.kind}s/${encodeURIComponent(target.name)}`;
 /** Sets the stop switch or a pause. Set already: the first reason stays and the answer says `alreadyPaused`. */

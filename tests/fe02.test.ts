@@ -8,10 +8,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   approveAgentAction, closeReviewBatch, markBatchItem, normaliseBatchList, normalisePolicy, rejectAgentAction, resumeAutomation,
-  savePolicySettings, setLaneMode, setTwoPeopleAbove, stopAutomation, type AgentPolicy, type BatchView, type PolicyLane,
+  savePolicySettings, sendStepUpCode, setLaneMode, setTwoPeopleAbove, stopAutomation, type AgentPolicy, type BatchView, type PolicyLane,
 } from "../src/lib/api/agent-supervision.service";
 import type { AgentAction } from "../src/lib/api/agents.service";
 import { ApiError } from "../src/lib/api/client";
+import { getSupportState, noteSupportRefusal } from "../src/lib/api/support.service";
 import { getScannedPostPreview } from "../src/lib/api/erp.service";
 import * as rules from "../src/features/common/agents/supervision-logic";
 import { reasonText } from "../src/features/common/agents/agent-words";
@@ -162,6 +163,44 @@ test("a receipt is paid from an active asset or liability account that is not a 
   assert.deepEqual(paidFromAccounts(chart.map((account) => ({ ...account, isActive: false })), posting), []);
   assert.equal((await sent(() => getScannedPostPreview("r1")))[0].url, "/api/erp/scanned/r1/post-preview");
   assert.equal((await sent(() => getScannedPostPreview("r1", "acc 1")))[0].url, "/api/erp/scanned/r1/post-preview?paidFromAccountId=acc+1");
+});
+
+const stepUp = (code: string, status = 403) => new ApiError("synthetic", status, { code });
+test("RBAC-05: a change is repeated once, only after a code the server took", async () => {
+  const run = async (answers: unknown[], given = true) => {
+    let runs = 0, asked = 0;
+    const result = await rules.withFreshCode(async () => { const next = answers[runs++]; if (next instanceof Error) throw next; return next; },
+      async () => { asked += 1; return given; }).catch((error: unknown) => error);
+    return { runs, asked, result };
+  };
+  const needed = stepUp("STEP_UP_REQUIRED");
+  assert.deepEqual(await run(["ok"]), { runs: 1, asked: 0, result: "ok" });
+  assert.deepEqual(await run([needed, "ok"]), { runs: 2, asked: 1, result: "ok" });
+  assert.deepEqual(await run([needed, needed, "ok"]), { runs: 2, asked: 1, result: needed }, "never a third time");
+  const cancelled = await run([needed, "ok"], false);
+  assert.equal(cancelled.runs, 1);
+  assert.deepEqual(rules.failureOutcome(cancelled.result), { kind: "refused", message: "Cancelled. No code was given, so nothing was changed." });
+  for (const other of [stepUp("AGENT_POLICY_ROLE"), new ApiError("late", 503), new Error("dropped")]) {
+    assert.deepEqual(await run([other, "ok"]), { runs: 1, asked: 0, result: other }, "any other failure is not repeated");
+  }
+  const lost = await run([needed, new Error("dropped")]);
+  assert.equal(rules.failureOutcome(lost.result).kind, "unknown");
+});
+
+test("RBAC-05: each refusal of a code has its own words, and the code is only ever in one request body", async () => {
+  const words = [stepUp("STEP_UP_CODE_INVALID"), stepUp("STEP_UP_NOT_ENROLLED"), stepUp("RATE_LIMITED", 429), new Error("dropped")].map(rules.codeProblem);
+  assert.equal(new Set(words).size, 4);
+  const calls = await sent(() => sendStepUpCode("123456"), () => Response.json({ detail: { code: "STEP_UP_CODE_INVALID", message: "No." } }, { status: 403 }));
+  assert.deepEqual(calls, [{ method: "POST", url: "/api/auth/step-up", body: { code: "123456" } }], "a refused code is not sent twice");
+  assert.doesNotMatch(readFileSync("src/features/common/agents/step-up.tsx", "utf8"), /console\.|localStorage|sessionStorage|one-time-code/);
+});
+
+test("the support session ignores the fresh-code refusals", () => {
+  const before = getSupportState();
+  for (const code of ["STEP_UP_REQUIRED", "STEP_UP_CODE_INVALID", "STEP_UP_NOT_ENROLLED"]) noteSupportRefusal(code);
+  assert.equal(getSupportState(), before);
+  noteSupportRefusal("SUPPORT_SESSION_REQUIRED");
+  assert.equal(getSupportState().refusals, before.refusals + 1, "its own code still counts");
 });
 
 test("what the server cannot store has no control, and an accountant is offered no resume", () => {

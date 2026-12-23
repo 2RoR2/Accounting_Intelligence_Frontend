@@ -36,10 +36,38 @@ const REFUSALS: Record<string, string> = {
   AGENT_ACTION_ALREADY_DECIDED: "Someone has already decided this proposal.",
   AGENT_ACTION_PLAN_CHANGED: "Not approved. The document or its journal changed after this was proposed, so what you see is out of date.",
   AGENT_ACTION_OWN_PROPOSAL: "Not approved. You cannot decide your own proposal.",
+  STEP_UP_REQUIRED: "Not saved. The server asked for another authenticator code. Nothing was changed. Save again to try once more.",
   AGENT_ACTION_SHADOW: "This is a record of what an agent would have done. It cannot be decided.",
 };
+export class FreshCodeCancelled extends Error {
+  constructor() { super("Cancelled. No code was given, so nothing was changed."); }
+}
+/**
+ * RBAC-05: runs a change; when the server refuses it for want of a fresh code, asks for one and runs it once more, only
+ * after the server took the code. A second refusal is an ordinary one. Any other failure is never repeated.
+ */
+export async function withFreshCode<T>(work: () => Promise<T>, ask: () => Promise<boolean>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 403 || errorCode(error) !== "STEP_UP_REQUIRED") throw error;
+  }
+  if (!await ask()) throw new FreshCodeCancelled();
+  return work();
+}
+/** Why the code itself was not taken. The change waits in every case. */
+export function codeProblem(error: unknown): string {
+  if (isUnknownOutcome(error)) return "The answer did not arrive. Nothing was changed. Try again with the next code.";
+  if ((error as ApiError).status === 429) return "Too many tries. Nothing was changed. Wait a few minutes, then use a new code.";
+  const code = errorCode(error);
+  if (code === "STEP_UP_CODE_INVALID") return "That code is wrong or was already used. Wait for the next one.";
+  if (code === "STEP_UP_NOT_ENROLLED") return "Your account has no authenticator app, so this change cannot be confirmed. Set one up, then try again.";
+  return (error as Error).message;
+}
+
 /** What to say after a refused or lost request. The server's own words are the fallback. */
 export function failureOutcome(error: unknown): Outcome {
+  if (error instanceof FreshCodeCancelled) return { kind: "refused", message: error.message };
   if (isUnknownOutcome(error)) return { kind: "unknown", message: UNKNOWN };
   const code = errorCode(error);
   return {

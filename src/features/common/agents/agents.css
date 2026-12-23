@@ -55,6 +55,7 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  .agents-code > p { margin: 0 0 14px; }
   .agents-legend { display: grid; gap: 4px; margin: 0 0 12px; padding-left: 18px; color: var(--color-ink-muted); font-size: var(--text-sm); }
   .agents-legend strong { color: var(--color-ink); }
 

@@ -110,6 +110,8 @@ export class AgentServer {
   runs = 0;
   receiptPosted = false;
   calls: Call[] = [];
+  /** RBAC-05 (round 16) as agreed, not a backend that exists: off, a proof is needed, or it was given. */
+  stepUp: "off" | "needed" | "given" = "off";
   constructor(private role: "LOCAL_ADMIN" | "ACCOUNTANT", private userId: string) {}
 
   writes = () => this.calls.filter((call) => call.method !== "GET");
@@ -125,8 +127,13 @@ export class AgentServer {
     counts: { posted: 41, risk: 5, random: 7, rest: 29, value: "15230.40" } });
 
   answer(method: string, path: string, query: URLSearchParams, body: Json | null): Reply | undefined {
-    const watched = path.startsWith("/api/agents") || path.startsWith("/api/erp/scanned");
+    const watched = path.startsWith("/api/agents") || path === "/api/auth/step-up" || path.startsWith("/api/erp/scanned");
     if (watched) this.calls.push({ method, path, body });
+    if (path === "/api/auth/step-up") {
+      if (body?.code !== "123456") return refuse(403, "STEP_UP_CODE_INVALID", "The code is not valid.");
+      this.stepUp = "given";
+      return { json: { verifiedUntil: "2026-12-15T01:35:00Z" } };
+    }
     const decide = /^\/api\/agents\/actions\/([^/]+)\/(approve|reject)$/.exec(path);
     if (decide) {
       const action = this.actions.find((item) => item.id === decide[1]);
@@ -189,6 +196,7 @@ export class AgentServer {
     if (pause) { stops.lanes.push(pause[1]); stops.details.push(row(pause[1])); lanes.find((lane) => lane.name === pause[1])!.paused = true; return { json: { paused: true } }; }
     if (!this.admin()) return refuse(403, "AGENT_POLICY_ROLE", "Only a local administrator can do this.");
     if (path.endsWith("/stop/lift")) { stops.company = false; stops.details = stops.details.filter((stop) => stop.key !== "*"); return { json: { paused: false } }; }
+    if (method === "PUT" && this.stepUp === "needed") return refuse(403, "STEP_UP_REQUIRED", "Confirm with your authenticator code.");
     if (path.endsWith("/policy/settings")) { Object.assign(this.policy.settings as Json, body?.settings); this.policy.version = Number(this.policy.version) + 1; return { json: this.policy }; }
     const lane = lanes.find((item) => path.endsWith(`/lanes/${item.name}`));
     if (lane) { Object.assign(lane, { mode: body?.mode, why: body?.mode === "live" ? null : body?.mode, on: body?.mode === "live" }); return { json: this.policy }; }

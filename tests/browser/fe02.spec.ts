@@ -216,6 +216,46 @@ test.describe("behaviour", () => {
     expect(lane.body).toEqual({ mode: "live", confirm: { limit: "1000.00", dailyCapItems: 20, dailyCapValue: "5000.00", sampleOneIn: 10, startSampleOneIn: 5, startItems: 50 }, note: null });
   });
 
+  test("RBAC-05: a change waits for a fresh code, a cancel changes nothing, and the change is sent once more", async ({ page }) => {
+    await wide(page);
+    const server = await open(page, "LOCAL_ADMIN", "agents?tab=settings");
+    server.stepUp = "needed";
+    await page.getByLabel("Most for one item (RM)").fill("1500", { timeout: 60_000 });
+    await page.getByRole("button", { name: "Save settings" }).click();
+    const prompt = page.getByRole("dialog", { name: "Confirm it is you" });
+    const code = prompt.getByLabel("Authenticator code");
+    await expect(code).toBeFocused();
+    await expect(code).toHaveValue("");
+    await prompt.getByRole("button", { name: "Cancel" }).click();
+    await expect(agents(page)).toContainText("Cancelled. No code was given, so nothing was changed.");
+    await expect(page.getByLabel("Most for one item (RM)"), "the typed figure stays").toHaveValue("1500");
+    expect(server.writes().map((call) => call.path)).toEqual(["/api/agents/policy/settings"]);
+
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await code.fill("000000");
+    await code.press("Enter");
+    await expect(prompt).toContainText("That code is wrong or was already used.");
+    await expect(code, "a used code is not kept").toHaveValue("");
+    await code.fill("123456");
+    await prompt.getByRole("button", { name: "Confirm" }).dblclick();
+    await expect(prompt).toBeHidden();
+    await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
+    expect(server.writes().slice(1).map((call) => call.path)).toEqual(["/api/agents/policy/settings", "/api/auth/step-up", "/api/auth/step-up", "/api/agents/policy/settings"]);
+    expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href]))).not.toContain("123456");
+
+    // Over the lane's own dialog too.
+    server.stepUp = "needed";
+    await page.getByRole("button", { name: "Change Bills from a supplier at level" }).click();
+    const lane = page.getByRole("dialog", { name: "Bills from a supplier at level" });
+    await lane.getByRole("radio", { name: /^Live/ }).check();
+    await lane.getByRole("checkbox").check();
+    await lane.getByRole("button", { name: "Switch the lane on" }).click();
+    await code.fill("123456");
+    await prompt.getByRole("button", { name: "Confirm" }).click();
+    await expect(lane).toBeHidden();
+    expect(server.writes().filter((call) => call.path.includes("/lanes/"))).toHaveLength(2);
+  });
+
   test("a receipt is posted once, with the account it was paid from", async ({ page }) => {
     await wide(page);
     const server = await open(page, "LOCAL_ADMIN", "records?posting=to-post");
@@ -260,7 +300,7 @@ test.describe("behaviour", () => {
   });
 });
 
-type Shot = { name: string; path: string; ready: string; act?: (page: Page) => Promise<void> };
+type Shot = { name: string; path: string; ready: string; act?: (page: Page, server: AgentServer) => Promise<void> };
 const SCREENS: Shot[] = [
   { name: "needs", path: "agents", ready: ".agents-page table tbody tr" },
   { name: "approve", path: "agents?tab=approve", ready: ".agents-page table tbody tr" },
@@ -268,6 +308,12 @@ const SCREENS: Shot[] = [
   { name: "batch", path: "agents?tab=batch", ready: ".agents-item", act: async (page) => { await page.locator(".agents-item").first().click(); await expect(page.locator(".review-page-canvas canvas")).toBeVisible(); } },
   { name: "settings", path: "agents?tab=settings", ready: ".agents-form" },
   { name: "pause", path: "agents", ready: ".agents-page table tbody tr", act: async (page) => { await page.getByRole("button", { name: "Pause all automatic actions" }).click(); await expect(page.getByRole("dialog")).toBeVisible(); } },
+  { name: "code", path: "agents?tab=settings", ready: ".agents-form", act: async (page, server) => {
+    server.stepUp = "needed";
+    await page.getByLabel("Most for one item (RM)").fill("1500");
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByLabel("Authenticator code")).toBeFocused();
+  } },
   { name: "receipt", path: "records?kind=receipt", ready: ".row-actions", act: async (page) => {
     await page.getByRole("button", { name: "Post receipt" }).first().click();
     await page.getByLabel("Paid from").selectOption({ label: "1000 Cash in hand" });
@@ -281,12 +327,12 @@ test.describe("axe and width", () => {
       await page.setViewportSize(size);
       await page.emulateMedia({ reducedMotion: "reduce" });
       for (const screen of SCREENS) {
-        await open(page, "LOCAL_ADMIN", screen.path, { theme });
+        const server = await open(page, "LOCAL_ADMIN", screen.path, { theme });
         await expect(page.locator(screen.ready).first()).toBeVisible({ timeout: 60_000 });
-        await screen.act?.(page);
+        await screen.act?.(page, server);
         await page.waitForLoadState("networkidle");
         const builder = new AxeBuilder({ page }).exclude(".pagination").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
-        const scan = await builder.include(["pause", "receipt"].includes(screen.name) ? "dialog" : ".agents-page").analyze();
+        const scan = await builder.include(["pause", "receipt", "code"].includes(screen.name) ? "dialog" : ".agents-page").analyze();
         expect.soft(scan.violations.map((item) => `${item.id}: ${item.nodes.map((node) => node.target.join(" ")).join(", ")}`), screen.name).toEqual([]);
         expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${screen.name}: no sideways scroll`).toBeLessThanOrEqual(1);
         const overlapping = await page.locator(".agents-tabs button").evaluateAll((tabs) => tabs.filter((tab) => tab.scrollWidth > tab.clientWidth + 1).length);
@@ -309,12 +355,12 @@ test.describe("pictures", () => {
       mkdirSync("docs/screenshots/fe02", { recursive: true });
       for (const screen of screens) {
         await page.setViewportSize(size);
-        await open(page, "LOCAL_ADMIN", screen.path, { theme });
+        const server = await open(page, "LOCAL_ADMIN", screen.path, { theme });
         await expect(page.locator(screen.ready).first()).toBeVisible({ timeout: 60_000 });
-        await screen.act?.(page);
+        await screen.act?.(page, server);
         await page.waitForLoadState("networkidle");
         // A window tall enough for all of it, so the sticky top bar is in one place only; a dialog keeps the screen's size.
-        if (!["pause", "receipt"].includes(screen.name)) await page.setViewportSize({ width: size.width, height: await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 3000)) });
+        if (!["pause", "receipt", "code"].includes(screen.name)) await page.setViewportSize({ width: size.width, height: await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 3000)) });
         await page.waitForTimeout(900);
         await page.screenshot({ path: `docs/screenshots/fe02/${when}-${screen.name}-${size.width}-${theme}.png` });
       }
