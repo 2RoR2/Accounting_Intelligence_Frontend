@@ -66,6 +66,7 @@ import {
   getDocumentComments,
   saveDocumentDraft,
   submitDocumentReview,
+  DEFAULT_SUBMIT_NOTE,
   type DocumentComment,
 } from "@/lib/api/workflow.service";
 import type { KeyboardEvent } from "react";
@@ -765,7 +766,7 @@ function DocumentReviewPage({
         setFailure(`Not submitted: ${left.join(", ")} ${left.length === 1 ? "has" : "have"} unsaved changes. Save, then press Ctrl+Enter again.`);
         return;
       }
-      await submitDocumentReview(documentId, "submitted", note || "Ready for approval", revisionToSubmit(reviewed, savedRevisions));
+      await submitDocumentReview(documentId, "submitted", note || DEFAULT_SUBMIT_NOTE, revisionToSubmit(reviewed, savedRevisions));
       const following = nextAfterSubmit(queue, await reloadQueue(), documentId);
       if (following) { router.push(`${base}/documents/${encodeURIComponent(following)}`); return; }
       await refresh();

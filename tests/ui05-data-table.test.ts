@@ -164,3 +164,16 @@ test("the row fade uses @starting-style classes, the duration token and stops wi
   // Money is never moved by anything else: only rows that enter after a filter get the class.
   assert.match(source, /fade\.current && rowIndex < FADE_ROWS/);
 });
+
+test("UI-10: a row may carry content under it, across the whole table, and only when there is some", () => {
+  const out = html({ rowBelow: (row) => (row.id === "r2" ? "Under the second row" : null) });
+  assert.equal(out.split("data-row-below").length - 1, 1);
+  assert.match(out, /<tr data-row-below="true"><td colSpan="2">Under the second row<\/td><\/tr>/i);
+});
+
+test("UI-10: a column's class is on its header and cells, so a phone can leave it out; the table takes a class too", () => {
+  const out = html({ columns: [{ ...columns[0], className: "max-sm:hidden" }, columns[1]], className: "approval-table" });
+  assert.match(out, /<th[^>]*class="max-sm:hidden"/);
+  assert.match(out, /<td[^>]*class="max-sm:hidden"/);
+  assert.match(out, /class="[^"]*table-scroll[^"]*approval-table/);
+});

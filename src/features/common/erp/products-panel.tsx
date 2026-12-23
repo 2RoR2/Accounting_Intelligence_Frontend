@@ -1,4 +1,5 @@
 "use client";
+import { LIST_PAGE_SIZES, sortNumber } from "@/components/common/ui/data-table-model";
 import { useState } from "react";
 import { Badge, DataTable, ErrorState, Field, LoadingState, Modal, Panel, SearchInput, money, useConfirm } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
@@ -61,17 +62,17 @@ export function ProductsPanel({ userId }: { userId: string }) {
       </label>
     </div>
     {actionError && <div className="panel-body"><div className="notice danger">{actionError}</div></div>}
-    <DataTable rows={data.products} rowKey={(row) => row.id} columns={[
-      { label: "Name", render: (row) => <strong>{row.name}</strong> },
-      { label: "SKU", render: (row) => row.sku || "—" },
-      { label: "Kind", render: (row) => PRODUCT_KIND_LABELS[row.kind] ?? row.kind },
-      { label: "Unit", render: (row) => row.unit },
-      { label: "Sale price", render: (row) => money(row.salePrice) },
-      { label: "Purchase price", render: (row) => money(row.purchasePrice) },
-      { label: "Income account", render: (row) => accountCode(row.incomeAccountId) },
-      { label: "Expense account", render: (row) => accountCode(row.expenseAccountId) },
-      { label: "Tax code", render: (row) => row.defaultTaxCode || "—" },
-      { label: "Status", render: (row) => <Badge>{row.isActive ? "ACTIVE" : "INACTIVE"}</Badge> },
+    <DataTable pageSizes={LIST_PAGE_SIZES} rows={data.products} rowKey={(row) => row.id} columns={[
+      { label: "Name", sortValue: (row) => row.name, render: (row) => <strong>{row.name}</strong> },
+      { label: "SKU", sortValue: (row) => row.sku, render: (row) => row.sku || "—" },
+      { label: "Kind", sortValue: (row) => PRODUCT_KIND_LABELS[row.kind] ?? row.kind, render: (row) => PRODUCT_KIND_LABELS[row.kind] ?? row.kind },
+      { label: "Unit", sortValue: (row) => row.unit, render: (row) => row.unit },
+      { label: "Sale price", sortValue: (row) => sortNumber(row.salePrice), render: (row) => money(row.salePrice) },
+      { label: "Purchase price", sortValue: (row) => sortNumber(row.purchasePrice), render: (row) => money(row.purchasePrice) },
+      { label: "Income account", sortValue: (row) => data.accounts.find((account) => account.id === row.incomeAccountId)?.code, render: (row) => accountCode(row.incomeAccountId) },
+      { label: "Expense account", sortValue: (row) => data.accounts.find((account) => account.id === row.expenseAccountId)?.code, render: (row) => accountCode(row.expenseAccountId) },
+      { label: "Tax code", sortValue: (row) => row.defaultTaxCode, render: (row) => row.defaultTaxCode || "—" },
+      { label: "Status", sortValue: (row) => (row.isActive ? "ACTIVE" : "INACTIVE"), render: (row) => <Badge>{row.isActive ? "ACTIVE" : "INACTIVE"}</Badge> },
       { label: "Actions", render: (row) => <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <button type="button" className="btn small" onClick={() => setEditing(row)}>Edit</button>
         {row.isActive && <button type="button" className="btn small" onClick={() => void deactivate(row)}>Deactivate</button>}

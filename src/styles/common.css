@@ -2578,7 +2578,7 @@ tbody tr:last-child td {
   align-items: center;
   justify-content: space-between;
   padding: 14px 22px;
-  color: #657793;
+  color: var(--color-ink-muted);
   font-size: var(--text-xs);
   background: #fafcff;
   border-top: 1px solid #e1ebf8;
@@ -2588,6 +2588,17 @@ tbody tr:last-child td {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* UI-10: at 375 px the pager wraps; it used to squeeze the "Rows per page" box until its number was cut off. */
+.pagination,
+.pagination > div {
+  flex-wrap: wrap;
+}
+
+.pagination label,
+.pagination select {
+  flex: none;
 }
 
 .pagination button {
@@ -10076,22 +10087,33 @@ select option { background:#fff; color:#183452; font-weight: var(--font-weight-m
   color: #cce3ff;
 }
 
-.approval-list { display:grid; gap:14px; padding:0 16px 16px; }
-.approval-card { display:grid; gap:12px; padding:16px; border:1px solid #d7e6f6; border-radius: var(--radius-container); background:#fff; }
-.approval-card header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
-.approval-card header strong { display:block; color:#16355d; }
-.approval-card header a { display:inline-flex; align-items:center; gap:6px; color:#1d6abd; font-size: var(--text-sm); }
-.approval-card dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:0; }
-.approval-card dt { color:#47709f; font-size: var(--text-xs); text-transform:uppercase; letter-spacing:.06em; }
-.approval-card dd { margin:2px 0 0; color:#16355d; font-size: var(--text-sm); }
-.approval-changes h3 { margin:0 0 8px; font-size: var(--text-sm); color:#16355d; }
-.approval-changes p { margin:0; color:#47709f; font-size: var(--text-sm); }
+.approval-toolbar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:end; padding:14px 22px; }
+.approval-document { display:flex; align-items:flex-start; gap:8px; }
+.approval-document > span { display:grid; gap:4px; justify-items:start; min-width:0; }
+.approval-document a { display:inline-flex; align-items:center; gap:6px; color:var(--color-0); }
+.approval-toggle { display:grid; place-items:center; flex:none; width:28px; height:28px; border-radius:var(--radius-control); }
+.approval-toggle[aria-expanded="true"] svg { transform:rotate(90deg); }
+.approval-phone { display:none; }
+.approval-summary { font-size: var(--text-sm); text-decoration:underline; }
+.table-scroll tbody tr:has(+ tr[data-row-below]) > td { border-bottom:0; }
+.table-scroll tr[data-row-below] > td { white-space:normal; padding-top:0; }
+.approval-under { display:grid; gap:10px; }
+.approval-under .approval-changes { display:grid; gap:8px; justify-items:start; }
+.approval-under .approval-changes ul { justify-self:stretch; }
+.approval-changes h3 { margin:0 0 8px; font-size: var(--text-sm); color:var(--color-ink); }
+.approval-changes p { margin:0; color:var(--color-ink-muted); font-size: var(--text-sm); }
 .approval-changes ul { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
-.approval-changes li { display:grid; grid-template-columns:140px 1fr 16px 1fr; gap:8px; align-items:center; padding:8px 10px; border-radius: var(--radius-container); background:#f6faff; font-size: var(--text-sm); }
-.approval-changes em { color:#1d6abd; font-style:normal; }
+.approval-changes li { display:grid; grid-template-columns:140px 1fr 16px 1fr; gap:8px; align-items:center; padding:8px 10px; border-radius: var(--radius-container); background:var(--color-surface-inset); color:var(--color-ink); font-size: var(--text-sm); }
+.approval-changes em { color:var(--color-ink-muted); font-style:normal; }
 @media (max-width:800px) {
-  .approval-card dl, .approval-changes li { grid-template-columns:1fr; }
+  .approval-changes li, .approval-toolbar { grid-template-columns:1fr; }
 }
+/* UI-10: on a phone the queue is three columns (tick, document, amount) and fits the screen. The page adds the
+   class at the width where its buttons move under each row, so the two cannot disagree. */
+.approval-phone-layout.table-scroll table { min-width:0; }
+.approval-phone-layout.table-scroll th, .approval-phone-layout.table-scroll td { white-space:normal; padding:10px 8px; overflow-wrap:anywhere; }
+.approval-phone-layout.table-scroll td.num { white-space:nowrap; }
+.approval-phone-layout .approval-phone { display:block; }
 .dashboard-widget-attention {
   grid-column: span 12;
 }

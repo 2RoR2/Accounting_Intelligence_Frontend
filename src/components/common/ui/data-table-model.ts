@@ -25,6 +25,28 @@ export type DataTableFeatures = typeof dataTableFeatures;
 
 /** Rows per page when the caller does not choose: the number every list has shown so far. */
 export const DEFAULT_PAGE_SIZE = 8;
+/** UI-10: "Rows per page" on every list; the first is the starting size. */
+export const LIST_PAGE_SIZES = [DEFAULT_PAGE_SIZE, 25, 50];
+
+/** The number behind an amount or a count, from a number or a text such as "1,000.01"; none sorts last. */
+export function sortNumber(value: unknown): number | undefined {
+  const text = String(value === undefined || value === null ? "" : value).replace(/,/g, "").trim();
+  const number = text ? Number(text) : Number.NaN;
+  return Number.isNaN(number) ? undefined : number;
+}
+
+/** The moment a date or timestamp names, so offsets do not change the order; none sorts last. */
+export function sortDate(value: unknown): number | undefined {
+  const time = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(time) ? undefined : time;
+}
+
+const SEVERITY_RANK = ["LOW", "MEDIUM", "HIGH"];
+/** Severity by rank, not spelling. */
+export function sortSeverity(value: unknown): number | undefined {
+  const rank = SEVERITY_RANK.indexOf(String(value).toUpperCase());
+  return rank < 0 ? undefined : rank;
+}
 /** Rows that fade in after a filter (plan 5.8): the first ten on the page only. */
 export const FADE_ROWS = 10;
 

@@ -84,12 +84,12 @@ export type Figure = { key: string; label: string; value: ReactNode; basis?: Rea
 /** Figures side by side on one surface, divided by hairlines (a 1 px gap over the line colour, so no cell has a border). */
 export function FigureRow({ label, figures }: { label: string; figures: Figure[] }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-2 gap-px overflow-hidden rounded-container bg-line min-[1101px]:grid-cols-4">
+    <div role="group" aria-label={label} className="grid grid-cols-1 gap-px overflow-hidden rounded-container bg-line min-[480px]:grid-cols-2 min-[1101px]:grid-cols-4">
       {figures.map((figure) => {
         const body = (
           <>
             <span className="block text-xs font-semibold text-ink-muted">{figure.label}</span>
-            <strong className="mt-1 block text-lg font-semibold wrap-anywhere text-ink tabular-nums">{figure.value}</strong>
+            <strong className="mt-1 block text-lg font-semibold wrap-break-word text-ink tabular-nums">{figure.value}</strong>
             {figure.basis && <span className="mt-0.5 block text-xs text-ink-muted">{figure.basis}</span>}
           </>
         );

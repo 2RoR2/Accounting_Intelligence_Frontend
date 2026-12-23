@@ -12,6 +12,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  Fragment,
 } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Dialog, DialogPortal } from "@/components/ui/dialog";
@@ -352,12 +353,14 @@ export interface Column<T> {
    * list's own order); empty values go last either way. Left out, the column does not sort.
    */
   sortValue?: (row: T) => SortValue;
+  /** UI-10: a class for the header and cells, e.g. "max-sm:hidden" to leave the column out on a phone. */
+  className?: string;
 }
 /** The class for a DataTable header or cell: action cells stick right, number columns align right. */
 export function columnClass<T>(column: Column<T>): string | undefined {
-  if (/^Actions?$/.test(column.label)) return "table-action-cell";
-  const right = column.align ? column.align === "right" : numericColumn(column.label);
-  return right ? "num" : undefined;
+  const own = /^Actions?$/.test(column.label) ? "table-action-cell"
+    : (column.align ? column.align === "right" : numericColumn(column.label)) ? "num" : undefined;
+  return [own, column.className].filter(Boolean).join(" ") || undefined;
 }
 /**
  * UI-05: rows a person can pick for one action on all of them. The caller owns which keys are picked and what
@@ -391,6 +394,8 @@ export function DataTable<T>({
   pageSizes,
   density = "comfortable",
   selection,
+  rowBelow,
+  className,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -402,6 +407,10 @@ export function DataTable<T>({
   density?: "comfortable" | "compact";
   /** UI-05: a checkbox per row, a select-all box and a bar for actions on the picked rows. */
   selection?: DataTableSelection<T>;
+  /** UI-10: content under a row, across the whole table (warnings, details). Nothing to show: no extra row. */
+  rowBelow?: (row: T) => ReactNode;
+  /** UI-10: a class on the table's scroll region, for a list with its own layout. */
+  className?: string;
 }) {
   // UI-05: TanStack Table owns the row model, the sort order and the page; the markup stays the app's own.
   const sizes = pageSizes?.length ? pageSizes : [DEFAULT_PAGE_SIZE];
@@ -458,13 +467,15 @@ export function DataTable<T>({
   // Keyboard (UI-05): one row box is in the Tab order; the arrow keys, Home and End move between the boxes on the
   // page and Space ticks the box, as a checkbox does.
   const [focusKey, setFocusKey] = useState<string>();
-  const selectable = selection ? pageRows.filter((row) => selection.canSelect?.(row.original as T) ?? true) : [];
+  // A disabled box cannot take focus, so it must not be the one Tab stop.
+  const selectable = selection ? pageRows.filter((row) => (selection.canSelect?.(row.original as T) ?? true)
+    && !selection.disabled?.(row.original as T, selection.selected.has(row.id))) : [];
   const tabKey = selectable.some((row) => row.id === focusKey) ? focusKey : selectable[0]?.id;
   const body = useRef<HTMLTableSectionElement>(null);
   const moveFocus = (event: KeyboardEvent<HTMLTableSectionElement>) => {
     const target = event.target as HTMLElement;
     if (!target.dataset.selectKey) return;
-    const boxes = Array.from(body.current?.querySelectorAll<HTMLInputElement>("input[data-select-key]") ?? []);
+    const boxes = Array.from(body.current?.querySelectorAll<HTMLInputElement>("input[data-select-key]:not(:disabled)") ?? []);
     const next = nextFocusIndex(event.key, boxes.indexOf(target as HTMLInputElement), boxes.length);
     if (next === undefined) return;
     event.preventDefault();
@@ -492,6 +503,7 @@ export function DataTable<T>({
           "table-scroll [&_th]:sticky [&_th]:top-0 [&_th]:z-2",
           density === "compact" && "density-compact",
           scrolls && "max-h-[70dvh] overflow-y-auto",
+          className,
         )}
         role="region"
         aria-label="Data table"
@@ -523,16 +535,18 @@ export function DataTable<T>({
                     key={c.label}
                     aria-sort={c.sortValue ? (sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none") : undefined}
                   >
+                    {/* The arrow sits in the cell padding (-mr-2.5 takes back its 10 px, the padding of a narrow cell), so a sortable column is no wider
+                        than a plain one. Not on a phone, whose cells can have less padding than that. */}
                     {c.sortValue && header ? (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 [letter-spacing:inherit] [text-transform:inherit] hover:text-ink focus-visible:shadow-focus"
+                        className="sm:-mr-2.5 inline-flex items-center [letter-spacing:inherit] [text-transform:inherit] hover:text-ink focus-visible:shadow-focus"
                         onClick={header.column.getToggleSortingHandler()}
                       >
                         {c.label}
-                        {sorted === "asc" ? <ArrowUp size={12} aria-hidden="true" />
-                          : sorted === "desc" ? <ArrowDown size={12} aria-hidden="true" />
-                          : <ArrowUpDown size={12} aria-hidden="true" className="opacity-50" />}
+                        {sorted === "asc" ? <ArrowUp size={10} aria-hidden="true" />
+                          : sorted === "desc" ? <ArrowDown size={10} aria-hidden="true" />
+                          : <ArrowUpDown size={10} aria-hidden="true" className="opacity-50" />}
                       </button>
                     ) : c.label}
                   </th>
@@ -545,9 +559,10 @@ export function DataTable<T>({
               const original = row.original as T;
               const checked = !!selection?.selected.has(row.id);
               const canPick = selection ? (selection.canSelect?.(original) ?? true) : false;
+              const below = rowBelow?.(original);
               return (
+                <Fragment key={row.id}>
                 <tr
-                  key={row.id}
                   className={fade.current && rowIndex < FADE_ROWS
                     ? "transition-[opacity,translate] duration-(--duration-base) ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
                     : undefined}
@@ -577,6 +592,12 @@ export function DataTable<T>({
                     </td>
                   ))}
                 </tr>
+                {below ? (
+                  <tr data-row-below>
+                    <td colSpan={columns.length + (selection ? 1 : 0)}>{below}</td>
+                  </tr>
+                ) : null}
+                </Fragment>
               );
             })}
           </tbody>
