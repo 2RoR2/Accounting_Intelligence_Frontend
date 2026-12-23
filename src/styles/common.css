@@ -2578,7 +2578,7 @@ tbody tr:last-child td {
   align-items: center;
   justify-content: space-between;
   padding: 14px 22px;
-  color: #657793;
+  color: var(--color-ink-muted);
   font-size: var(--text-xs);
   background: #fafcff;
   border-top: 1px solid #e1ebf8;
