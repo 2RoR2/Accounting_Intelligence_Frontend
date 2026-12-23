@@ -1,27 +1,26 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { User } from "@/types";
+import { useState, type FormEvent } from "react";
 import { DataTable, ErrorState, Field, Modal, Panel, type Column } from "@/components/common/ui";
 import { laneName, tierLabel } from "@/features/common/agents/agent-words";
 import type { StopRequest } from "@/features/common/agents/pause-control";
-import { useFreshCode } from "@/features/common/agents/step-up";
 import {
-  changedSettings, failureOutcome, FreshCodeCancelled, figureLines, laneLimitText, laneSampleText, laneState, needsNote, pauses, receiptTypes,
+  changedSettings, contactSettings, figureLines, laneLimitText, laneSampleText, laneState, needsNote, pauses, receiptTypes,
   SETTING_FIELDS, settingsErrors, settingsForm, stopTarget, stopTargetName, unconfirmsLanes, type SettingKey,
 } from "@/features/common/agents/supervision-logic";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { getShadowReport, type ShadowReport } from "@/lib/api/agents.service";
 import {
-  REASON_MAX, savePolicySettings, setLaneMode, setTwoPeopleAbove, type AgentPolicy, type LaneMode, type PolicyLane,
+  REASON_MAX, savePolicySettings, setLaneMode, setTwoPeopleAbove, type LaneMode, type PolicyLane,
 } from "@/lib/api/agent-supervision.service";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { ContactSettingsPanel } from "./contact-settings";
+import { useSave, type SettingsProps as Props } from "./use-save";
 
 /**
  * FE-02: how far the agents may go in this company (plan 5.6 to 5.11, AG-05). A local admin changes it; an accountant
- * reads it and can pause. Only what the server stores has a control here: what it cannot store yet (excluded suppliers
- * and customers, one account for receipts, a limit per lane) is listed in docs/specs/FE-02.md and shown nowhere.
+ * reads it and can pause. Only what the server stores has a control here: a limit per lane, which it cannot store, is
+ * listed in docs/specs/FE-02.md, and the contacts and the receipts' account show only when its answer has them.
  */
-type Props = { user: User; policy: AgentPolicy; onChanged: () => Promise<void>; onMessage: (message: string) => void };
 const MODES: Record<LaneMode, string> = { off: "Off", shadow: "Shadow", live: "Live" };
 
 /** The mode, and what it means now; "Off: people do this work" already names its mode. */
@@ -34,6 +33,8 @@ export function AutomationSettings({ onStop, ...props }: Props & { onStop: (requ
   const [changing, setChanging] = useState<PolicyLane>();
   const { data: report } = useResource(getShadowReport, `agent-settings-report:${user.id}`);
   const paused = pauses(policy);
+  // An older server does not know these settings; then there is nothing to show or save.
+  const contacts = contactSettings(policy);
   // Worked out in the row: the shared table keeps the first render functions it was given.
   const rows = policy.lanes.map((lane) => ({ ...lane, state: laneState(lane, policy), evidence: evidenceText(lane, report), lane }));
   const columns: Column<(typeof rows)[number]>[] = [
@@ -66,6 +67,7 @@ export function AutomationSettings({ onStop, ...props }: Props & { onStop: (requ
       </div>}
     </Panel>
     <SettingsPanel key={policy.version} {...props} admin={admin} />
+    {contacts && <ContactSettingsPanel {...props} stored={contacts} admin={admin} />}
     <TwoPeoplePanel key={`two-${policy.twoPeopleAbove}`} {...props} admin={admin} />
     {changing && <LaneDialog {...props} lane={changing} report={report} onClose={() => setChanging(undefined)} />}
   </>;
@@ -77,39 +79,6 @@ function evidenceText(lane: PolicyLane, report: ShadowReport | undefined): strin
   const row = report.live.lanes.find((item) => item.lane === lane.name);
   if (!row?.decided) return "No decided items yet";
   return `${row.agreed} of ${row.decided} agreed${row.meetsThreshold ? ", enough evidence" : ", not enough yet"}`;
-}
-
-/** Saves once, whatever is clicked, asks for a fresh code when the server wants one (RBAC-05), and reads the server again after a refusal or a lost answer. */
-function useSave({ onChanged, onMessage }: Pick<Props, "onChanged" | "onMessage">) {
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState("");
-  const sending = useRef(false);
-  const alive = useRef(true);
-  const freshCode = useFreshCode();
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  async function save(work: () => Promise<unknown>, done: string): Promise<boolean> {
-    if (sending.current) return false;
-    sending.current = true;
-    setBusy(true);
-    setFailure("");
-    try {
-      await freshCode.run(work);
-      onMessage(done);
-      await onChanged();
-      return true;
-    } catch (error) {
-      const outcome = failureOutcome(error);
-      if (!(error instanceof FreshCodeCancelled)) await onChanged();
-      // A changed version remounts the form, so a save that did go through shows its stored figures.
-      if (alive.current) setFailure(outcome.message);
-      else onMessage("The settings were read again. Check them before you change anything.");
-      return false;
-    } finally {
-      sending.current = false;
-      if (alive.current) setBusy(false);
-    }
-  }
-  return { busy, failure, save, codeDialog: freshCode.dialog };
 }
 
 function LaneDialog({ lane, report, onClose, ...props }: Props & { lane: PolicyLane; report: ShadowReport | undefined; onClose: () => void }) {

@@ -149,10 +149,16 @@ export interface PolicySettings {
   messagesPerDay: number;
   reviewLapseDays: number;
   excludedReceiptTypes: string[];
+  /** AG-05's second part. A server without it leaves all three out, and then no screen offers them. */
+  excludedSupplierIds?: string[];
+  excludedCustomerIds?: string[];
+  receiptPaidFromAccountId?: string | null;
 }
 export interface PolicyStop { key: string; reason: string | null; pausedBy: string | null; pausedAt: string | null }
 export interface AgentPolicy {
   version: number;
+  /** The version in force, sent back when a list is saved. */
+  policyId?: string;
   settings: PolicySettings;
   platform: { version: number; amountCeiling: string; smallItemsCeiling: string; sampleFloorOneIn: number };
   lanes: PolicyLane[];
@@ -184,8 +190,9 @@ const POLICY = "/api/agents/policy";
 const put = <T>(path: string, body: unknown) => api<T>(path, { method: "PUT", body: JSON.stringify(body) });
 const noteOf = (note: string) => note.trim() || null;
 export const getAgentPolicy = async () => normalisePolicy(await get<AgentPolicy>(POLICY));
-export const savePolicySettings = (settings: Partial<PolicySettings>, note: string) =>
-  put<unknown>(`${POLICY}/settings`, { settings, note: noteOf(note) });
+/** `expectedPolicyId`: the version the person saw. A list is sent whole, so the server refuses it on top of any other. */
+export const savePolicySettings = (settings: Partial<PolicySettings>, note: string, expectedPolicyId?: string) =>
+  put<unknown>(`${POLICY}/settings`, { settings, ...(expectedPolicyId ? { expectedPolicyId } : {}), note: noteOf(note) });
 export const setLaneMode = (lane: PolicyLane, mode: LaneMode, note: string) =>
   put<unknown>(`${POLICY}/lanes/${encodeURIComponent(lane.name)}`, { mode, ...(mode === "live" ? { confirm: lane.figures } : {}), note: noteOf(note) });
 export const setTwoPeopleAbove = (amount: string | null, note: string) => put<unknown>(`${POLICY}/two-people`, { amount, note: noteOf(note) });

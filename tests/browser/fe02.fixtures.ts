@@ -10,6 +10,7 @@ export type Reply = { status?: number; json?: unknown; abort?: boolean; after?: 
 const docId = (n: number) => `33333333-3333-4333-8333-3333333333${String(n).padStart(2, "0")}`;
 const actionId = (n: number) => `aaaaaaaa-0000-4000-8000-0000000002${String(n).padStart(2, "0")}`;
 const journalId = (n: number) => `bbbbbbbb-0000-4000-8000-0000000003${String(n).padStart(2, "0")}`;
+const contactId = (n: number) => `66666666-6666-4666-8666-6666666666${String(n).padStart(2, "0")}`;
 const AGENT = { bills: { id: "aaaaaaaa-0000-4000-8000-0000000000a1", name: "Bills agent", role: "agent", agentKey: "bills" },
   bank: { id: "aaaaaaaa-0000-4000-8000-0000000000a2", name: "Bank agent", role: "agent", agentKey: "bank" },
   controls: { id: "aaaaaaaa-0000-4000-8000-0000000000a3", name: "Controls agent", role: "agent", agentKey: "controls" } };
@@ -72,11 +73,14 @@ function entry(index: number, part: "picked" | "sample" | "rest"): Json {
 
 const LANE = { owner: null, ownerActive: false, confirmed: null, confirmedAt: null, on: false, why: "off", paused: false, mode: "off" };
 const figures = (limit: string | null) => ({ limit, dailyCapItems: 20, dailyCapValue: "5000.00", sampleOneIn: 10, startSampleOneIn: 5, startItems: 50 });
+export const SUPPLIERS = { paper: contactId(11), courier: contactId(12) };
+export const CUSTOMERS = { cafe: contactId(2) };
 const POLICY = (): Json => ({
-  version: 7, platform: { version: 1, amountCeiling: "5000.00", smallItemsCeiling: "500.00", sampleFloorOneIn: 20 },
+  version: 7, policyId: "policy-7", platform: { version: 1, amountCeiling: "5000.00", smallItemsCeiling: "500.00", sampleFloorOneIn: 20 },
   settings: { amountLimit: "1000.00", smallItemsLimit: "100.00", sampleOneIn: 10, newLaneSampleOneIn: 5, newLaneItems: 50, smallReceiptSampleOneIn: 3,
     smallReceiptItems: 100, dailyCapItems: 20, dailyCapValue: "5000.00", messagesPerDay: 20, reviewLapseDays: 2,
-    excludedReceiptTypes: ["entertainment", "gifts_donations", "fines_penalties", "owner_director_account", "first_time_merchant"] },
+    excludedReceiptTypes: ["entertainment", "gifts_donations", "fines_penalties", "owner_director_account", "first_time_merchant"],
+    excludedSupplierIds: [SUPPLIERS.courier], excludedCustomerIds: [], receiptPaidFromAccountId: null },
   lanes: [
     { ...LANE, name: "bank.match.reference", action: "bank.confirm_match", tier: "tier1", limit: null, figures: figures(null), mode: "shadow", why: "shadow", description: "Confirm a bank match whose amount, currency and reference agree exactly. Posts no journal." },
     { ...LANE, name: "bank.match.unique", action: "bank.confirm_match", tier: "tier1", limit: null, figures: figures(null), description: "Confirm a bank match that is the only one for its amount. Posts no journal." },
@@ -172,13 +176,21 @@ export class AgentServer {
         lines: lines(["5100", "Office supplies"], amount, 0).map((line, lineNumber) => ({ ...line, lineNumber, accountType: "expense", description: "" })) } };
     }
     if (path === "/api/chart-of-accounts") return { json: CHART };
+    if (path === "/api/ledger/accounts") return { json: CHART.map(({ id, code, name, accountClass }) => ({ id, code, name, accountType: accountClass })) };
     if (path === "/api/erp/posting-accounts" && method === "GET") return { json: PURPOSES };
     if (/^\/api\/erp\/scanned\/[^/]+\/post-preview$/.test(path)) return { json: this.preview(query.get("paidFromAccountId")) };
     if (/^\/api\/erp\/scanned\/[^/]+\/post$/.test(path)) { this.receiptPosted = true; return { json: { id: "j", status: "posted", idempotent: false, recordId: "r" } }; }
     return undefined;
   }
 
-  private preview(paidFrom: string | null): Json {
+  /** A saved version, as this person's request or another admin's makes one. */
+  save(changes: Json) {
+    const version = Number(this.policy.version) + 1;
+    this.policy = { ...this.policy, version, policyId: `policy-${version}`, settings: { ...(this.policy.settings as Json), ...changes } };
+  }
+
+  private preview(named: string | null): Json {
+    const paidFrom = named || ((this.policy.settings as Json).receiptPaidFromAccountId as string | null);
     const from = CHART.find((account) => account.id === paidFrom);
     return { recordId: "r", journalDate: "2026-11-18", planHash: `hash-${paidFrom}`, totalDebit: from ? "54.20" : "0.00", totalCredit: from ? "54.20" : "0.00", balanced: true,
       alreadyPosted: this.receiptPosted, previouslyReversed: false, ...(from ? {} : { problem: "Choose the account the receipt was paid from." }),
@@ -197,7 +209,14 @@ export class AgentServer {
     if (!this.admin()) return refuse(403, "AGENT_POLICY_ROLE", "Only a local administrator can do this.");
     if (path.endsWith("/stop/lift")) { stops.company = false; stops.details = stops.details.filter((stop) => stop.key !== "*"); return { json: { paused: false } }; }
     if (method === "PUT" && this.stepUp === "needed") return refuse(403, "STEP_UP_REQUIRED", "Confirm with your authenticator code.");
-    if (path.endsWith("/policy/settings")) { Object.assign(this.policy.settings as Json, body?.settings); this.policy.version = Number(this.policy.version) + 1; return { json: this.policy }; }
+    if (path.endsWith("/policy/settings")) {
+      const changes = body?.settings as Json, lists = "excludedSupplierIds" in changes || "excludedCustomerIds" in changes;
+      if (lists && !body?.expectedPolicyId) return refuse(422, "AGENT_POLICY_VERSION_REQUIRED", "Send the policyId these lists were read with as expectedPolicyId.");
+      if (body?.expectedPolicyId && body.expectedPolicyId !== this.policy.policyId) return refuse(409, "AGENT_POLICY_VERSION_CHANGED", "Someone changed the settings since you opened them. Read them again.");
+      if (changes.receiptPaidFromAccountId === "chart-1000") return refuse(422, "AGENT_POLICY_ACCOUNT_INVALID", "The paid-from account is not active.");
+      this.save(changes);
+      return { json: this.policy };
+    }
     const lane = lanes.find((item) => path.endsWith(`/lanes/${item.name}`));
     if (lane) { Object.assign(lane, { mode: body?.mode, why: body?.mode === "live" ? null : body?.mode, on: body?.mode === "live" }); return { json: this.policy }; }
     return refuse(404, "NOT_FOUND", "Not found.");

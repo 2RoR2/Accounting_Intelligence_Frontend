@@ -20,6 +20,11 @@ const NUMBERS = [
   { id: "eeeeeeee-0000-4000-8000-000000000001", name: null, phone: "+60 3-5555 0142", onFileSince: "2025-03-04T02:00:00Z" },
   { id: "eeeeeeee-0000-4000-8000-000000000002", name: "Accounts desk", phone: "+60 3-5555 0177", onFileSince: "2026-02-11T02:00:00Z" },
 ];
+/** Fraud Shield's own finding (backend services/insights/fraud.py): the hold reads the same check, so a held bill always has it. */
+const WARNING = { code: "FS-BANK-CHANGE", severity: "high", title: "Bank account changed",
+  message: "The bank account printed on this document (ending 7781) differs from the one on Contoh Utilities Sdn Bhd's last 4 approved documents (ending 2045).",
+  evidence: [{ label: "Printed on this document", value: "ending 7781" }, { label: "On approved documents", value: "ending 2045 (4 documents, latest 2026-11-18)" }],
+  action: "Call the supplier on a phone number you already have (not one printed on this document) and confirm the new account before paying." };
 const EARLIER = { id: "c1", contentRevision: 1, accountLast4: "7781", supplier: "Contoh Utilities Sdn Bhd", calledByName: "Aina Rahman",
   numberUsed: "+60 3-5555 0142", calledAt: "2026-12-14T03:10:00Z", answeredBy: null, result: "no_answer", recordedAt: "2026-12-14T03:12:00Z" };
 
@@ -54,6 +59,8 @@ async function open(page: Page, role: Role, id: string, change: (server: PayeeSe
     server.calls = [call, ...server.calls];
     return next === "lose" ? route.abort("connectionreset") : route.fulfill({ status: 201, json: call });
   });
+  await page.route(/\/api\/insights\/fraud(\?|\/)/, (route) => route.request().method() === "POST" ? route.fulfill({ json: {} })
+    : server.checked ? route.fulfill({ json: { documentId: id, flags: [WARNING], acknowledgements: [] } }) : route.fulfill({ status: 404, json: { detail: "Document not found." } }));
   await page.route(`**/api/documents/${id}/review/decision`, (route) => {
     server.approvals += 1;
     return server.held()
@@ -80,6 +87,7 @@ test.describe("behaviour", () => {
       const server = await open(page, role, id);
       await expect(panel(page)).toContainText("On hold: the bank account changed", { timeout: 60_000 });
       await expect(panel(page)).toContainText("an account ending 7781");
+      await expect(page.locator(".shield-chip"), "the hold and Fraud Shield agree").toHaveText("1 warning");
       await expect(panel(page)).toContainText("+60 3-5555 0177");
       await expect(panel(page)).toContainText("on file since 11 Feb 2026");
       await expect(panel(page).getByRole("listitem")).toContainText("Nobody answered, account ending 7781");
@@ -151,6 +159,9 @@ test.describe("behaviour", () => {
     await expect(panel(page)).toBeVisible({ timeout: 60_000 });
     const approve = page.getByRole("button", { name: "Approve document" });
     await approve.click();
+    const anyway = page.getByRole("dialog", { name: "Approve despite warnings?" });
+    await anyway.getByRole("textbox").fill("Synthetic reason.");
+    await anyway.getByRole("button", { name: /^Approve/ }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Call the supplier first" })).toBeVisible();
     await expect(panel(page)).toContainText("On hold");
     expect(server.approvals).toBe(1);

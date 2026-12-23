@@ -28,7 +28,9 @@ export function JournalPostingPreview({ recordId, canPost, receipt = false, onCl
   const [reloadState, setReloadState] = useState<"idle" | "loading" | "failed">("idle");
   const [previewNotice, setPreviewNotice] = useState("");
   const totals = data ? previewTotals(data) : undefined;
-  const ready = current && (!receipt || !!paidFrom) && !!data?.planHash && !!totals?.balanced && !data.alreadyPosted && !data.problem && reloadState === "idle";
+  // With no choice made, the server uses the company's saved account, or says in `problem` that there is none.
+  const saved = receipt && current && !paidFrom && !!data?.lines.length && !data.problem;
+  const ready = current && (!receipt || !!paidFrom || saved) && !!data?.planHash && !!totals?.balanced && !data.alreadyPosted && !data.problem && reloadState === "idle";
 
   async function reloadChangedPreview() {
     setReloadState("loading");
@@ -50,7 +52,7 @@ export function JournalPostingPreview({ recordId, canPost, receipt = false, onCl
     setPosting(true);
     setPostError("");
     try {
-      await postScannedRecord(recordId, { expectedPlanHash: data.planHash, ...(receipt ? { paidFromAccountId: paidFrom } : {}) });
+      await postScannedRecord(recordId, { expectedPlanHash: data.planHash, ...(receipt && paidFrom ? { paidFromAccountId: paidFrom } : {}) });
       onPosted();
     } catch (e) {
       // A lost answer may be a posted journal: the preview says whether it is, before anyone can post again.
@@ -68,9 +70,9 @@ export function JournalPostingPreview({ recordId, canPost, receipt = false, onCl
       <div className="panel-body journal-preview-body">
         {!canPost && <p>A company admin posts approved documents.</p>}
         {receipt && !data?.alreadyPosted && <div className="agents-paid-from">
-          <Field label="Paid from *" hint="The cash, bank, card or director's account the money left.">
+          <Field label={saved ? "Paid from" : "Paid from *"} hint={saved ? "The journal below uses the account saved in the settings. Choose another if the money left a different one." : "The cash, bank, card or director's account the money left."}>
             <select value={paidFrom} disabled={posting || !accounts.data?.length} onChange={(event) => { setPaidFrom(event.target.value); setPostError(""); setPreviewNotice(""); }}>
-              <option value="">Choose an account</option>
+              <option value="">{saved ? "The account saved in the settings" : "Choose an account"}</option>
               {accounts.data?.map((account) => <option key={account.id} value={account.id}>{account.code} {account.name}</option>)}
             </select>
           </Field>
@@ -105,7 +107,7 @@ export function JournalPostingPreview({ recordId, canPost, receipt = false, onCl
           <p className={totals.balanced ? "notice success" : "notice danger"}>{totals.balanced ? "Balanced" : "Not balanced"}</p>
           {data.alreadyPosted && <p>This journal is already posted.</p>}
           {data.previouslyReversed && <p>Previously reversed - posting creates a new journal</p>}
-          {data.problem && !(receipt && !paidFrom) && <p className="notice danger" role="alert">{data.problem}</p>}
+          {data.problem && !(receipt && !paidFrom && data.problem.startsWith("Choose the account")) && <p className="notice danger" role="alert">{data.problem}</p>}
         </>}
         {postError && <p className="notice danger" role="alert">{postError}</p>}
         {canPost && <div className="modal-actions">

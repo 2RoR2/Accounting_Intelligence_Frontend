@@ -155,6 +155,10 @@
   .agents-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 16px; }
   .agents-page :is(.agents-group, .agents-modes), dialog .agents-modes { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
   :is(.agents-group, .agents-modes) > legend { margin-bottom: 8px; padding: 0; color: var(--color-ink); font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
+  .agents-add { display: grid; grid-template-columns: minmax(0, 24rem) max-content; gap: 0 8px; align-items: end; margin-top: 12px; }
+  .agents-page .agents-add .field { margin: 0; }
+  .agents-problem > ul { margin: 6px 0 0; padding-left: 18px; }
+  .agents-problem > p { margin: 0; }
   .agents-modes > label, .agents-check { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; padding: 6px 0; color: var(--color-ink); font-size: var(--text-base); }
   :is(.agents-modes, .agents-check) input { width: 16px; height: 16px; min-height: 0; margin: 2px 0 0; }
 

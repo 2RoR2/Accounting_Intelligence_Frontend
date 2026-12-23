@@ -17,7 +17,7 @@ import { getScannedPostPreview } from "../src/lib/api/erp.service";
 import * as rules from "../src/features/common/agents/supervision-logic";
 import { reasonText } from "../src/features/common/agents/agent-words";
 import { paidFromAccounts } from "../src/features/common/records/posting-logic";
-import { AgentServer, APPROVE, BATCH_ID } from "./browser/fe02.fixtures";
+import { AgentServer, APPROVE, BATCH_ID, SUPPLIERS } from "./browser/fe02.fixtures";
 
 type Sent = { method: string; url: string; body: unknown };
 async function sent(run: () => Promise<unknown>, reply: () => Response | Promise<Response> = () => Response.json({})): Promise<Sent[]> {
@@ -184,6 +184,24 @@ test("the settings form sends only what changed, warns about live lanes and asks
   assert.deepEqual((await sent(() => setTwoPeopleAbove(null, "Not needed.")))[0].body, { amount: null, note: "Not needed." });
 });
 
+test("excluded contacts and the receipts' account: hidden without the keys, a changed list goes whole on the version read", async () => {
+  const now = policy(), saved = rules.contactSettings(now)!;
+  assert.deepEqual(saved, { policyId: "policy-7", suppliers: [SUPPLIERS.courier], customers: [], account: null });
+  for (const key of ["excludedSupplierIds", "excludedCustomerIds", "receiptPaidFromAccountId"] as const) {
+    const settings = { ...now.settings };
+    delete settings[key];
+    assert.equal(rules.contactSettings(normalisePolicy({ ...now, settings })), null, `no control without ${key}`);
+  }
+  assert.equal(rules.contactSettings({ ...now, policyId: undefined }), null, "a list cannot be saved without the version");
+  assert.deepEqual(rules.contactChanges({ ...saved, suppliers: [...saved.suppliers] }, saved), {});
+  const changes = rules.contactChanges({ ...saved, suppliers: [SUPPLIERS.paper, SUPPLIERS.courier], account: "a-1" }, saved);
+  assert.deepEqual(changes, { excludedSupplierIds: [SUPPLIERS.paper, SUPPLIERS.courier], receiptPaidFromAccountId: "a-1" });
+  assert.deepEqual(rules.contactChanges({ ...saved, suppliers: [] }, saved), { excludedSupplierIds: [] });
+  assert.deepEqual(rules.contactMoves(["a", "b"], ["b", "c"]), { added: ["c"], removed: ["a"] });
+  assert.deepEqual((await sent(() => savePolicySettings(changes, "", saved.policyId)))[0].body, { settings: changes, expectedPolicyId: "policy-7", note: null });
+  assert.equal(rules.unconfirmsLanes(changes, [{ ...now.lanes[0], mode: "live" }]), false, "no lane has to be confirmed again");
+});
+
 test("a receipt is paid from an active asset or liability account that is not a control or tax account", async () => {
   const chart = read<Parameters<typeof paidFromAccounts>[0]>("/api/chart-of-accounts");
   const posting = read<Parameters<typeof paidFromAccounts>[1]>("/api/erp/posting-accounts");
@@ -233,6 +251,7 @@ test("the support session ignores the fresh-code refusals", () => {
 
 test("what the server cannot store has no control, and an accountant is offered no resume", () => {
   const settings = readFileSync("src/features/common/settings/automation-settings.tsx", "utf8");
-  assert.doesNotMatch(settings.replace(/\/\*[\s\S]*?\*\//g, ""), /exclude(d)? (a )?(supplier|customer)|paid from/i);
+  assert.doesNotMatch(settings.replace(/\/\*[\s\S]*?\*\//g, ""), /limit (for|per) (this|each|a) lane/i);
+  assert.match(settings, /\{contacts && <ContactSettingsPanel/, "shown only when the server has the settings");
   assert.match(settings, /\{admin && <button.*onStop\(\{ target, resume: true \}\)/);
 });

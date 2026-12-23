@@ -8,7 +8,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { fakeBackend } from "./ui06-fake-backend";
 import { answer, USERS } from "./ui-baseline.fixtures";
-import { AgentServer, APPROVE, BATCH_ID, NEEDS, type Reply } from "./fe02.fixtures";
+import { AgentServer, APPROVE, BATCH_ID, CUSTOMERS, NEEDS, SUPPLIERS, type Reply } from "./fe02.fixtures";
 
 test.skip(!process.env.FE02_OWN_CONFIG, "run with: npx playwright test -c tests/browser/fe02.config.ts");
 
@@ -264,6 +264,135 @@ test.describe("behaviour", () => {
     expect(server.writes().filter((call) => call.path.includes("/lanes/"))).toHaveLength(2);
   });
 
+  const contactsPanel = (page: Page) => page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Suppliers, customers and receipts" }) });
+  const saveContacts = (page: Page) => contactsPanel(page).getByRole("button", { name: "Save contacts and account" });
+  const add = async (page: Page, kind: "supplier" | "customer", name: string) => {
+    await contactsPanel(page).getByLabel(`Exclude a ${kind}`).selectOption({ label: name });
+    await contactsPanel(page).getByRole("button", { name: `Add the ${kind}` }).click();
+  };
+
+  test("a local admin excludes a supplier and a customer and chooses the receipts' account in one save", async ({ page }) => {
+    await wide(page);
+    const server = await open(page, "LOCAL_ADMIN", "agents?tab=settings");
+    const panel = contactsPanel(page), suppliers = panel.getByRole("list", { name: "Excluded suppliers" });
+    await expect(suppliers).toContainText("Demo Courier Services", { timeout: 60_000 });
+    await expect(panel).toContainText("whose supplier is not on your contact list waits too. The same goes for customers.");
+    await expect(panel).toContainText("A person can still approve and post them.");
+    await expect(saveContacts(page)).toBeDisabled();
+    await add(page, "supplier", "Sample Paper Supplies Sdn Bhd");
+    await add(page, "customer", "Sample Cafe Enterprise");
+    await expect(suppliers.getByRole("listitem")).toHaveCount(2);
+    await expect(suppliers.getByRole("listitem").last()).toContainText("Not saved yet");
+    const account = panel.getByLabel("Receipts are paid from");
+    await expect(account.locator("option"), "no receivable, payable or expense account").toHaveText(["No saved account: choose it on each receipt", "1000 Cash in hand", "1100 Bank - current account", "2300 Director's account"]);
+    await account.selectOption({ label: "1100 Bank - current account" });
+    await saveContacts(page).dblclick();
+    await expect(panel).not.toContainText("Not saved yet");
+    await expect(saveContacts(page)).toBeDisabled();
+    expect(server.writes()).toEqual([{ method: "PUT", path: "/api/agents/policy/settings", body: {
+      settings: { excludedSupplierIds: [SUPPLIERS.courier, SUPPLIERS.paper], excludedCustomerIds: [CUSTOMERS.cafe], receiptPaidFromAccountId: "chart-1100" }, expectedPolicyId: "policy-7", note: null } }]);
+    // Taking the last one off sends the empty list, on top of the new version.
+    await panel.getByRole("button", { name: "Remove Sample Cafe Enterprise" }).click();
+    await saveContacts(page).click();
+    await expect(panel).toContainText("No customer is excluded.");
+    await expect(saveContacts(page)).toBeDisabled();
+    expect(server.writes()[1].body).toEqual({ settings: { excludedCustomerIds: [] }, expectedPolicyId: "policy-8", note: null });
+  });
+
+  test("a list changed by someone else is shown, and the person's own change is never sent again by itself", async ({ page }) => {
+    await wide(page);
+    const server = await open(page, "LOCAL_ADMIN", "agents?tab=settings");
+    const panel = contactsPanel(page), suppliers = panel.getByRole("list", { name: "Excluded suppliers" });
+    await expect(suppliers).toBeVisible({ timeout: 60_000 });
+    await panel.getByRole("button", { name: "Remove Demo Courier Services" }).click();
+    server.save({ excludedSupplierIds: [SUPPLIERS.courier, SUPPLIERS.paper], receiptPaidFromAccountId: "chart-1100" });
+    await saveContacts(page).click();
+    await expect(panel).toContainText("Not saved. Someone changed the settings after you opened them.");
+    await expect(panel.getByRole("status").filter({ hasText: "These settings changed" })).toContainText("Sample Paper Supplies Sdn Bhd is now excluded.");
+    await expect(panel).toContainText("Receipts are now paid from 1100 Bank - current account.");
+    await expect(suppliers.getByRole("listitem")).toHaveCount(2);
+    await expect(saveContacts(page), "the person makes the change again").toBeDisabled();
+    expect(server.writes()).toHaveLength(1);
+    await panel.getByRole("button", { name: "Remove Demo Courier Services" }).click();
+    await saveContacts(page).click();
+    await expect(suppliers.getByRole("listitem")).toHaveCount(1);
+    await expect(saveContacts(page)).toBeDisabled();
+    expect(server.writes()[1].body).toEqual({ settings: { excludedSupplierIds: [SUPPLIERS.paper] }, expectedPolicyId: "policy-8", note: null });
+  });
+
+  test("a lost answer shows the stored contacts, and a refused account says why beside its field", async ({ page }) => {
+    await wide(page);
+    let lose = true;
+    const server = await open(page, "LOCAL_ADMIN", "agents?tab=settings", { override: (method) => method === "PUT" && lose ? "lose" : undefined });
+    const panel = contactsPanel(page);
+    await expect(panel.getByRole("list", { name: "Excluded suppliers" })).toBeVisible({ timeout: 60_000 });
+    await add(page, "customer", "Sample Cafe Enterprise");
+    await saveContacts(page).click();
+    await expect(panel).toContainText("it is not known whether this went through");
+    await expect(panel.getByRole("list", { name: "Excluded customers" })).toContainText("Sample Cafe Enterprise");
+    await expect(panel).not.toContainText("Not saved yet");
+    expect(server.writes()).toHaveLength(1);
+    lose = false;
+    const account = panel.getByLabel("Receipts are paid from");
+    await account.selectOption({ label: "1000 Cash in hand" });
+    await saveContacts(page).click();
+    await expect(account).toHaveAttribute("aria-invalid", "true");
+    await expect(panel.getByRole("alert")).toHaveText("The paid-from account is not active.");
+    await account.selectOption({ label: "1100 Bank - current account" });
+    await expect(panel).not.toContainText("The paid-from account is not active.");
+  });
+
+  test("an older server without these settings hides them, and the rest of the page works", async ({ page }) => {
+    await wide(page);
+    const asked: string[] = [];
+    const server = await open(page, "LOCAL_ADMIN", "agents?tab=settings", { override: (method, path, now) => {
+      if (path === "/api/erp/contacts" || path === "/api/ledger/accounts") asked.push(path);
+      if (method !== "GET" || path !== "/api/agents/policy") return undefined;
+      const settings = { ...(now.policy.settings as Record<string, unknown>) };
+      for (const key of ["excludedSupplierIds", "excludedCustomerIds", "receiptPaidFromAccountId"]) delete settings[key];
+      return { json: { ...now.policy, settings } };
+    } });
+    await page.getByLabel("Most for one item (RM)").fill("800", { timeout: 60_000 });
+    await expect(contactsPanel(page)).toHaveCount(0);
+    await expect(agents(page)).not.toContainText("Receipts are paid from");
+    await page.getByRole("button", { name: "Save settings" }).click();
+    await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
+    expect(server.writes().map((call) => call.body)).toEqual([{ settings: { amountLimit: "800" }, note: null }]);
+    await expect(page.getByRole("heading", { name: "Two people" })).toBeVisible();
+    expect(asked, "nothing is loaded for a control that is not there").toEqual([]);
+  });
+
+  test("an accountant reads who is excluded and changes nothing; names that cannot be loaded are not an empty list", async ({ page }) => {
+    await wide(page);
+    let fail = false;
+    const override: Override = (_, path) => fail && path === "/api/erp/contacts" ? { status: 503, json: { detail: "Not now." } } : undefined;
+    await open(page, "ACCOUNTANT", "agents?tab=settings", { override });
+    const panel = contactsPanel(page);
+    await expect(panel.getByRole("list", { name: "Excluded suppliers" })).toContainText("Demo Courier Services", { timeout: 60_000 });
+    await expect(panel.getByRole("button")).toHaveCount(0);
+    await expect(panel.getByLabel("Receipts are paid from")).toBeDisabled();
+    fail = true;
+    await open(page, "LOCAL_ADMIN", "agents?tab=settings", { override });
+    await expect(panel).toContainText("The suppliers and customers could not be loaded, so the 1 excluded cannot be shown or changed.", { timeout: 60_000 });
+    await expect(panel).not.toContainText("No supplier is excluded");
+    await expect(panel.getByLabel("Receipts are paid from")).toBeEnabled();
+  });
+
+  test("a receipt uses the saved account when the person names none", async ({ page }) => {
+    await wide(page);
+    const server = await open(page, "LOCAL_ADMIN", "records?kind=receipt", { override: (_, path, now) => {
+      if (path.endsWith("/post-preview") && !(now.policy.settings as Record<string, unknown>).receiptPaidFromAccountId) now.save({ receiptPaidFromAccountId: "chart-1100" });
+      return undefined;
+    } });
+    await page.getByRole("button", { name: "Post receipt" }).first().click({ timeout: 60_000 });
+    const dialog = page.getByRole("dialog", { name: "Preview journal" });
+    await expect(dialog.locator("table")).toContainText("1100 Bank - current account");
+    await expect(dialog.getByLabel("Paid from").locator("option").first()).toHaveText("The account saved in the settings");
+    await dialog.getByRole("button", { name: "Post", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    expect(server.writes().map((call) => call.body)).toEqual([{ expectedPlanHash: "hash-chart-1100" }]);
+  });
+
   test("a receipt is posted once, with the account it was paid from", async ({ page }) => {
     await wide(page);
     const server = await open(page, "LOCAL_ADMIN", "records?posting=to-post");
@@ -405,7 +534,13 @@ const SCREENS: Shot[] = [
   { name: "approve", path: "agents?tab=approve", ready: ".agents-page table tbody tr" },
   { name: "review", path: `agents?tab=approve&proposal=${APPROVE.first}`, ready: ".review-page-canvas canvas" },
   { name: "batch", path: "agents?tab=batch", ready: ".agents-item", act: async (page) => { await page.locator(".agents-item").first().click(); await expect(page.locator(".review-page-canvas canvas")).toBeVisible(); } },
-  { name: "settings", path: "agents?tab=settings", ready: ".agents-form" },
+  { name: "settings", path: "agents?tab=settings", ready: ".agents-add select" },
+  // Before it is saved: one supplier more, and the receipts' account chosen.
+  { name: "contacts", path: "agents?tab=settings", ready: ".agents-add select", act: async (page) => {
+    await page.getByLabel("Exclude a supplier").selectOption({ label: "Sample Paper Supplies Sdn Bhd" });
+    await page.getByRole("button", { name: "Add the supplier" }).click();
+    await page.getByLabel("Receipts are paid from").selectOption({ label: "1100 Bank - current account" });
+  } },
   { name: "pause", path: "agents", ready: ".agents-page table tbody tr", act: async (page) => { await page.getByRole("button", { name: "Pause all automatic actions" }).click(); await expect(page.getByRole("dialog")).toBeVisible(); } },
   { name: "code", path: "agents?tab=settings", ready: ".agents-form", act: async (page, server) => {
     server.stepUp = "needed";

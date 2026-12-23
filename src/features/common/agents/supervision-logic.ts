@@ -36,6 +36,8 @@ const REFUSALS: Record<string, string> = {
   AGENT_ACTION_ALREADY_DECIDED: "Someone has already decided this proposal.",
   AGENT_ACTION_PLAN_CHANGED: "Not approved. The document or its journal changed after this was proposed, so what you see is out of date.",
   AGENT_ACTION_OWN_PROPOSAL: "Not approved. You cannot decide your own proposal.",
+  AGENT_POLICY_VERSION_CHANGED: "Not saved. Someone changed the settings after you opened them. They were read again: check them, then make your change and save.",
+  AGENT_POLICY_CONTACT_UNKNOWN: "Not saved. One of the contacts you added is no longer on the company's list. The list was read again.",
   STEP_UP_REQUIRED: "Not saved. The server asked for another authenticator code. Nothing was changed. Save again to try once more.",
   AGENT_ACTION_SHADOW: "This is a record of what an agent would have done. It cannot be decided.",
 };
@@ -342,7 +344,7 @@ export function figureLines(lane: PolicyLane): Array<[string, string]> {
 
 // ------------------------------------------------------------------------------------------------ the settings form
 
-export type SettingKey = Exclude<keyof PolicySettings, "excludedReceiptTypes">;
+export type SettingKey = Exclude<keyof PolicySettings, "excludedReceiptTypes" | "excludedSupplierIds" | "excludedCustomerIds" | "receiptPaidFromAccountId">;
 export interface SettingField { key: SettingKey; label: string; hint: (policy: AgentPolicy) => string; money?: boolean }
 export const SETTING_FIELDS: ReadonlyArray<{ title: string; fields: SettingField[] }> = [
   { title: "Limits, shared by every lane", fields: [
@@ -392,6 +394,30 @@ const CONFIRMED_KEYS: ReadonlySet<string> = new Set<keyof PolicySettings>([
 ]);
 export const unconfirmsLanes = (changes: Partial<PolicySettings>, lanes: PolicyLane[]) =>
   Object.keys(changes).some((key) => CONFIRMED_KEYS.has(key)) && lanes.some((lane) => lane.mode === "live");
+
+// ------------------------------------------------------------------------------ excluded contacts, the receipts' account
+
+export interface ContactSettings { policyId: string; suppliers: string[]; customers: string[]; account: string | null }
+/** The most contacts the server takes in each list. */
+export const EXCLUDED_MAX = 200;
+/** The stored settings, or null when this server does not have them: a control it cannot save is never shown. */
+export function contactSettings({ policyId, settings }: Pick<AgentPolicy, "policyId" | "settings">): ContactSettings | null {
+  const { excludedSupplierIds: suppliers, excludedCustomerIds: customers, receiptPaidFromAccountId: account } = settings;
+  return policyId && Array.isArray(suppliers) && Array.isArray(customers) && account !== undefined ? { policyId, suppliers, customers, account } : null;
+}
+export function contactMoves(before: string[], now: string[]) {
+  return { added: now.filter((id) => !before.includes(id)), removed: before.filter((id) => !now.includes(id)) };
+}
+const sameIds = (a: string[], b: string[]) => { const { added, removed } = contactMoves(a, b); return !added.length && !removed.length; };
+/** Only what the person changed; a changed list goes whole, because the server replaces the stored one. */
+export function contactChanges(form: ContactSettings, saved: ContactSettings): Partial<PolicySettings> {
+  return {
+    ...(sameIds(form.suppliers, saved.suppliers) ? {} : { excludedSupplierIds: form.suppliers }),
+    ...(sameIds(form.customers, saved.customers) ? {} : { excludedCustomerIds: form.customers }),
+    ...(form.account === saved.account ? {} : { receiptPaidFromAccountId: form.account }),
+  };
+}
+export const sameContacts = (a: ContactSettings, b: ContactSettings) => Object.keys(contactChanges(a, b)).length === 0;
 
 /** The receipt types never posted automatically. The server's five defaults; dropping one needs a note. */
 export const DEFAULT_EXCLUDED: ReadonlyArray<[string, string]> = [
