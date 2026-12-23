@@ -3,6 +3,7 @@
  * Approvals and Audit, and the company approval queue as a table. The backend is faked inside the page with synthetic
  * rows (ui10.fixtures.ts); run with `npx playwright test -c tests/browser/ui10.config.ts`.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { answer10, code, documentId, BLOCKED, COUNT, FLAGGED, FLAG_TITLE, INCOMPLETE, OWN, USERS, type Role } from "./ui10.fixtures";
 
@@ -290,8 +291,11 @@ test.describe("pictures", () => {
           await open(page, shot.url, shot.role, theme);
           await page.waitForLoadState("networkidle");
           await shot.act?.(page);
-          // The list is what the pictures are of, so it sits at the top of the frame.
-          await page.locator(".panel, [data-slot='panel']").first().evaluate((element) => element.scrollIntoView({ block: "start" }));
+          // The list is what the pictures are of, so it sits at the top of the frame. An opened row is what its picture
+          // is of, so there the changes sit in the middle.
+          const opened = page.locator(".approval-changes").first();
+          if (shot.name === "approvals-open" && (await opened.count())) await opened.evaluate((element) => element.scrollIntoView({ block: "center" }));
+          else await page.locator(".panel, [data-slot='panel']").first().evaluate((element) => element.scrollIntoView({ block: "start" }));
           await page.screenshot({ path: `docs/screenshots/ui10/${PICTURES}-${shot.name}-${width}-${theme}.png`, animations: "disabled" });
         });
       }
@@ -310,6 +314,16 @@ test("at 375 pixels a long amount in the Monthly summary stays in one piece", as
   }));
   expect(lines).toEqual(lines.map(() => 1));
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the changes in an opened approval can be read in ${theme} theme`, async ({ page }) => {
+    await open(page, "/company/approvals", "LOCAL_ADMIN", theme);
+    await rowOf(page, 2).getByRole("button", { name: `Details for ${code(2)}` }).click();
+    await expect(page.locator(".approval-changes li").first()).toBeVisible();
+    const scan = await new AxeBuilder({ page }).include(".approval-changes").withRules(["color-contrast"]).analyze();
+    expect(scan.violations.flatMap((violation) => violation.nodes.map((node) => node.html))).toEqual([]);
+  });
+}
 
 // ── Switching company ─────────────────────────────────────────────────────
 
