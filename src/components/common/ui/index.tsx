@@ -467,13 +467,15 @@ export function DataTable<T>({
   // Keyboard (UI-05): one row box is in the Tab order; the arrow keys, Home and End move between the boxes on the
   // page and Space ticks the box, as a checkbox does.
   const [focusKey, setFocusKey] = useState<string>();
-  const selectable = selection ? pageRows.filter((row) => selection.canSelect?.(row.original as T) ?? true) : [];
+  // A disabled box cannot take focus, so it must not be the one Tab stop.
+  const selectable = selection ? pageRows.filter((row) => (selection.canSelect?.(row.original as T) ?? true)
+    && !selection.disabled?.(row.original as T, selection.selected.has(row.id))) : [];
   const tabKey = selectable.some((row) => row.id === focusKey) ? focusKey : selectable[0]?.id;
   const body = useRef<HTMLTableSectionElement>(null);
   const moveFocus = (event: KeyboardEvent<HTMLTableSectionElement>) => {
     const target = event.target as HTMLElement;
     if (!target.dataset.selectKey) return;
-    const boxes = Array.from(body.current?.querySelectorAll<HTMLInputElement>("input[data-select-key]") ?? []);
+    const boxes = Array.from(body.current?.querySelectorAll<HTMLInputElement>("input[data-select-key]:not(:disabled)") ?? []);
     const next = nextFocusIndex(event.key, boxes.indexOf(target as HTMLInputElement), boxes.length);
     if (next === undefined) return;
     event.preventDefault();

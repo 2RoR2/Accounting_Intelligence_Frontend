@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { documentDisplayName } from "@/lib/document-display-name";
-import { CheckCircle2, RotateCcw, XCircle, ExternalLink, FileText } from "lucide-react";
+import { CheckCircle2, ChevronRight, RotateCcw, XCircle, ExternalLink, FileText } from "lucide-react";
 import type { Extraction, User } from "@/types";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { getDocuments, getExtraction, getValidationReport } from "@/lib/api/document.service";
@@ -10,10 +10,10 @@ import { canDecideReview } from "@/lib/permissions/document-review";
 import { decimalDisplay, validationSummary } from "@/lib/api/document-contract";
 import { approvalBlockers } from "@/features/common/documents/review/key-fields";
 import { bulkApproveReviews, decideDocumentReview, getDocumentReviews } from "@/lib/api/workflow.service";
-import { BulkControls, useBulkSelection } from "@/features/common/bulk-actions";
+import { useBulkSelection } from "@/features/common/bulk-actions";
 import { DocumentTabBar } from "@/features/common/documents/document-tab-bar";
 import { reviewTabs } from "@/features/common/documents/document-tabs";
-import { bulkResultSummary, saveApprovedToRecords, savedToRecordsSummary } from "@/features/common/bulk-selection";
+import { BULK_LIMIT, bulkResultSummary, saveApprovedToRecords, savedToRecordsSummary } from "@/features/common/bulk-selection";
 import { standardiseDocument } from "@/lib/api/record.service";
 import { acknowledgeFraud, getDocumentFraud } from "@/lib/api/inbox.service";
 import { approveAnywayCodes, type FraudResult } from "@/features/common/inbox/inbox-contract";
@@ -21,6 +21,7 @@ import { ApproveAnywayDialog, ShieldFlagList, hasFraudWarnings } from "@/feature
 import { fraudWarningsOf } from "./approval-fraud";
 import {
   Badge,
+  DataTable,
   ErrorState,
   Field,
   LoadingState,
@@ -32,8 +33,19 @@ import {
   formatDate,
   money,
 } from "@/components/common/ui";
+import { LIST_PAGE_SIZES, sortDate, sortNumber } from "@/components/common/ui/data-table-model";
 
 type Change = { label: string; from: string; to: string };
+
+/** The width under which the queue's buttons move under each row (Tailwind's max-sm). */
+const PHONE = "(max-width: 639.98px)";
+function usePhone() {
+  return useSyncExternalStore(
+    (onChange) => { const query = window.matchMedia(PHONE); query.addEventListener("change", onChange); return () => query.removeEventListener("change", onChange); },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
+}
 
 export function ApprovalQueuePage({ user }: { user: User }) {
   const base = user.role === "LOCAL_ADMIN" ? "/company" : "/workspace";
@@ -50,9 +62,16 @@ export function ApprovalQueuePage({ user }: { user: User }) {
   // warning. The queue now shows the flags and asks for the same "approve anyway" reason as the document page.
   const [anyway, setAnyway] = useState<{ documentId: string; revision: number } | null>(null);
 
+  // UI-10: the rows carry the key they were loaded for, so a change of user or company never shows the last one's
+  // documents, ticks or open rows while the new list loads.
+  const queueKey = `approval-queue:${user.id}:${user.tenantId ?? ""}`;
+  const [opened, setOpened] = useState<{ key: string; ids: string[] }>({ key: queueKey, ids: [] });
+  const openIds = new Set(opened.key === queueKey ? opened.ids : []);
+  const toggleOpen = (id: string) => setOpened({ key: queueKey, ids: openIds.has(id) ? [...openIds].filter((other) => other !== id) : [...openIds, id] });
+  const phone = usePhone();
   const { data, error, loading, refresh } = useResource(async () => {
     const docs = await getDocuments(user, { status: "IN_REVIEW" });
-    return Promise.all(docs.map(async (doc) => {
+    const items = await Promise.all(docs.map(async (doc) => {
       const [extraction, reviews, validation, fraud] = await Promise.all([
         getExtraction(user, doc.id).catch(() => null),
         getDocumentReviews(doc.id).catch(() => null),
@@ -62,7 +81,8 @@ export function ApprovalQueuePage({ user }: { user: User }) {
       ]);
       return { doc, extraction, reviews, validation, fraud };
     }));
-  }, `approval-queue:${user.id}`);
+    return { key: queueKey, items };
+  }, queueKey);
   useEffect(() => {
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 15000);
     return () => window.clearInterval(timer);
@@ -94,7 +114,7 @@ export function ApprovalQueuePage({ user }: { user: User }) {
     }
   }
 
-  const rows = (data ?? []).filter(({ doc }) =>
+  const rows = (data?.key === queueKey ? data.items : []).filter(({ doc }) =>
     `${doc.code ?? ""} ${documentDisplayName(doc, doc.name)} ${doc.name} ${doc.supplier ?? ""} ${doc.customer ?? ""}`
       .toLowerCase()
       .includes(search.toLowerCase()),
@@ -142,6 +162,69 @@ export function ApprovalQueuePage({ user }: { user: User }) {
 
   if (loading) return <LoadingState />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
+  if (data.key !== queueKey) return <LoadingState />;
+
+  const busy = !!busyId || bulkBusy;
+  type Row = (typeof rows)[number];
+  const code = ({ doc }: Row) => doc.code || doc.name;
+  const party = ({ doc }: Row) => doc.supplier || doc.customer;
+  const amountOf = ({ doc, extraction }: Row) => doc.totalAmount ?? extraction?.fields.total?.value;
+  const amountText = (row: Row) => {
+    const amount = amountOf(row);
+    const currency = row.extraction?.fields.currency?.value;
+    return amount != null && amount !== "" && Number.isFinite(Number(amount)) && (!currency || currency === "MYR")
+      ? money(amount) : decimalDisplay(amount, currency);
+  };
+  const submittedAt = ({ doc, reviews }: Row) => reviews?.submissions?.[0]?.createdAt ?? doc.createdAt;
+
+  const decisionButtons = ({ doc, revision, canApprove, warnings }: Row) => (
+    <div className="row-actions">
+      <button type="button" className="btn primary small" disabled={busy || !canApprove} onClick={() => hasFraudWarnings({ status: "on", flags: warnings })
+        ? setAnyway({ documentId: doc.id, revision: revision ?? 1 }) : decide(doc.id, "approved", revision ?? 1)}><CheckCircle2 size={14} /> {warnings.length ? "Approve anyway…" : "Approve"}</button>
+      <button type="button" className="btn small" disabled={busy} onClick={() => decide(doc.id, "returned", revision ?? 1)}><RotateCcw size={14} /> Return</button>
+      <button type="button" className="btn small danger" disabled={busy} onClick={() => decide(doc.id, "rejected", revision ?? 1)}><XCircle size={14} /> Reject</button>
+    </div>
+  );
+
+  // Under each row: warnings and blockers always show; the evidence shows when the row is opened.
+  const under = (row: Row) => {
+    const { doc, extraction, reviews, blockers, warnings } = row;
+    const open = openIds.has(doc.id);
+    if (!phone && !open && !warnings.length && !blockers.length) return null;
+    const changes = open ? changeList(extraction) : [];
+    const submittingNote = reviews?.submissions?.[0]?.note;
+    return (
+      <div className="approval-under">
+        {warnings.length > 0 && <div className="notice danger approval-fraud" role="note" aria-label={`Fraud Shield warnings for ${code(row)}`}>
+          <strong>Fraud Shield: {warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`}.</strong> Approving asks why it is safe.
+          <ShieldFlagList flags={warnings} prefix={base.slice(1)} />
+        </div>}
+        {blockers.length > 0 && <ul className="review-approve-reasons" aria-label={`Why ${code(row)} cannot be approved`}>
+          {blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+        {open && <div className="approval-changes">
+          <p>File: {doc.name}</p>
+          {submittingNote && <p>Note: {submittingNote}</p>}
+          <h3>Changes made</h3>
+          {changes.length === 0 ? (
+            <p>No field or line edits were recorded. The accountant submitted the extracted values as they were.</p>
+          ) : (
+            <ul>
+              {changes.map((change, index) => (
+                <li key={`${index}-${change.label}`}>
+                  <strong>{change.label}</strong>
+                  <span>{change.from || "empty"}</span>
+                  <em>→</em>
+                  <span>{change.to || "empty"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link className="btn small" href={`${base}/documents/${doc.id}`}><ExternalLink size={14} /> Open file</Link>
+        </div>}
+        {phone && decisionButtons(row)}
+      </div>
+    );
+  };
 
   return (
     <div className="approval-queue-page">
@@ -155,89 +238,67 @@ export function ApprovalQueuePage({ user }: { user: User }) {
       {bulkSummary && <p className="notice" role="status">{bulkSummary}</p>}
       <Panel title="Waiting for approval" subtitle={`${rows.length} document${rows.length === 1 ? "" : "s"} in review`}>
         <DocumentTabBar label="Review lanes" tabs={reviewTabs(base, user.role, { page: "approvals" })} />
-        <div className="filter-bar">
+        <div className="approval-toolbar">
           <SearchInput value={search} onChange={setSearch} placeholder="Search code, file, supplier, or customer…" />
-        </div>
-        {canBulkApprove && <BulkControls selection={selection} eligibleCount={eligible.length} busy={bulkBusy || !!busyId}>
-          <button type="button" className="btn primary" disabled={bulkBusy || !!busyId || !selection.ids.length} onClick={() => {
-            setBulkError("");
-            setConfirm(eligible.filter((row) => selection.checked.has(row.selectionKey)).map(({ doc, revision }) => ({
-              documentId: doc.id, expectedContentRevision: revision!, number: doc.code || doc.name,
-            })));
-          }}>Approve selected</button>
-        </BulkControls>}
-        <div className="panel-body" style={{ paddingTop: 0 }}>
           <Field label="Decision note · Optional (applied to the next action)">
             <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a short note for the audit trail…" rows={2} />
           </Field>
         </div>
-        {rows.length === 0 ? (
-          <div className="panel-body"><p>{search
+        <DataTable<Row>
+          key={queueKey}
+          className="approval-table"
+          pageSizes={LIST_PAGE_SIZES}
+          rows={rows}
+          rowKey={(row) => row.selectionKey}
+          rowBelow={under}
+          emptyMessage={search
             ? "No documents match this search. Clear it to see the approval queue."
-            : "Nothing is waiting for approval. Documents appear here when an accountant submits them."}</p></div>
-        ) : (
-          <div className="approval-list">
-            {rows.map(({ doc, extraction, reviews, revision, canApprove, blockers, warnings, selectionKey }) => {
-              const changes = changeList(extraction);
-              const submitted = reviews?.submissions?.[0];
-              const busy = !!busyId || bulkBusy;
-              const checked = selection.checked.has(selectionKey);
-              const amount = doc.totalAmount ?? extraction?.fields.total?.value;
-              const currency = extraction?.fields.currency?.value;
-              return (
-                <article className="approval-card" key={doc.id}>
-                  <header>
-                    <div>
-                      <strong>{doc.code || doc.name}</strong>
-                      <Link href={`${base}/documents/${doc.id}`}><FileText size={14} /> {documentDisplayName(doc, doc.name)}</Link>
-                    </div>
-                    <Badge>{(doc.kind || doc.type || "DOCUMENT").replaceAll("_", " ")}</Badge>
-                    {canBulkApprove && <input type="checkbox" aria-label={`Select ${doc.code || doc.name}`} checked={checked}
-                      disabled={busy || !canApprove || !revision || warnings.length > 0 || (selection.atLimit && !checked)}
-                      onChange={() => selection.toggle(selectionKey)} />}
-                  </header>
-                  <dl>
-                    <div><dt>File</dt><dd>{doc.name}</dd></div>
-                    <div><dt>Party</dt><dd>{doc.supplier || doc.customer || "—"}</dd></div>
-                    <div><dt>Amount</dt><dd>{amount != null && amount !== "" && Number.isFinite(Number(amount)) && (!currency || currency === "MYR")
-                      ? money(amount) : decimalDisplay(amount, currency)}</dd></div>
-                    <div><dt>Submitted</dt><dd>{submitted ? `${formatDate(submitted.createdAt)}${submitted.note ? ` · ${submitted.note}` : ""}` : formatDate(doc.createdAt)}</dd></div>
-                  </dl>
-                  {warnings.length > 0 && <div className="notice danger approval-fraud" role="note" aria-label={`Fraud Shield warnings for ${doc.code || doc.name}`}>
-                    <strong>Fraud Shield: {warnings.length === 1 ? "1 warning" : `${warnings.length} warnings`}.</strong> Approving asks why it is safe.
-                    <ShieldFlagList flags={warnings} prefix={base.slice(1)} />
-                  </div>}
-                  <div className="approval-changes">
-                    <h3>Changes made</h3>
-                    {changes.length === 0 ? (
-                      <p>No field or line edits were recorded. The accountant submitted the extracted values as they were.</p>
-                    ) : (
-                      <ul>
-                        {changes.map((change, index) => (
-                          <li key={`${index}-${change.label}`}>
-                            <strong>{change.label}</strong>
-                            <span>{change.from || "empty"}</span>
-                            <em>→</em>
-                            <span>{change.to || "empty"}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div className="row-actions">
-                    <button type="button" className="btn primary small" disabled={busy || !canApprove} onClick={() => hasFraudWarnings({ status: "on", flags: warnings })
-                      ? setAnyway({ documentId: doc.id, revision: revision ?? 1 }) : decide(doc.id, "approved", revision ?? 1)}><CheckCircle2 size={14} /> {warnings.length ? "Approve anyway…" : "Approve"}</button>
-                    <button type="button" className="btn small" disabled={busy} onClick={() => decide(doc.id, "returned", revision ?? 1)}><RotateCcw size={14} /> Return</button>
-                    <button type="button" className="btn small danger" disabled={busy} onClick={() => decide(doc.id, "rejected", revision ?? 1)}><XCircle size={14} /> Reject</button>
-                    <Link className="btn small" href={`${base}/documents/${doc.id}`}><ExternalLink size={14} /> Open file</Link>
-                  </div>
-                  {blockers.length > 0 && <ul className="review-approve-reasons" aria-label={`Why ${doc.code || doc.name} cannot be approved`}>
-                    {blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
-                </article>
-              );
-            })}
-          </div>
-        )}
+            : "Nothing is waiting for approval. Documents appear here when an accountant submits them."}
+          selection={canBulkApprove ? {
+            selected: selection.checked,
+            onToggle: selection.toggle,
+            onToggleAll: selection.toggleAll,
+            allSelected: selection.allSelected,
+            allLabel: `Select all${eligible.length > BULK_LIMIT ? ` (first ${BULK_LIMIT})` : ""}`,
+            allDisabled: busy || !eligible.length,
+            label: (row) => `Select ${code(row)}`,
+            disabled: (row, checked) => busy || !row.canApprove || !row.revision || row.warnings.length > 0 || (selection.atLimit && !checked),
+            onClear: busy ? undefined : selection.clear,
+            actions: (
+              <button type="button" className="btn primary" disabled={busy || !selection.ids.length} onClick={() => {
+                setBulkError("");
+                setConfirm(eligible.filter((row) => selection.checked.has(row.selectionKey)).map(({ doc, revision }) => ({
+                  documentId: doc.id, expectedContentRevision: revision!, number: doc.code || doc.name,
+                })));
+              }}>Approve selected</button>
+            ),
+          } : undefined}
+          columns={[
+            {
+              label: "Document",
+              sortValue: code,
+              render: (row) => (
+                <div className="approval-document">
+                  <button type="button" className="approval-toggle" aria-expanded={openIds.has(row.doc.id)}
+                    aria-label={`Details for ${code(row)}`} onClick={() => toggleOpen(row.doc.id)}>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                  <span>
+                    <strong>{code(row)}</strong>
+                    <Link href={`${base}/documents/${row.doc.id}`}><FileText size={14} /> {documentDisplayName(row.doc, row.doc.name)}</Link>
+                    <Badge>{(row.doc.kind || row.doc.type || "DOCUMENT").replaceAll("_", " ")}</Badge>
+                    <span className="approval-phone">{party(row) || "—"} · {formatDate(submittedAt(row))}</span>
+                  </span>
+                </div>
+              ),
+            },
+            { label: "Supplier / customer", className: "max-sm:hidden", render: (row) => party(row) || "—", sortValue: party },
+            { label: "Amount", render: amountText, sortValue: (row) => sortNumber(amountOf(row)) },
+            { label: "Submitted", className: "max-sm:hidden", render: (row) => formatDate(submittedAt(row)), sortValue: (row) => sortDate(submittedAt(row)) },
+            // Last, so leaving it out on a phone keeps the other columns (and the sort order) where they are.
+            ...(phone ? [] : [{ label: "Actions", render: decisionButtons }]),
+          ]}
+        />
       </Panel>
       {anyway && (() => {
         const flags = rows.find((row) => row.doc.id === anyway.documentId)?.warnings ?? [];

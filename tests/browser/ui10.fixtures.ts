@@ -41,7 +41,7 @@ const STATUSES = ["IN_REVIEW", "EXCEPTION", "UPLOADED", "COMPLETED"];
 
 function documentPart(n: number, part: string) {
   if (part === "extraction") return { documentId: documentId(n), contentRevision: 2, fields: n === 2 ? [{
-    key: "invoice", label: "Invoice number", raw_value: "SH-OO912", value: "SH-00912", current_value: "SH-00912", corrected_by: ACCOUNTANT,
+    key: "invoice", label: "Invoice number", rawValue: "SH-OO912", value: "SH-00912", currentValue: "SH-00912", correctedBy: ACCOUNTANT,
   }] : [], lineItems: [] };
   if (part === "validation") return {
     documentId: documentId(n), contentRevision: 2, status: "IN_REVIEW", validationStatus: n === BLOCKED ? "FAIL" : "PASS",

@@ -26,8 +26,8 @@ async function open(page: Page, url: string, role: Role, theme: "light" | "dark"
     try { body = request.postDataJSON(); } catch { body = request.postData(); }
     if (request.method() !== "GET") {
       posted.push({ path, body });
-      const bulk = body as { documents?: Array<{ documentId: string }> } | null;
-      return route.fulfill({ json: bulk?.documents ? { results: bulk.documents.map((d) => ({ documentId: d.documentId, ok: true, status: "VALIDATED" })) } : {} });
+      const bulk = body as { items?: Array<{ documentId: string }> } | null;
+      return route.fulfill({ json: bulk?.items ? { results: bulk.items.map((d) => ({ documentId: d.documentId, ok: true, status: "VALIDATED" })) } : {} });
     }
     const reply = answer10({ method: "GET", path, query: target.searchParams, body, role });
     if (reply && typeof reply === "object" && "__raw" in reply) return route.fulfill({ body: "" });
@@ -169,6 +169,19 @@ test.describe("approval queue", () => {
     await expect(rowOf(page, FLAGGED).getByRole("button", { name: "Approve anyway…" })).toBeEnabled();
   });
 
+  test("the keyboard reaches the tick boxes when the first row shown cannot be ticked", async ({ page }) => {
+    await queue(page);
+    // Smallest amount first: document 4, whose blocking check leaves its box disabled.
+    await header(tables(page), "Amount").getByRole("button").click();
+    await expect(tick(page, BLOCKED)).toBeDisabled();
+    await expect(tables(page).locator("tbody input[type=checkbox][tabindex=\"0\"]")).toHaveAccessibleName(`Select ${code(11)}`);
+    await tick(page, 11).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(tick(page, 11)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(tick(page, 18)).toBeFocused();
+  });
+
   test("sorting by amount then approving sends that row's document and revision", async ({ page }) => {
     const { posted } = await queue(page);
     const amount = header(tables(page), "Amount");
@@ -199,13 +212,13 @@ test.describe("approval queue", () => {
     await bar.getByRole("button", { name: "Approve selected" }).click();
     await expect(page.getByRole("dialog")).toContainText(`Approve ${COUNT - 4} documents?`);
     await page.getByRole("dialog").getByRole("button", { name: "Approve selected" }).click();
-    await expect.poll(() => posted.filter((call) => (call.body as { documents?: unknown[] } | null)?.documents).length).toBe(1);
-    const sent = (posted[0].body as { documents: Array<{ documentId: string; expectedContentRevision: number }> }).documents;
+    await expect.poll(() => posted.filter((call) => (call.body as { items?: unknown[] } | null)?.items).length).toBe(1);
+    const sent = (posted[0].body as { items: Array<{ documentId: string; expectedContentRevision: number }> }).items;
     expect(sent).toHaveLength(COUNT - 4);
     for (const n of [FLAGGED, BLOCKED, OWN, INCOMPLETE]) expect(sent.map((d) => d.documentId)).not.toContain(documentId(n));
     expect(sent.every((d) => d.expectedContentRevision === 2)).toBe(true);
 
-    await page.getByRole("button", { name: "Previous page" }).click();
+    await page.getByRole("button", { name: "Previous page", exact: true }).click();
     await tick(page, 1).check();
     await page.getByPlaceholder("Search code, file, supplier, or customer…").fill(code(1));
     await expect(page.getByRole("group", { name: "Selected rows" })).toHaveCount(0);
