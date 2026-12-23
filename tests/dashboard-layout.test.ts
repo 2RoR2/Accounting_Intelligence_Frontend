@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   DASHBOARD_WIDGETS, DEFAULT_ORDER, dropPlacement, isDefaultOrder, layoutKey, loadLayout, moveWidget, normalizeOrder, resetLayout,
-  saveLayout, shiftWidget, widgetSpans, type DashboardWidgetId, type LayoutStorage,
+  saveLayout, shiftWidget, widgetColumns, type DashboardWidgetId, type LayoutStorage,
 } from "../src/lib/dashboard-layout";
 
 function memoryStorage(initial: Record<string, string> = {}): LayoutStorage & { data: Record<string, string> } {
@@ -36,21 +36,21 @@ test("a saved order is kept; unknown, repeated and wrongly typed entries are dro
 });
 
 test("moving a panel before or after another keeps the rest in order", () => {
-  const order = ["attention", "monthEnd", "income", "cashflow"] as DashboardWidgetId[];
-  assert.deepEqual(moveWidget(order, "cashflow", "attention", "before"), ["cashflow", "attention", "monthEnd", "income"]);
-  assert.deepEqual(moveWidget(order, "attention", "income", "after"), ["monthEnd", "income", "attention", "cashflow"]);
+  const order = ["attention", "monthEnd", "money", "monthlyLedger"] as DashboardWidgetId[];
+  assert.deepEqual(moveWidget(order, "monthlyLedger", "attention", "before"), ["monthlyLedger", "attention", "monthEnd", "money"]);
+  assert.deepEqual(moveWidget(order, "attention", "money", "after"), ["monthEnd", "money", "attention", "monthlyLedger"]);
   assert.deepEqual(moveWidget(order, "attention", "monthEnd", "before"), order, "dropping next to itself changes nothing");
   assert.deepEqual(moveWidget(order, "attention", "attention", "after"), order);
   assert.deepEqual(moveWidget(order, "attention", "nowhere" as DashboardWidgetId, "after"), order);
-  assert.deepEqual(order, ["attention", "monthEnd", "income", "cashflow"], "the input is not changed");
+  assert.deepEqual(order, ["attention", "monthEnd", "money", "monthlyLedger"], "the input is not changed");
 });
 
 test("keyboard moves go one place earlier or later and stop at the ends", () => {
-  const order = ["attention", "monthEnd", "income"] as DashboardWidgetId[];
-  assert.deepEqual(shiftWidget(order, "monthEnd", -1), ["monthEnd", "attention", "income"]);
-  assert.deepEqual(shiftWidget(order, "monthEnd", 1), ["attention", "income", "monthEnd"]);
+  const order = ["attention", "monthEnd", "money"] as DashboardWidgetId[];
+  assert.deepEqual(shiftWidget(order, "monthEnd", -1), ["monthEnd", "attention", "money"]);
+  assert.deepEqual(shiftWidget(order, "monthEnd", 1), ["attention", "money", "monthEnd"]);
   assert.deepEqual(shiftWidget(order, "attention", -1), order);
-  assert.deepEqual(shiftWidget(order, "income", 1), order);
+  assert.deepEqual(shiftWidget(order, "money", 1), order);
 });
 
 test("a drop lands before or after by the pointer: left/right for half-width panels, top/bottom for full-width ones", () => {
@@ -61,15 +61,28 @@ test("a drop lands before or after by the pointer: left/right for half-width pan
   assert.equal(dropPlacement(rect, { x: 150, y: 240 }, "full"), "after");
 });
 
-test("a half-width panel left alone in its row is widened so the grid has no hole", () => {
-  const half = DASHBOARD_WIDGETS.filter((item) => item.span === "half").map((item) => item.id);
-  const full = DASHBOARD_WIDGETS.find((item) => item.span === "full")!.id;
-  assert.ok(half.length >= 3);
-  const spans = widgetSpans([half[0], full, half[1], half[2]]);
-  assert.deepEqual(spans, { [half[0]]: "full", [full]: "full", [half[1]]: "half", [half[2]]: "half" });
-  assert.equal(widgetSpans([half[0], half[1], half[2]])[half[2]], "full", "an odd last panel fills its row");
-  assert.equal(Object.values(widgetSpans(DEFAULT_ORDER)).filter((span) => span === "full").length,
-    DASHBOARD_WIDGETS.filter((item) => item.span === "full").length, "the default layout needs no widening");
+test("the default layout is work then close (seven and five twelfths), Money across the page, then pairs", () => {
+  assert.deepEqual(DEFAULT_ORDER, ["attention", "monthEnd", "money", "invoicesOutstanding", "billsOutstanding", "monthlyLedger",
+    "reviewDocuments", "recentDocuments"]);
+  assert.deepEqual(widgetColumns(DEFAULT_ORDER), {
+    attention: 7, monthEnd: 5, money: 12, invoicesOutstanding: 6, billsOutstanding: 6, monthlyLedger: 12, reviewDocuments: 12, recentDocuments: 12,
+  });
+});
+
+test("a moved order leaves no hole: a half panel with no partner fills its row, and the close stays the narrow one", () => {
+  const swapped = widgetColumns(["monthEnd", "attention"] as DashboardWidgetId[]);
+  assert.deepEqual([swapped.monthEnd, swapped.attention], [5, 7]);
+  const spans = widgetColumns(["attention", "money", "monthEnd", "reviewDocuments"] as DashboardWidgetId[]);
+  assert.deepEqual(spans, { attention: 12, money: 12, monthEnd: 6, reviewDocuments: 6 });
+  assert.equal(widgetColumns(["invoicesOutstanding", "billsOutstanding", "reviewDocuments"] as DashboardWidgetId[]).reviewDocuments, 12);
+});
+
+test("an order saved before the new layout is not read back, and does not break the page", () => {
+  const old = JSON.stringify(["recentDocuments", "moneyKpis", "income", "attention"]);
+  assert.deepEqual(loadLayout(memoryStorage({ "accordai-dashboard-layout-v1:u": old }), "u"), DEFAULT_ORDER);
+  assert.equal(layoutKey("u"), "accordai-dashboard-layout-v2:u");
+  assert.deepEqual(loadLayout(memoryStorage({ [layoutKey("u")]: old }), "u").slice(0, 2), ["recentDocuments", "attention"],
+    "panels that no longer exist are dropped");
 });
 
 test("each user has their own saved order, and it survives a reload", () => {

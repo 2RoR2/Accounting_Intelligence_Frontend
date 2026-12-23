@@ -1,89 +1,67 @@
 "use client";
-import { formatDate, formatMonth, hourIn, plainAmount } from "@/lib/format";
+import { formatLongDate } from "@/lib/format";
 
 import Link from "next/link";
-import { documentDisplayName } from "@/lib/document-display-name";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  AlertTriangle, ArrowRight, BarChart3, CalendarClock, CheckCircle2, ClipboardCheck, FileSearch, Files, HandCoins,
-  Landmark, Plus, Receipt, RotateCcw, Search, ShieldAlert, Send, type LucideIcon,
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BarChart3, Plus } from "lucide-react";
 import { DashboardWidgets } from "./dashboard-widgets";
+import { DayBanner, preloadDayPhoto } from "./day-banner";
 import { useDashboardLayout } from "./use-dashboard-layout";
-import { ErrorState, LoadingState, StatusBadge } from "@/components/common/ui";
-import { MalaysiaDayNight } from "@/components/common/dashboard/malaysia-day-night";
+import { AttentionList, AttentionRow, FigureRow, Section, SectionNote, SURFACE, type Figure } from "./dashboard-parts";
+import { AgingSection, MonthlyLedger, RecentDocuments, ReviewDocuments } from "./dashboard-tables";
+import { MoneyChartCard } from "./money-chart";
+import { MonthClose } from "./month-close";
+import { ChartSkeleton } from "@/components/common/charts/chart-frame";
+import { ErrorState } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { getHomeSummary } from "@/lib/api/home.service";
 import { getDocuments } from "@/lib/api/document.service";
 import { getMoneyTransactions } from "@/lib/api/money.service";
 import { getProfitAndLossDashboard } from "@/lib/api/ledger.service";
-import { DASHBOARD_REFRESH_MS, dashboardView, firstName, greetingFor, pollWhileVisible } from "@/lib/dashboard";
-import { documentKindLabel } from "@/lib/glossary";
-import { areaFor, closeLineView, type TileId, type TodayRole, type TodayTileView } from "@/lib/today";
+import { DASHBOARD_REFRESH_MS, dashboardView, pollWhileVisible } from "@/lib/dashboard";
+import { cashflowChart, incomeChart, profitChart } from "@/lib/dashboard-charts";
+import { firstName } from "@/lib/day-scene";
+import { areaFor, closeLineView, type TodayRole, type TodayTileView } from "@/lib/today";
 import { OWED_LABELS, isOwedPosition, overdueBasisLine, owedBasisLines } from "@/lib/owed";
 import {
   DASH_PERIODS, agingFigures, periodRange, periodRows, postedTotals, rm, type DashPeriod, type MoneyFigure,
 } from "@/lib/template-dashboard";
 import type { User } from "@/types";
 import { moneyKpiHref } from "@/lib/dashboard-links";
+import { cn } from "@/lib/utils";
 
-const ICONS: Record<TileId, LucideIcon> = {
-  toReview: FileSearch, needsFixing: ShieldAlert, readyToApprove: ClipboardCheck, waitingApproval: Send,
-  bankToMatch: Landmark, billsDueSoon: CalendarClock, billsOverdue: AlertTriangle, invoicesOverdue: HandCoins,
-  journalsToPost: Receipt, paymentsToPost: Landmark,
-};
-const AGE_LABEL: Record<string, string> = {
-  not_due: "Not due", no_due_date: "No due date", "1_30_days": "1–30 days", "31_60_days": "31–60 days",
-  "61_90_days": "61–90 days", over_90_days: "Over 90 days",
-};
-const AGE_ORDER = ["not_due", "no_due_date", "1_30_days", "31_60_days", "61_90_days", "over_90_days"];
 const NO_JOURNALS = "No posted journals in this period. Approved documents count once they are posted.";
+const DEFAULT_PERIOD: DashPeriod = "12m";
 
-const documentAction = (status: string) => {
-  if (status === "FAILED") return "See problem";
-  if (["EXTRACTED", "IN_REVIEW", "EXCEPTION", "CORRECTED"].includes(status)) return "Review";
-  if (["UPLOADED", "QUEUED", "PROCESSING"].includes(status)) return "Check progress";
-  return "View record";
-};
-
-/** One line of "Attention needed": the count and what it is (or "—" with the reason when the backend cannot give it). */
-function AttentionRow({ tile }: { tile: TodayTileView }) {
-  const Icon = ICONS[tile.id];
+/** A waiting kind of work as a row; "—" and the reason when the backend cannot give the figure. */
+function TileRow({ tile }: { tile: TodayTileView }) {
   const unavailable = tile.tone === "unavailable";
-  const content = <>
-    <span className={`dash-row-icon dash-tone-${tile.tone}`} aria-hidden><Icon size={18} /></span>
-    <span className="dash-row-text">
-      {unavailable
-        ? <strong>{tile.title}: <span className="dash-row-unknown">{tile.value.toLowerCase()}</span></strong>
-        : <strong><b>{tile.value}</b> {tile.title.toLowerCase()}</strong>}
-      <small>{unavailable ? tile.details[0] ?? "" : tile.caption}</small>
-    </span>
-    <ArrowRight size={18} aria-hidden className="dash-row-arrow" />
-  </>;
-  return tile.href ? <Link className="dash-attention-row" href={tile.href}>{content}</Link> : <div className="dash-attention-row">{content}</div>;
+  return <AttentionRow href={tile.href} count={unavailable ? "—" : tile.value}
+    title={unavailable ? `${tile.title}: ${tile.value.toLowerCase()}` : tile.title.toLowerCase()}
+    detail={unavailable ? tile.details[0] ?? "" : tile.caption} />;
 }
 
-/** "INVOICES · RM 1,200.00 · Outstanding": the whole tile opens the matching approved records. */
-function MoneyKpi({ kind, label, figure, currency, href, hint }: { kind: "invoice" | "bill"; label: string; figure: MoneyFigure; currency: string; href: string; hint: string }) {
-  const note = figure.amount === null ? hint
-    : figure.otherCurrencies ? `${label} · plus ${figure.otherCurrencies} other currenc${figure.otherCurrencies === 1 ? "y" : "ies"}` : label;
-  return <Link href={href} className={`dashboard-reference-kpi kpi-${kind}`} title={figure.amount === null ? hint : undefined}>
-    <span>{kind === "invoice" ? "INVOICES" : "BILLS"}</span><strong>{rm(figure.amount, currency)}</strong><small>{note}</small><b>{kind === "invoice" ? "＋" : "−"}</b>
-  </Link>;
+/** The layout's shape while the figures load: banner, six rows, the close block, four figures, three charts. */
+function DashboardSkeleton() {
+  const block = "rounded-container bg-surface-inset";
+  return (
+    <div className="loading-state grid gap-4" role="status" aria-label="Loading the dashboard" aria-busy="true" style={{ display: "grid", padding: 0 }}>
+      <div className={cn(block, "h-[120px]")} />
+      <div className="grid gap-6 min-[1101px]:grid-cols-12">
+        <div className="grid gap-px min-[1101px]:col-span-7">{[1, 2, 3, 4, 5, 6].map((row) => <div key={row} className={cn(block, "h-14")} />)}</div>
+        <div className={cn(block, "min-h-60 min-[1101px]:col-span-5")} />
+      </div>
+      <div className="grid grid-cols-2 gap-px min-[1101px]:grid-cols-4">{[1, 2, 3, 4].map((cell) => <div key={cell} className={cn(block, "h-20")} />)}</div>
+      <div className="grid gap-4 min-[1101px]:grid-cols-3">{[1, 2, 3].map((chart) => <ChartSkeleton key={chart} height={300} />)}</div>
+    </div>
+  );
 }
 
-function Bars({ values, label, tone }: { values: Array<{ key: string; value: number; title: string }>; label: string; tone?: (value: number) => string }) {
-  const max = Math.max(1, ...values.map((item) => Math.abs(item.value)));
-  return <div className={`dashboard-mini-chart${tone ? " pnl-chart" : ""}`} role="img" aria-label={label}>
-    {values.map((item) => <span key={item.key} className={tone?.(item.value)} title={item.title} style={{ height: `${Math.max(4, (Math.abs(item.value) / max) * 100)}%` }} />)}
-  </div>;
-}
-
-/** The Dashboard: the team's `latest_update` layout with live figures; "—" marks a figure the data cannot give yet. */
+/** The accountant's and local admin's Dashboard: the work that waits first, then the close, the money and the documents. */
 export function DashboardPage({ user }: { user: User }) {
   const role: TodayRole = user.role === "LOCAL_ADMIN" ? "LOCAL_ADMIN" : "ACCOUNTANT";
   const base = `/${areaFor(role)}`;
-  const [period, setPeriod] = useState<DashPeriod>("12m");
+  const [period, setPeriod] = useState<DashPeriod>(DEFAULT_PERIOD);
   const [bankAccount, setBankAccount] = useState("all");
   const summary = useResource(() => getHomeSummary(user), `dashboard:${user.id}`);
   const asOf = summary.data?.asOf ?? new Date().toISOString().slice(0, 10);
@@ -96,7 +74,7 @@ export function DashboardPage({ user }: { user: User }) {
     `dashboard-monthly:${user.id}:${months.fromDate}:${months.toDate}`);
   const bank = useResource(() => Promise.all([getMoneyTransactions(user, "money_in"), getMoneyTransactions(user, "money_out")])
     .then(([moneyIn, moneyOut]) => [...moneyIn, ...moneyOut]).catch(() => null), `dashboard-bank:${user.id}`);
-  const recent = useResource(() => getDocuments(user).catch(() => []), `dashboard-docs:${user.id}`);
+  const recent = useResource(() => getDocuments(user).catch(() => null), `dashboard-docs:${user.id}`);
   const toReview = useResource(() => getDocuments(user, { lane: "to-review" }).catch(() => null), `dashboard-review:${user.id}`);
   const { refresh: r1 } = summary, { refresh: r2 } = pnl, { refresh: r3 } = monthly, { refresh: r5 } = recent, { refresh: r6 } = toReview;
   // An open Dashboard stays current: refresh every 30 s while the tab is visible, and on return to it.
@@ -107,15 +85,15 @@ export function DashboardPage({ user }: { user: User }) {
   const bankAccounts = useMemo(() => [...new Set(bankRows.map((row) => row.bankAccountRef).filter((ref): ref is string => !!ref))].sort(), [bankRows]);
 
   const layout = useDashboardLayout(user.id);
+  const [editing, setEditing] = useState(false);
 
-  if (summary.loading) return <LoadingState variant="dashboard" />;
+  preloadDayPhoto();
+  if (summary.loading) return <DashboardSkeleton />;
   if (summary.error || !summary.data) return <ErrorState message={summary.error} retry={summary.refresh} />;
 
   const view = dashboardView(summary.data, role);
   const closeLine = closeLineView(summary.data, role);
   const owed = isOwedPosition(summary.data.owed) ? summary.data.owed : null;
-  const hour = hourIn();
-  const company = (user.tenantName || "").split("—")[0].trim();
   // Only the report for the selected dates: the previous period's figures are not shown while the new one loads.
   const report = pnl.data && pnl.data.fromDate === range.fromDate && pnl.data.toDate === range.toDate && pnl.data.granularity === range.granularity ? pnl.data : null;
   const reportHint = pnl.loading || (pnl.data && !report) ? "Loading…" : "The profit-and-loss report could not be loaded.";
@@ -125,7 +103,7 @@ export function DashboardPage({ user }: { user: User }) {
     const elsewhere = others((rows ?? []).map((row) => row.currency));
     return elsewhere.length ? `No posted ${currency} journals in this period; activity in ${elsewhere.join(", ")} is not shown here.` : NO_JOURNALS;
   };
-  // The four money tiles show the shared "owed" figures (audit #7): the same numbers as the Business summary and
+  // The four money figures show the shared "owed" figures (audit #7): the same numbers as the Business summary and
   // Insights. Only an older backend without `owed` falls back to the open-item totals of the P&L report.
   const openAging = agingFigures(report?.aging, currency);
   const owedFigure = (amount: string, items: number): MoneyFigure => ({ amount, items, otherCurrencies: 0 });
@@ -139,7 +117,7 @@ export function DashboardPage({ user }: { user: User }) {
   const totals = postedTotals(report, currency);
   const periods = periodRows(report, currency);
   const year = periodRows(monthly.data, currency);
-  // One bar per day (per month for long periods), net of money in and out, in the home currency only.
+  // One column per day (per month for long periods), net of money in and out, in the home currency only.
   const inPeriod = bankRows.filter((row) => row.postedDate >= range.fromDate && row.postedDate <= range.toDate && (bankAccount === "all" || row.bankAccountRef === bankAccount));
   const cashOther = others(inPeriod.map((row) => row.currency));
   const buckets = new Map<string, { moneyIn: number; moneyOut: number }>();
@@ -150,214 +128,116 @@ export function DashboardPage({ user }: { user: User }) {
     buckets.set(key, bucket);
   }
   const cashflow = [...buckets.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => ({ key, ...value, net: value.moneyIn - value.moneyOut }));
-  const maxCash = Math.max(1, ...cashflow.map((row) => Math.abs(row.net)));
-  const reviewDocs = (toReview.data ?? []).slice(0, 5);
-  const docs = (recent.data ?? []).slice(0, 6);
-  const periodLabel = (value: string) => (range.granularity === "month" ? formatMonth(value.slice(0, 7), value) : formatDate(value, value));
-  const outstanding = [
-    { id: "invoicesOutstanding", title: "Outstanding invoices", receivable: true, href: moneyKpiHref(base, "invoice", "Outstanding") },
-    { id: "billsOutstanding", title: "Outstanding bills", receivable: false, href: moneyKpiHref(base, "bill", "Outstanding") },
-  ];
+  const reportFailed = !report && !pnl.loading && !pnl.data;
+  const periodLabel = DASH_PERIODS.find(([value]) => value === period)?.[1] ?? "";
+  const chartOptions = { granularity: range.granularity, currency, periodLabel };
+  const periodEmpty = report ? noJournals(report.periods) : "Loading…";
+  const posted = report && periods.rows.length > 0;
+  const figure = (kind: "invoice" | "bill", side: "receivables" | "payables", slice: "total" | "overdue", value: MoneyFigure): Figure => {
+    const word = slice === "total" ? "Outstanding" : "Overdue";
+    const others = value.otherCurrencies ? `, plus ${value.otherCurrencies} other currenc${value.otherCurrencies === 1 ? "y" : "ies"}` : "";
+    return {
+      key: `${kind}-${slice}`, label: kpiLabel(side, slice, word), value: rm(value.amount, currency),
+      basis: value.amount === null ? reportHint : `${kind === "invoice" ? "Invoices" : "Bills"}${others}`,
+      href: moneyKpiHref(base, kind, word), title: value.amount === null ? reportHint : undefined,
+    };
+  };
+  const filtered = period !== DEFAULT_PERIOD || bankAccount !== "all";
+  const sideRows = (receivable: boolean) => (report?.aging ?? []).filter((item) => receivable === (item.category === "accounts_receivable"));
+  const reportLoad = { loading: !report && !reportFailed, failed: reportFailed, retry: pnl.refresh };
 
   return (
-    <div className="dashboard-page dash-home">
-      <header className="workspace-dashboard-header dashboard-reference-header">
-        <MalaysiaDayNight />
-        <div>
-          <span className="workspace-dashboard-kicker">{formatDate(summary.data.asOf)}{company ? ` · ${company}` : ""}</span>
-          <h1>{greetingFor(hour % 24)}, {firstName(user.name)}</h1>
-          <p className="dash-headline">{view.headline}</p>
-        </div>
-        <div className="workspace-dashboard-actions">
-          <Link className="btn" href={`${base}/reports?view=business-summary`}><BarChart3 size={15} aria-hidden /> Business summary</Link>
-          <Link className="btn" href={`${base}/documents`}><Search size={15} aria-hidden /> Search documents</Link>
-          <Link className="btn primary" href={`${base}/upload`}><Plus size={15} aria-hidden /> Upload documents</Link>
-        </div>
-      </header>
-
-      <section className="dashboard-daily-work" aria-label="Dashboard filters and today's work">
-        <div className="dashboard-shared-filters">
-          <label>Period<select value={period} onChange={(event) => setPeriod(event.target.value as DashPeriod)}>
-            {DASH_PERIODS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-          </select></label>
-          <label>Bank account<select value={bankAccount} onChange={(event) => setBankAccount(event.target.value)} disabled={!bankAccounts.length}
-            title={bankAccounts.length ? undefined : "No bank statements imported yet."}>
-            <option value="all">All bank accounts</option>
-            {bankAccounts.map((account) => <option value={account} key={account}>{account}</option>)}
-          </select></label>
-          <label>Cost centre<select value="all" disabled title="Cost centres are not recorded on documents yet.">
-            <option value="all">All cost centres</option>
-          </select></label>
-          <div className="dash-layout-actions">
-            <small className="dash-layout-hint">Drag a panel by its handle to rearrange it. Saved in this browser.</small>
-            <button type="button" className="btn dash-reset-layout" aria-disabled={layout.isDefault}
+    <div data-slot="dashboard" className="grid min-w-0 gap-4">
+      <DayBanner name={firstName(user.name)} description={`${formatLongDate(summary.data.asOf)} · ${view.headline}`}
+        actions={<>
+          <button type="button" className="btn" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit layout"}</button>
+          {editing && (
+            <button type="button" className="btn" aria-disabled={layout.isDefault}
               title={layout.isDefault ? "The panels are already in the default order." : "Put the panels back in the default order."}
-              onClick={() => { if (!layout.isDefault) layout.reset(); }}>
-              <RotateCcw size={14} aria-hidden /> Reset layout
-            </button>
-          </div>
-        </div>
-      </section>
+              onClick={() => { if (!layout.isDefault) layout.reset(); }}>Reset layout</button>
+          )}
+          <Link className="btn" href={`${base}/reports?view=business-summary`}><BarChart3 size={15} aria-hidden /> Business summary</Link>
+          <Link className="btn primary" href={`${base}/upload`}><Plus size={15} aria-hidden /> Upload documents</Link>
+        </>} />
 
-      <DashboardWidgets order={layout.order} onOrderChange={layout.update} widgets={{
+      <DashboardWidgets editing={editing} order={layout.order} onOrderChange={layout.update} widgets={{
         attention: (
-        <section className="dash-card" aria-labelledby="dash-attention-title">
-          <div className="dash-card-head"><div><h2 id="dash-attention-title">Attention needed</h2><p>Your work for today, in the order to do it.</p></div></div>
-          {view.attention.length > 0 && <div className="dash-attention-list">{view.attention.map((tile) => <AttentionRow key={tile.id} tile={tile} />)}</div>}
-          {view.allClear && <p className="dash-all-clear"><CheckCircle2 size={18} aria-hidden /> Nothing needs you right now.</p>}
-        </section>
+          <Section id="dash-attention-title" title="Attention needed" hint="Your work for today, in the order to do it.">
+            {view.attention.length > 0 && <AttentionList>{view.attention.map((tile) => <TileRow key={tile.id} tile={tile} />)}</AttentionList>}
+            {view.allClear && (
+              <div className={cn(SURFACE, "flex flex-wrap items-center justify-between gap-3 px-4 py-4")}>
+                <p className="m-0 text-base font-semibold text-ink">Nothing needs you today</p>
+                <Link className="btn small" href={`${base}/upload`}>Upload documents</Link>
+              </div>
+            )}
+            {!view.allClear && view.attention.length === 0 && <div className={SURFACE}><SectionNote>What is overdue is listed under Money.</SectionNote></div>}
+          </Section>
         ),
-        monthEnd: (
-        <section className="dash-card" aria-labelledby="dash-month-title">
-          <div className="dash-card-head"><div><h2 id="dash-month-title">Month-end close</h2><p>From the close assistant: the month to close next and the checks that block it.</p></div></div>
-          <Link className="dash-attention-row dash-close-line" href={closeLine.href}>
-            <span className={`dash-row-icon dash-tone-${closeLine.tone}`} aria-hidden><CalendarClock size={18} /></span>
-            <span className="dash-row-text"><strong>{closeLine.headline}</strong><small>{closeLine.detail}</small></span>
-            <ArrowRight size={18} aria-hidden className="dash-row-arrow" />
-          </Link>
-          {closeLine.score && <div className="dash-close-score">
-            <div className="dash-month-row"><span>Checks passing</span><strong>{closeLine.score.label}</strong></div>
-            <div className="dash-progress" role="progressbar" aria-label={`Close checks: ${closeLine.score.label}`}
-              aria-valuemin={0} aria-valuemax={closeLine.score.total} aria-valuenow={closeLine.score.passed}>
-              <span style={{ width: `${closeLine.score.percent}%` }} />
+        monthEnd: <MonthClose close={closeLine} />,
+        money: (
+          <Section id="dash-money-title" title="Money" actions={<>
+            <label className="flex items-center gap-2 text-ink-muted">Period
+              <select value={period} onChange={(event) => setPeriod(event.target.value as DashPeriod)}>
+                {DASH_PERIODS.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-ink-muted">Bank account
+              <select value={bankAccount} onChange={(event) => setBankAccount(event.target.value)} disabled={!bankAccounts.length}
+                title={bankAccounts.length ? undefined : "No bank statements imported yet."}>
+                <option value="all">All bank accounts</option>
+                {bankAccounts.map((account) => <option value={account} key={account}>{account}</option>)}
+              </select>
+            </label>
+            {filtered && <button type="button" className="text-link" onClick={() => { setPeriod(DEFAULT_PERIOD); setBankAccount("all"); }}>Clear</button>}
+          </>}>
+            <FigureRow label="Invoice and bill totals" figures={[
+              figure("invoice", "receivables", "total", aging.invoicesOutstanding),
+              figure("invoice", "receivables", "overdue", aging.invoicesOverdue),
+              figure("bill", "payables", "total", aging.billsOutstanding),
+              figure("bill", "payables", "overdue", aging.billsOverdue),
+            ]} />
+            {owed && (
+              <details className="mt-2 text-xs text-ink-muted">
+                <summary className="w-fit cursor-pointer text-sm text-brand">How these are worked out</summary>
+                <p className="m-0 mt-2"><b>{OWED_LABELS.receivables.total}:</b> {owedBasisLines(owed.receivables).join(" ")}</p>
+                <p className="m-0 mt-1"><b>{OWED_LABELS.payables.total}:</b> {owedBasisLines(owed.payables).join(" ")}</p>
+                <p className="m-0 mt-1"><b>Overdue:</b> {overdueBasisLine(owed.receivables, "receivables")} {overdueBasisLine(owed.payables, "payables")}</p>
+              </details>
+            )}
+            <div className="mt-3 grid gap-4 min-[1101px]:grid-cols-3">
+              <MoneyChartCard title="Income" series="Posted income" link={{ href: `${base}/ledger?section=monthly`, label: "Income details" }}
+                chart={posted ? incomeChart(periods.rows, { ...chartOptions, total: totals?.income ?? null }) : null}
+                empty={periodEmpty} loading={reportLoad.loading} error={reportFailed ? "The profit-and-loss report could not be loaded." : undefined} onRetry={pnl.refresh} />
+              <MoneyChartCard title="Profit and loss" series="Net result" link={{ href: `${base}/ledger?section=trial`, label: "Open the trial balance" }}
+                chart={posted ? profitChart(periods.rows, { ...chartOptions, total: totals?.netProfit ?? null }) : null}
+                empty={periodEmpty} loading={reportLoad.loading} error={reportFailed ? "The profit-and-loss report could not be loaded." : undefined} onRetry={pnl.refresh} />
+              <MoneyChartCard title="Cashflow trend" series="Money in less money out" link={{ href: `${base}/money-in`, label: "Review bank" }}
+                chart={cashflow.length ? cashflowChart(cashflow, chartOptions) : null}
+                empty={cashOther.length ? `No ${currency} bank lines in this period; lines in ${cashOther.join(", ")} are not shown.` : "No imported bank lines in this period."}
+                loading={bank.loading} error={!bank.loading && bank.data === null ? "Bank lines could not be loaded." : undefined} onRetry={bank.refresh}
+                note={`Imported bank lines in ${currency}, net per ${range.granularity === "month" ? "month" : "day"}${cashOther.length ? `; ${cashOther.join(", ")} lines not shown` : ""}.`} />
             </div>
-          </div>}
-          {closeLine.checks.length > 0 && <ul className="dash-close-checks" aria-label="Checks that block the close">
-            {closeLine.checks.map((check) => <li key={check.key}>
-              <AlertTriangle size={15} aria-hidden className="dash-close-check-icon" />
-              <span><strong>{check.title}</strong><small>{check.detail}</small></span>
-              <Link className="btn small" href={check.href}>{check.action}</Link>
-            </li>)}
-          </ul>}
-          {(closeLine.missing || closeLine.score) && <p className="dash-close-foot">
-            {closeLine.missing && <><Files size={14} aria-hidden /> {closeLine.missing} · </>}
-            <Link href={closeLine.href}>Open the close page for every check <ArrowRight size={13} aria-hidden /></Link>
-          </p>}
-        </section>
+          </Section>
         ),
-        monthlySummary: (
-        <section className="dashboard-reference-panel monthly-summary-panel">
-          <div className="dashboard-reference-panel-heading">
-            <div><h2>Monthly summary</h2><p className="dashboard-panel-help">Posted income and expenses over the last 12 months.</p></div>
-            <Link href={`${base}/ledger?section=monthly`}>Open ledger <ArrowRight size={13} /></Link>
-          </div>
-          <div className="monthly-summary-grid">
-            <div><span>Income</span><strong>{rm(year.income, currency)}</strong></div>
-            <div><span>Expenses</span><strong>{rm(year.expenses, currency)}</strong></div>
-            <div><span>Net result</span><strong className={(year.net ?? "").startsWith("-") ? "negative-value" : "positive-value"}>{rm(year.net, currency)}</strong></div>
-            <div><span>Months with activity</span><strong>{year.rows.length || "—"}</strong></div>
-          </div>
-          {!year.rows.length && <p className="widget-empty">{monthly.loading ? "Loading…" : monthly.data ? noJournals(monthly.data.periods) : "— The monthly report could not be loaded."}</p>}
-        </section>
+        invoicesOutstanding: (
+          <AgingSection id="dash-invoices-title" title="Outstanding invoices" side="invoices" href={moneyKpiHref(base, "invoice", "Outstanding")} load={reportLoad}
+            rows={sideRows(true).filter((item) => home(item.currency))} elsewhere={{ home: currency, others: others(sideRows(true).map((item) => item.currency)) }} />
+        ),
+        billsOutstanding: (
+          <AgingSection id="dash-bills-title" title="Outstanding bills" side="bills" href={moneyKpiHref(base, "bill", "Outstanding")} load={reportLoad}
+            rows={sideRows(false).filter((item) => home(item.currency))} elsewhere={{ home: currency, others: others(sideRows(false).map((item) => item.currency)) }} />
         ),
         monthlyLedger: (
-        <section className="dashboard-reference-panel monthly-ledger-panel">
-          <div className="dashboard-reference-panel-heading">
-            <div><h2>Monthly ledger</h2><p className="dashboard-panel-help">Income, expenses and net result by month.</p></div>
-            <Link href={`${base}/ledger?section=journals`}>View journals <ArrowRight size={13} /></Link>
-          </div>
-          <div className="monthly-ledger-table">
-            <div className="monthly-ledger-head"><span>Month</span><span>Income</span><span>Expenses</span><span>Net</span></div>
-            {[...year.rows].reverse().map((row) => <Link href={`${base}/ledger?section=journals`} className="monthly-ledger-row" key={row.period}>
-              <span>{formatMonth(row.period.slice(0, 7), row.period)}</span><strong>{rm(row.income, currency)}</strong><strong>{rm(row.expenses, currency)}</strong>
-              <strong className={row.netProfit.startsWith("-") ? "negative-value" : "positive-value"}>{rm(row.netProfit, currency)}</strong>
-            </Link>)}
-            {!year.rows.length && <div className="widget-empty">Months appear here once journals are posted.</div>}
-          </div>
-        </section>
-        ),
-        moneyKpis: (
-        <div className="dash-owed">
-        <div className="dashboard-reference-kpis" role="group" aria-label="Invoice and bill totals">
-          <MoneyKpi kind="invoice" label={kpiLabel("receivables", "total", "Outstanding")} figure={aging.invoicesOutstanding} currency={currency} href={moneyKpiHref(base, "invoice", "Outstanding")} hint={reportHint} />
-          <MoneyKpi kind="invoice" label={kpiLabel("receivables", "overdue", "Overdue")} figure={aging.invoicesOverdue} currency={currency} href={moneyKpiHref(base, "invoice", "Overdue")} hint={reportHint} />
-          <MoneyKpi kind="bill" label={kpiLabel("payables", "total", "Outstanding")} figure={aging.billsOutstanding} currency={currency} href={moneyKpiHref(base, "bill", "Outstanding")} hint={reportHint} />
-          <MoneyKpi kind="bill" label={kpiLabel("payables", "overdue", "Overdue")} figure={aging.billsOverdue} currency={currency} href={moneyKpiHref(base, "bill", "Overdue")} hint={reportHint} />
-        </div>
-        {owed && <div className="dash-owed-basis" aria-label="How these figures are worked out">
-          <small><b>{OWED_LABELS.receivables.total}:</b> {owedBasisLines(owed.receivables).join(" ")}</small>
-          <small><b>{OWED_LABELS.payables.total}:</b> {owedBasisLines(owed.payables).join(" ")}</small>
-          <small><b>Overdue:</b> {overdueBasisLine(owed.receivables, "receivables")} {overdueBasisLine(owed.payables, "payables")}</small>
-        </div>}
-        </div>
-        ),
-        ...(Object.fromEntries(outstanding.map((panel) => {
-            const rows = (report?.aging ?? [])
-              .filter((item) => panel.receivable === (item.category === "accounts_receivable") && item.currency.toUpperCase() === currency.toUpperCase())
-              .sort((a, b) => AGE_ORDER.indexOf(a.bucket) - AGE_ORDER.indexOf(b.bucket));
-            const total = Math.max(1, rows.reduce((sum, item) => sum + Number(item.amount), 0));
-            return [panel.id, <section key={panel.id} className="dashboard-reference-panel">
-              <div className="dashboard-reference-panel-heading"><div><h2>{panel.title}</h2><p className="dashboard-panel-help">Open {panel.receivable ? "invoices" : "bills"} by age, before amounts not yet posted or allocated.</p></div><Link href={panel.href} title="Lists every approved record on this side; the bar counts unpaid balances only.">View records <ArrowRight size={13} /></Link></div>
-              {rows.length > 0 && <div className="dashboard-aging-bar">{rows.map((item, index) => <span key={item.bucket} className={`aging-segment aging-${index % 5}`}
-                style={{ width: `${Math.max(1, (Number(item.amount) / total) * 100)}%` }} title={`${AGE_LABEL[item.bucket] ?? item.bucket}: ${rm(item.amount, item.currency)} (${item.itemCount})`} />)}</div>}
-              <div className="dashboard-aging-legend">
-                {rows.map((item, index) => <span key={item.bucket}><i className={`aging-dot aging-${index % 5}`} />{AGE_LABEL[item.bucket] ?? item.bucket} · {rm(item.amount, item.currency)}</span>)}
-                {!rows.length && <span>{!report ? `— ${reportHint}` : (() => {
-                  const elsewhere = others(report.aging.filter((item) => panel.receivable === (item.category === "accounts_receivable")).map((item) => item.currency));
-                  return elsewhere.length ? `No unpaid ${currency} balance; balances in ${elsewhere.join(", ")} are not shown here.` : "Nothing approved is unpaid.";
-                })()}</span>}
-              </div>
-            </section>] as const;
-          })) as Record<"invoicesOutstanding" | "billsOutstanding", ReactNode>),
-        income: (
-          <section className="dashboard-reference-panel dashboard-chart-panel">
-            <div className="dashboard-reference-panel-heading"><div><h2>Income</h2><strong>{rm(totals?.income, currency)}</strong></div>
-              <Link href={`${base}/ledger?section=monthly`}>Details <ArrowRight size={13} /></Link></div>
-            {periods.rows.length
-              ? <Bars label="Income by period" values={periods.rows.map((row) => ({ key: row.period, value: Number(row.income), title: `${periodLabel(row.period)}: ${rm(row.income, currency)}` }))} />
-              : <div className="widget-empty">{report ? noJournals(report.periods) : `— ${reportHint}`}</div>}
-          </section>
-        ),
-        profitLoss: (
-          <section className="dashboard-reference-panel dashboard-chart-panel">
-            <div className="dashboard-reference-panel-heading"><div><h2>Profit &amp; Loss</h2><strong>{rm(totals?.netProfit, currency)}</strong></div>
-              <Link href={`${base}/ledger?section=trial`}>Open ledger <ArrowRight size={13} /></Link></div>
-            {periods.rows.length
-              ? <Bars label="Net profit by period" tone={(value) => (value < 0 ? "negative" : "positive")}
-                  values={periods.rows.map((row) => ({ key: row.period, value: Number(row.netProfit), title: `${periodLabel(row.period)}: ${rm(row.netProfit, currency)}` }))} />
-              : <div className="widget-empty">{report ? noJournals(report.periods) : `— ${reportHint}`}</div>}
-          </section>
-        ),
-        cashflow: (
-          <section className="dashboard-reference-panel dashboard-chart-panel">
-            <div className="dashboard-reference-panel-heading"><h2>Cashflow trend</h2><Link href={`${base}/money-in`}>Review bank <ArrowRight size={13} /></Link></div>
-            <div className="dashboard-cashflow-chart">
-              {cashflow.map((row) => <span key={row.key} className={row.net < 0 ? "out" : "in"}
-                style={{ height: `${Math.max(5, (Math.abs(row.net) / maxCash) * 100)}%` }} title={`${periodLabel(row.key)}: in ${rm(plainAmount(row.moneyIn), currency)}, out ${rm(plainAmount(row.moneyOut), currency)}`} />)}
-              {!cashflow.length && <div className="widget-empty">{bank.data === null || bank.error ? "— Bank lines could not be loaded." : bank.loading ? "Loading…" : cashOther.length ? `No ${currency} bank lines in this period; lines in ${cashOther.join(", ")} are not shown.` : "No imported bank lines in this period."}</div>}
-            </div>
-            <small className="dashboard-chart-note">Imported bank lines in {currency}, net per {range.granularity === "month" ? "month" : "day"}{cashOther.length ? `; ${cashOther.join(", ")} lines not shown` : ""}.</small>
-          </section>
+          <MonthlyLedger year={year} currency={currency} base={base} empty={monthly.data ? noJournals(monthly.data.periods) : "Loading…"}
+            load={{ loading: monthly.loading && !monthly.data, failed: !monthly.loading && !monthly.data, retry: monthly.refresh }} />
         ),
         reviewDocuments: (
-          <section className="dashboard-reference-panel dashboard-list-panel">
-            <div className="dashboard-reference-panel-heading"><h2>Documents needing review</h2><Link href={`${base}/documents?lane=to-review`}>View all <ArrowRight size={13} /></Link></div>
-            {reviewDocs.map((doc) => <Link className="dashboard-reference-list-row" href={`${base}/documents/${doc.id}`} key={doc.id}>
-              <span>{formatDate(doc.createdAt)}</span><strong>{documentDisplayName(doc, doc.name)}</strong><StatusBadge status={doc.status} ready={doc.readyToSubmit} role={user.role} />
-            </Link>)}
-            {!reviewDocs.length && <div className="widget-empty">{toReview.loading ? "Loading…" : toReview.data === null || toReview.error ? "— The review list could not be loaded." : "No documents need review."}</div>}
-          </section>
+          <ReviewDocuments documents={(toReview.data ?? []).slice(0, 5)} base={base} role={user.role}
+            load={{ loading: toReview.loading && !toReview.data, failed: !toReview.loading && !toReview.data, retry: toReview.refresh }} />
         ),
         recentDocuments: (
-      <section className="dash-card workspace-documents-card" aria-labelledby="dash-recent-title">
-        <div className="dash-card-head">
-          <div><h2 id="dash-recent-title">Recent documents</h2><p>The latest documents you can work on.</p></div>
-          <Link className="btn" href={`${base}/documents`}>View all <ArrowRight size={14} aria-hidden /></Link>
-        </div>
-        <div className="workspace-document-table">
-          <div className="workspace-document-row workspace-document-head"><span>Document</span><span>Type</span><span>Uploaded</span><span>Status</span><span>Action</span></div>
-          {docs.map((doc) => (
-            <Link className="workspace-document-row" key={doc.id} href={`${base}/documents/${doc.id}`}>
-              <strong><Files size={15} aria-hidden />{documentDisplayName(doc, doc.name)}</strong>
-              <span>{documentKindLabel(doc.type)}</span>
-              <span>{formatDate(doc.createdAt)}</span>
-              <StatusBadge status={doc.status} ready={doc.readyToSubmit} role={user.role} />
-              <span className="document-row-action">{documentAction(doc.status)} <ArrowRight size={13} aria-hidden /></span>
-            </Link>
-          ))}
-          {!docs.length && <div className="workspace-document-empty">{recent.loading ? "Loading documents…" : "No documents yet. Upload an invoice, bill or receipt to begin."}</div>}
-        </div>
-      </section>
+          <RecentDocuments documents={(recent.data ?? []).slice(0, 6)} base={base} role={user.role}
+            load={{ loading: recent.loading && !recent.data, failed: !recent.loading && !recent.data, retry: recent.refresh }} />
         ),
       }} />
     </div>

@@ -28,7 +28,7 @@ for (const [role, url] of DASHBOARDS) {
   test(`${role}: on a 390 by 812 phone the dashboard's first task starts within 600 px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 812 });
     await open(page, role, url);
-    const first = page.locator("main .dash-attention-row").first();
+    const first = page.locator('main [data-slot="attention-row"]').first();
     await expect(first).toBeVisible();
     const top = await first.evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY));
     testInfo.annotations.push({ type: "measure", description: `${role} first task at ${top} px` });

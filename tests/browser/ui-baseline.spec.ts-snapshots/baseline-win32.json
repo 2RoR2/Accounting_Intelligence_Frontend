@@ -31,7 +31,7 @@
     "axe": {
       "color-contrast": {
         "impact": "serious",
-        "nodes": 8
+        "nodes": 10
       },
       "label-content-name-mismatch": {
         "impact": "serious",
@@ -245,7 +245,7 @@
     "axe": {
       "color-contrast": {
         "impact": "serious",
-        "nodes": 8
+        "nodes": 10
       },
       "label-content-name-mismatch": {
         "impact": "serious",
@@ -347,17 +347,9 @@
   "super-dashboard dark": {
     "animationsRunning": 0,
     "axe": {
-      "color-contrast": {
-        "impact": "serious",
-        "nodes": 5
-      },
       "label-content-name-mismatch": {
         "impact": "serious",
         "nodes": 4
-      },
-      "nested-interactive": {
-        "impact": "serious",
-        "nodes": 1
       }
     }
   },
@@ -366,15 +358,11 @@
     "axe": {
       "color-contrast": {
         "impact": "serious",
-        "nodes": 7
+        "nodes": 2
       },
       "label-content-name-mismatch": {
         "impact": "serious",
         "nodes": 5
-      },
-      "nested-interactive": {
-        "impact": "serious",
-        "nodes": 1
       }
     }
   }

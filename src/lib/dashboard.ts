@@ -1,9 +1,9 @@
 /**
- * Dashboard (plan v3, R0): the team's dashboard layout filled with the Today figures (B3).
+ * Dashboard (plan v3, R0): the dashboard's list filled with the Today figures (B3).
  *
  * Every figure comes from `todayTiles` (the tested mapping of `GET /api/home/summary`); this module
  * only decides where each one goes: an "Attention needed" list in working order (each line carries its
- * count), the money due, and one sentence for the greeting banner.
+ * count), the money due, and one line for the page header.
  */
 import { type HomeSummary, type TileId, type TodayRole, type TodayTileView, todayTiles } from "./today";
 
@@ -12,7 +12,7 @@ export interface DashboardView {
   attention: TodayTileView[];
   /** Bills due soon, overdue bills, customers overdue. */
   money: TodayTileView[];
-  /** One sentence under the greeting, e.g. "3 things need you today." */
+  /** The count in the page header, e.g. "3 things need you today". */
   headline: string;
   /** True only when every work and overdue figure is known and zero (an unavailable figure is not "clear"). */
   allClear: boolean;
@@ -33,12 +33,10 @@ export function dashboardView(summary: HomeSummary, role: TodayRole): DashboardV
     + overdueTiles.filter((tile) => tile.tone === "attention").length;
   const unknown = [...attention, ...overdueTiles].some((tile) => tile.tone === "unavailable");
   const allClear = things === 0 && !unknown;
-  const needs = `${things} ${things === 1 ? "thing needs" : "things need"} you today. Start at the top of "Attention needed".`;
-  const headline = allClear
-    ? "You are all caught up. New work appears here as documents and bank lines arrive."
-    : things === 0
-      ? "Some figures are not available yet, so this page cannot say everything is done."
-      : unknown ? `${needs} Some figures are not available yet.` : needs;
+  const needs = `${things} ${things === 1 ? "thing needs" : "things need"} you today`;
+  const headline = allClear ? "Nothing needs you today"
+    : things === 0 ? "Some figures are not available yet"
+      : unknown ? `${needs} · some figures are not available yet` : needs;
   return { attention, money: pick(MONEY_IDS), headline, allClear };
 }
 
@@ -66,18 +64,4 @@ export function pollWhileVisible(refresh: () => void, ms: number, doc: Visibilit
     timers.clear(handle);
     doc.removeEventListener("visibilitychange", onChange);
   };
-}
-
-/** "Good morning" ... "Good night" for the hour in Malaysia (0-23), as the team's dashboard greets. */
-export function greetingFor(hour: number) {
-  if (hour < 5) return "Good night";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  if (hour < 21) return "Good evening";
-  return "Good night";
-}
-
-/** The first word of a display name, for the greeting ("Angeline Tan" -> "Angeline"). */
-export function firstName(name: string | null | undefined) {
-  return (name ?? "").trim().split(/\s+/)[0] || "there";
 }
