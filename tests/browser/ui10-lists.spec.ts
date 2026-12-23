@@ -298,3 +298,15 @@ test.describe("pictures", () => {
     }
   }
 });
+
+test("at 375 pixels a long amount in the Monthly summary stays in one piece", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, "/workspace/today", "ACCOUNTANT");
+  const figures = page.getByRole("group", { name: "Monthly summary" }).locator("strong");
+  await expect(figures.first()).toBeVisible({ timeout: 60_000 });
+  const lines = await figures.evaluateAll((all) => all.map((element) => {
+    element.textContent = "RM 12,345,678.90";
+    return Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight));
+  }));
+  expect(lines).toEqual(lines.map(() => 1));
+});
