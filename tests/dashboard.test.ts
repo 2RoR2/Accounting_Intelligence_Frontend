@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dashboardView, firstName, greetingFor, pollWhileVisible } from "../src/lib/dashboard";
+import { dashboardView, pollWhileVisible } from "../src/lib/dashboard";
 import type { HomeSummary } from "../src/lib/today";
 
 /** Shaped like backend GET /api/home/summary (backend PR #6); counts set per test. */
@@ -47,7 +47,7 @@ test("attention lists only work with something to do, in working order, and link
   assert.deepEqual(view.attention.map((tile) => tile.id), ["needsFixing", "bankToMatch", "journalsToPost"]);
   assert.equal(view.attention[0].value, "64");
   assert.equal(view.attention[0].href, "/workspace/documents?lane=needs-fixing");
-  assert.equal(view.headline, "3 things need you today. Start at the top of \"Attention needed\".");
+  assert.equal(view.headline, "3 things need you today");
 });
 
 test("overdue money counts as something to do; money due soon does not", () => {
@@ -55,14 +55,14 @@ test("overdue money counts as something to do; money due soon does not", () => {
   assert.deepEqual(view.money.map((tile) => tile.id), ["billsDueSoon", "billsOverdue", "invoicesOverdue"]);
   assert.match(view.money[1].value, /^RM\s100\.00$/); // Intl puts a non-breaking space after RM
   assert.equal(view.attention.length, 0);
-  assert.equal(view.headline, "1 thing needs you today. Start at the top of \"Attention needed\".");
+  assert.equal(view.headline, "1 thing needs you today");
 });
 
 test("nothing to do says so", () => {
   const view = dashboardView(summary(), "ACCOUNTANT");
   assert.equal(view.attention.length, 0);
   assert.equal(view.allClear, true);
-  assert.match(view.headline, /^You are all caught up/);
+  assert.equal(view.headline, "Nothing needs you today");
 });
 
 test("an unavailable figure stays visible with its reason and is never called all clear", () => {
@@ -72,10 +72,9 @@ test("an unavailable figure stays visible with its reason and is never called al
   assert.deepEqual(view.attention.map((tile) => [tile.id, tile.tone, tile.details[0]]),
     [["journalsToPost", "unavailable", "Journals are not set up for this company yet."]]);
   assert.equal(view.allClear, false);
-  assert.match(view.headline, /^Some figures are not available yet/);
+  assert.equal(view.headline, "Some figures are not available yet");
   data.tiles.needsFixing = { ...data.tiles.needsFixing, count: 2 } as typeof data.tiles.needsFixing;
-  assert.equal(dashboardView(data, "ACCOUNTANT").headline,
-    "1 thing needs you today. Start at the top of \"Attention needed\". Some figures are not available yet.");
+  assert.equal(dashboardView(data, "ACCOUNTANT").headline, "1 thing needs you today · some figures are not available yet");
 });
 
 test("an open Dashboard refreshes on a timer only while visible, and when it becomes visible again", () => {
@@ -100,10 +99,4 @@ test("an open Dashboard refreshes on a timer only while visible, and when it bec
   stop();
   assert.equal(cleared, true);
   assert.equal(listeners.length, 0);
-});
-
-test("greeting follows the Malaysian hour and uses the first name", () => {
-  assert.deepEqual([3, 9, 13, 18, 22].map(greetingFor), ["Good night", "Good morning", "Good afternoon", "Good evening", "Good night"]);
-  assert.equal(firstName("Angeline Tan"), "Angeline");
-  assert.equal(firstName("  "), "there");
 });

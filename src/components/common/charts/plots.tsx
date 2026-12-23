@@ -49,6 +49,8 @@ export type SeriesPlotProps = {
   onActive: (index: number) => void;
   /** What a screen reader calls the chart. */
   label: string;
+  /** Leaves out column names that would run into each other, keeping the first and last. The read-out and the table have all. */
+  thinLabels?: boolean;
 };
 
 /** Tells the page which column the pointer, a tap or an arrow key has reached. Leaving the chart reports nothing. */
@@ -99,7 +101,7 @@ function Markers({ markers, columns }: { markers: ChartMarker[]; columns: number
   ));
 }
 
-export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick, markers = [], active, onActive, label }: SeriesPlotProps) {
+export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick, markers = [], active, onActive, label, thinLabels }: SeriesPlotProps) {
   const patternId = `hatch${useId().replace(/[^\w-]/g, "")}`;
   const intro = useIntro();
   const labels = data.map((row) => String(row[xKey]));
@@ -130,7 +132,7 @@ export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick,
         {labels[active] !== undefined && (
           <ReferenceArea x1={labels[active]} x2={labels[active]} fill="var(--color-surface-inset)" fillOpacity={0.8} radius={6} zIndex={-50} />
         )}
-        <XAxis dataKey={xKey} interval={0} tickLine={false} axisLine={false} tickMargin={8} />
+        <XAxis dataKey={xKey} interval={thinLabels ? "preserveStartEnd" : 0} tickLine={false} axisLine={false} tickMargin={8} />
         <MoneyAxis domain={domain} ticks={ticks} formatTick={formatTick} />
         <ReferenceLine y={0} stroke="var(--color-chart-axis)" strokeOpacity={0.7} />
         <Bars series={bars} columns={data.length} patternId={patternId} intro={intro} />

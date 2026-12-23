@@ -473,6 +473,11 @@ const SUGGESTIONS: Record<string, string[]> = {
 };
 
 // ---------------------------------------------------------------- the handler
+const PLATFORM_HOLDS = [
+  { id: id(901), scope: "company", tenantId: TENANT, companyName: "Synthetic Trading Sdn Bhd", reason: "Synthetic check of supplier matching before it runs again.", placedBy: "22222222-2222-4222-8222-222222222203", placedByName: "Platform Admin", placedAt: "2026-12-14 03:00:00+00:00", inForce: true, liftedBy: null, liftedByName: null, liftedAt: null, liftReason: null },
+  { id: id(902), scope: "all", tenantId: null, companyName: null, reason: "Synthetic maintenance window.", placedBy: "22222222-2222-4222-8222-222222222203", placedByName: "Platform Admin", placedAt: "2026-11-02 03:00:00+00:00", inForce: false, liftedBy: "22222222-2222-4222-8222-222222222203", liftedByName: "Platform Admin", liftedAt: "2026-11-02 05:00:00+00:00", liftReason: "Done." },
+];
+
 export function handle(request: ApiRequest): unknown {
   const { method, path, query } = request;
   if (method !== "GET") return undefined;
@@ -494,6 +499,8 @@ export function handle(request: ApiRequest): unknown {
   if (path === "/api/insights/overview") return insightsOverview(query.get("period") ?? "2026-12");
   if (path === "/api/insights/commentary") return commentary(query.get("period") ?? "2026-12");
   if (path === "/api/notifications") return NOTIFICATIONS;
+  // UI-09: the Super Admin's dashboard lists the platform stops in force; one here is, one was lifted.
+  if (path === "/api/agents/policy/platform/holds") return { items: PLATFORM_HOLDS };
   if (path === "/api/assistant/suggestions") {
     const page = query.get("page") ?? "dashboard";
     return { suggestions: SUGGESTIONS[page] ?? SUGGESTIONS.dashboard };

@@ -1,30 +1,19 @@
-/* Dashboard layout: panels the user can reorder (drag handle, move buttons, Reset layout).
+/* Dashboard layout: the twelve-column grid, and the panels the user can reorder in edit mode (drag handle, move buttons).
    Only theme tokens (--ui-*) are used, so light and dark both follow the theme. */
 
 @layer properties, theme, base, legacy, components, utilities;
 
 @layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
-/* Reset layout, in the filter strip */
-.dash-layout-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 12px; margin-left: auto; }
-.dash-layout-hint { color: var(--ui-text-2); font-size: var(--text-xs); }
-.dash-reset-layout { display: inline-flex; align-items: center; gap: 6px; }
-.dash-reset-layout[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
-
 /* The panels: one column (stacked in the saved order) on tablet and phone, two on a wide screen */
-.dash-widgets { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: stretch; min-width: 0; }
+.dash-widgets { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px 24px; align-items: stretch; min-width: 0; }
 .dash-widget { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .dash-widget > :not(.dash-widget-tools) { flex: 1 1 auto; min-width: 0; }
-/* Older rules show a grab cursor on the whole panel; only the handle drags. */
-.dash-widget .dashboard-reference-panel { cursor: auto; }
-.dash-widget .dashboard-reference-kpi { cursor: pointer; }
-
-/* The handle bar sits on the panel's top edge, clear of the panel's own heading and links */
+/* Edit mode: the handle bar sits on the panel's top edge, clear of the panel's own heading and links */
 .dash-widget-tools {
   position: absolute; top: -15px; right: 16px; z-index: 3; display: inline-flex; align-items: center; gap: 2px; padding: 2px;
   border: 1px solid var(--ui-border); border-radius: var(--radius-container); background: var(--ui-surface); color: var(--ui-text-2);
-  box-shadow: var(--ui-shadow); opacity: .6; transition: opacity var(--duration-fast) var(--ease-out);
+  box-shadow: var(--ui-shadow);
 }
-.dash-widget:hover .dash-widget-tools, .dash-widget:focus-within .dash-widget-tools, .dash-widget.is-dragging .dash-widget-tools { opacity: 1; }
 .dash-widget-grip, .dash-widget-step {
   display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-control);
   background: transparent; color: inherit; cursor: pointer;
@@ -48,16 +37,15 @@
 .dash-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 @media (min-width: 1101px) {
-  .dash-widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dash-widget[data-span="full"] { grid-column: 1 / -1; }
+  .dash-widgets { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .dash-widget[data-cols="5"] { grid-column: span 5; }
+  .dash-widget[data-cols="6"] { grid-column: span 6; }
+  .dash-widget[data-cols="7"] { grid-column: span 7; }
+  .dash-widget[data-cols="12"] { grid-column: 1 / -1; }
   /* Side by side: the drop marker is a vertical bar on the left or right edge */
   .dash-widget[data-span="half"]::after { top: 0; bottom: 0; left: auto; right: auto; width: 4px; height: auto; }
   .dash-widget[data-span="half"].drop-before::after { left: -11px; }
   .dash-widget[data-span="half"].drop-after::after { right: -11px; }
-}
-@media (max-width: 1100px) {
-  .dash-widget-tools { opacity: 1; }
-  .dash-layout-hint { display: none; }
 }
 @media (pointer: coarse) {
   .dash-widget-grip, .dash-widget-step { min-width: 36px; height: 36px; }

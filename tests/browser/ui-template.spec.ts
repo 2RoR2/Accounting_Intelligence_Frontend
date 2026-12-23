@@ -156,7 +156,7 @@ test.describe("latest_update template navigation", () => {
       const m = monitor(page);
       m.setPage(`/company/dashboard ${viewport.width}px`);
       await page.goto("/company/dashboard");
-      await expect(page.getByText("Monthly summary").first()).toBeVisible();
+      await expect(page.getByRole("group", { name: "Monthly summary" })).toBeVisible();
       await settle(page);
       if (openMenu) {
         await page.getByRole("button", { name: "Open navigation" }).click();

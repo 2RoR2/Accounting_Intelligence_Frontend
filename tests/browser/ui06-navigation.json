@@ -410,7 +410,7 @@
     "/company/today": {
       "path": "/company/dashboard",
       "shell": true,
-      "heading": "Good morning, Farid"
+      "heading": "Dashboard"
     },
     "/company/users": {
       "path": "/company/users",
@@ -743,7 +743,7 @@
     "/workspace/dashboard": {
       "path": "/workspace/dashboard",
       "shell": true,
-      "heading": "Good morning, Aina"
+      "heading": "Dashboard"
     },
     "/workspace/upload": {
       "path": "/workspace/upload",

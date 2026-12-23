@@ -284,7 +284,12 @@ export function monthLabel(startsOn: string) {
 
 export interface CloseCheckView { key: string; title: string; detail: string; href: string; action: string }
 export interface CloseLineView {
-  headline: string; href: string; tone: "attention" | "clear" | "unavailable"; detail: string;
+  headline: string;
+  /** The month to close and how many checks block it; null when the close checks are unavailable. */
+  month: { label: string; blocking: number } | null;
+  href: string;
+  tone: "attention" | "clear" | "unavailable";
+  detail: string;
   /** The close assistant's own score: the same numbers as the close page and the AI Inbox tile, never recomputed. */
   score: { passed: number; total: number; percent: number; label: string } | null;
   /** Each blocking check with the page that fixes it (or the close page when it has no fix link). */
@@ -302,7 +307,7 @@ export function closeLineView(summary: HomeSummary, role: TodayRole): CloseLineV
   const close = summary.close;
   const fallback = `/${areaFor(role)}/close`;
   if (!close || !close.available) {
-    return { headline: "Open the month-end close", href: linkHref(role, close?.link) ?? fallback, tone: "unavailable",
+    return { headline: "Open the month-end close", month: null, href: linkHref(role, close?.link) ?? fallback, tone: "unavailable",
       detail: close?.reason ?? "The close checks are on the Month-end close page.", score: null, checks: [], missing: null };
   }
   const href = linkHref(role, close.link) ?? fallback;
@@ -317,7 +322,7 @@ export function closeLineView(summary: HomeSummary, role: TodayRole): CloseLineV
   });
   const missing = close.missingDocuments > 0
     ? `${close.missingDocuments} ${close.missingDocuments === 1 ? "document" : "documents"} to ask the client for` : null;
-  return { headline: close.headline, href, tone: close.blocking ? "attention" : "clear", detail,
+  return { headline: close.headline, month: { label, blocking: close.blocking }, href, tone: close.blocking ? "attention" : "clear", detail,
     score: { passed: close.passed, total: close.total, percent: close.percent, label: close.scoreLabel }, checks, missing };
 }
 

@@ -7,19 +7,17 @@
  */
 
 export type WidgetSpan = "half" | "full";
+/** The width on a wide screen, in twelfths. */
+export type WidgetColumns = 5 | 6 | 7 | 12;
 
 /** The panels in their default order. `span` is the width on a wide screen; on a phone every panel stacks. */
 export const DASHBOARD_WIDGETS = [
   { id: "attention", label: "Attention needed", span: "half" },
-  { id: "monthEnd", label: "Month-end", span: "half" },
-  { id: "monthlySummary", label: "Monthly summary", span: "half" },
-  { id: "monthlyLedger", label: "Monthly ledger", span: "half" },
-  { id: "moneyKpis", label: "Invoices and bills totals", span: "full" },
+  { id: "monthEnd", label: "Month-end close", span: "half" },
+  { id: "money", label: "Money", span: "full" },
   { id: "invoicesOutstanding", label: "Outstanding invoices", span: "half" },
   { id: "billsOutstanding", label: "Outstanding bills", span: "half" },
-  { id: "income", label: "Income", span: "half" },
-  { id: "profitLoss", label: "Profit & Loss", span: "half" },
-  { id: "cashflow", label: "Cashflow trend", span: "half" },
+  { id: "monthlyLedger", label: "Monthly ledger", span: "full" },
   { id: "reviewDocuments", label: "Documents needing review", span: "half" },
   { id: "recentDocuments", label: "Recent documents", span: "full" },
 ] as const;
@@ -81,28 +79,30 @@ export function dropPlacement(rect: { left: number; top: number; width: number; 
 }
 
 /**
- * The width each panel is drawn at for this order: a half-width panel with no partner in its row (next to a
- * full-width panel, or last of an odd run) is widened to fill the row, so no order leaves a hole.
+ * The width each panel is drawn at for this order. Two half-width panels share a row; Attention needed and the
+ * month-end close share it seven to five. A half-width panel with no partner (next to a full-width one, or last of
+ * an odd run) fills its row, so no order leaves a hole.
  */
-export function widgetSpans(order: readonly DashboardWidgetId[]): Record<DashboardWidgetId, WidgetSpan> {
-  const spans = {} as Record<DashboardWidgetId, WidgetSpan>;
+export function widgetColumns(order: readonly DashboardWidgetId[]): Record<DashboardWidgetId, WidgetColumns> {
+  const columns = {} as Record<DashboardWidgetId, WidgetColumns>;
   const base = new Map<DashboardWidgetId, WidgetSpan>(DASHBOARD_WIDGETS.map((item) => [item.id, item.span]));
   let waiting: DashboardWidgetId | null = null;
-  const flush = () => { if (waiting) spans[waiting] = "full"; waiting = null; };
+  const flush = () => { if (waiting) columns[waiting] = 12; waiting = null; };
   for (const id of order) {
     if (base.get(id) === "full") {
       flush();
-      spans[id] = "full";
+      columns[id] = 12;
     } else if (waiting) {
-      spans[waiting] = "half";
-      spans[id] = "half";
+      const pair = [waiting, id];
+      const work = pair.includes("attention") && pair.includes("monthEnd");
+      for (const member of pair) columns[member] = work ? (member === "attention" ? 7 : 5) : 6;
       waiting = null;
     } else {
       waiting = id;
     }
   }
   flush();
-  return spans;
+  return columns;
 }
 
 /** The part of browser storage this feature uses; `window.localStorage` fits. */
@@ -112,7 +112,8 @@ export interface LayoutStorage {
   removeItem(key: string): void;
 }
 
-export const layoutKey = (userId: string) => `accordai-dashboard-layout-v1:${userId}`;
+/** v2: UI-09 regrouped the panels, and Jonathan chose that an order saved for the old ones is not carried over. */
+export const layoutKey = (userId: string) => `accordai-dashboard-layout-v2:${userId}`;
 
 /** The browser's storage, or null where it is missing or blocked (even reading `window.localStorage` can throw). */
 export function browserStorage(): LayoutStorage | null {

@@ -3,22 +3,23 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
-  dropPlacement, moveWidget, shiftWidget, widgetLabel, widgetSpans, type DashboardWidgetId, type DropPlacement,
+  dropPlacement, moveWidget, shiftWidget, widgetColumns, widgetLabel, type DashboardWidgetId, type DropPlacement,
 } from "@/lib/dashboard-layout";
 
 type Control = "grip" | "earlier" | "later";
 
 /**
- * The Dashboard's panels in the user's order, each with a handle. Drag the handle onto another panel, or use the
+ * The Dashboard's panels in the user's order. In edit mode each has a handle: drag the handle onto another panel, or use the
  * arrow keys on the handle or the earlier/later buttons. Native drag and drop (no library); touch screens use the
  * buttons. Everything is announced for screen readers, and focus stays on the control that was used.
  */
-export function DashboardWidgets({ order, widgets, onOrderChange }: {
+export function DashboardWidgets({ order, widgets, editing, onOrderChange }: {
   order: DashboardWidgetId[];
   widgets: Record<DashboardWidgetId, ReactNode>;
+  editing: boolean;
   onOrderChange: (next: DashboardWidgetId[]) => void;
 }) {
-  const spans = useMemo(() => widgetSpans(order), [order]);
+  const columns = useMemo(() => widgetColumns(order), [order]);
   const [dragging, setDragging] = useState<DashboardWidgetId | null>(null);
   const [over, setOver] = useState<{ id: DashboardWidgetId; placement: DropPlacement } | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -94,24 +95,26 @@ export function DashboardWidgets({ order, widgets, onOrderChange }: {
         const label = widgetLabel(id);
         const classes = ["dash-widget", dragging === id ? "is-dragging" : "", over?.id === id ? `drop-${over.placement}` : ""].filter(Boolean).join(" ");
         return (
-          <div key={id} className={classes} data-widget={id} data-span={spans[id]}
+          <div key={id} className={classes} data-widget={id} data-cols={columns[id]} data-span={columns[id] === 12 ? "full" : "half"}
             onDragOver={(event) => onDragOver(event, id)} onDragLeave={(event) => onDragLeave(event, id)} onDrop={(event) => onDrop(event, id)}>
-            <div className="dash-widget-tools" role="group" aria-label={`Move ${label}`}>
-              <button type="button" className="dash-widget-grip" data-control="grip" draggable
-                aria-label={`Move ${label}: drag it, or use the arrow keys`} aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
-                title="Drag to rearrange, or press the arrow keys"
-                onDragStart={(event) => startDrag(event, id)} onDragEnd={endDrag} onKeyDown={(event) => onKeyDown(event, id)}>
-                <span className="dash-grip-dots" aria-hidden><i /><i /><i /><i /><i /><i /></span>
-              </button>
-              <button type="button" className="dash-widget-step" data-control="earlier" aria-disabled={index === 0}
-                aria-label={`Move ${label} earlier`} title="Move earlier" onClick={() => shift(id, -1, "earlier")}>
-                <ChevronUp size={15} aria-hidden />
-              </button>
-              <button type="button" className="dash-widget-step" data-control="later" aria-disabled={index === order.length - 1}
-                aria-label={`Move ${label} later`} title="Move later" onClick={() => shift(id, 1, "later")}>
-                <ChevronDown size={15} aria-hidden />
-              </button>
-            </div>
+            {editing && (
+              <div className="dash-widget-tools" role="group" aria-label={`Move ${label}`}>
+                <button type="button" className="dash-widget-grip" data-control="grip" draggable
+                  aria-label={`Move ${label}: drag it, or use the arrow keys`} aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                  title="Drag to rearrange, or press the arrow keys"
+                  onDragStart={(event) => startDrag(event, id)} onDragEnd={endDrag} onKeyDown={(event) => onKeyDown(event, id)}>
+                  <span className="dash-grip-dots" aria-hidden><i /><i /><i /><i /><i /><i /></span>
+                </button>
+                <button type="button" className="dash-widget-step" data-control="earlier" aria-disabled={index === 0}
+                  aria-label={`Move ${label} earlier`} title="Move earlier" onClick={() => shift(id, -1, "earlier")}>
+                  <ChevronUp size={15} aria-hidden />
+                </button>
+                <button type="button" className="dash-widget-step" data-control="later" aria-disabled={index === order.length - 1}
+                  aria-label={`Move ${label} later`} title="Move later" onClick={() => shift(id, 1, "later")}>
+                  <ChevronDown size={15} aria-hidden />
+                </button>
+              </div>
+            )}
             {widgets[id]}
           </div>
         );

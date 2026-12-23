@@ -135,8 +135,8 @@ from `lucide-react` 0.468.
 ### 3.1 The chart parts (UI-17)
 
 In `src/components/common/charts/`, imported from its `index.tsx` and never from `common/ui`. An example of each is in
-[docs/specs/UI-17.md](specs/UI-17.md). The insights page uses them; the hand-drawn `total-sales-chart.tsx` and
-`src/components/common/dashboard/charts.tsx` move to them with UI-09.
+[docs/specs/UI-17.md](specs/UI-17.md). The insights page and, since UI-09, the dashboards use them.
+`src/components/common/dashboard/charts.tsx` is still drawn by hand, for the monitoring page only.
 
 | Part | Use it for |
 |---|---|
@@ -270,12 +270,12 @@ its ceiling in the script and in this table, in the same pull request. Nobody ra
 | Different font sizes | 89 | 131 |
 | Font sizes under 12 px (places) | 16 | 222 in the app |
 | Different font weights | 7 | 11 |
-| Different colours written out | 1,410 | 1,773 |
-| Colours written out (places) | 4,181 | 5,070 |
-| Dark-theme selectors that set a property | 1,398 | 1,432 |
+| Different colours written out | 1,397 | 1,773 |
+| Colours written out (places) | 4,155 | 5,070 |
+| Dark-theme selectors that set a property | 1,383 | 1,432 |
 | Different media-query widths | 29 | at least 12 |
 | Glass (`backdrop-filter`) | 56 | 90 |
-| Gradients | 325 | 289 |
+| Gradients | 324 | 289 |
 | Animations that loop for ever | 28 | 66 |
 | `transition: all` | 0 | 19 |
 | Different durations | 30 | 23 |

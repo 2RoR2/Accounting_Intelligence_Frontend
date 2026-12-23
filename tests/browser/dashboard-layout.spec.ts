@@ -1,16 +1,18 @@
 /**
- * Dashboard: no count cards under the filters, and panels the user can reorder (drag, keyboard, Reset layout),
- * with the order kept per user across reloads. Run against a LOCAL stack (never a hosted one):
+ * Dashboard: panels the user can reorder in edit mode (drag, keyboard, Reset layout), with the order kept per user
+ * across reloads. Without DASH_COOKIES the backend is faked inside the page, so
+ * tests/browser/ui09-dashboard.config.ts runs it with nothing else started. Against a LOCAL stack (never a hosted one):
  *
  *   DASH_BASE_URL=http://127.0.0.1:3091 [DASH_COOKIES=<cookie json>] [DASH_SHOTS=<folder for screenshots>] \
  *     npx playwright test -c tests/browser/dashboard-layout.config.ts
  *
- * The cookie file comes from `manage.py browser-session --email accountant@knt.demo.test --out <file>`; leave it
- * out when the API needs no sign-in (a stand-in API). The dashboard is at /workspace/dashboard.
+ * The cookie file comes from `manage.py browser-session --email accountant@knt.demo.test --out <file>`.
+ * The dashboard is at /workspace/dashboard.
  */
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { DEFAULT_ORDER } from "../../src/lib/dashboard-layout";
+import { answer, USERS } from "./ui-baseline.fixtures";
 
 const BASE_URL = process.env.DASH_BASE_URL ?? "http://127.0.0.1:3091";
 const COOKIES = process.env.DASH_COOKIES;
@@ -38,6 +40,14 @@ async function open(browser: Browser, options: { width?: number; height?: number
     });
   }
   const page = await context.newPage();
+  if (!COOKIES) {
+    await page.route("**/api/**", async (route) => {
+      const url = new URL(route.request().url());
+      const path = url.pathname.replace(/\/$/, "");
+      if (path === "/api/auth/me") return route.fulfill({ json: USERS.ACCOUNTANT });
+      return route.fulfill({ json: answer({ method: route.request().method(), path, query: url.searchParams, body: null, role: "ACCOUNTANT" }) ?? [] });
+    });
+  }
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
   page.on("response", (response) => { if (response.status() >= 400) problems.push(`http ${response.status()} ${new URL(response.url()).pathname}`); });
@@ -46,25 +56,29 @@ async function open(browser: Browser, options: { width?: number; height?: number
     if (message.type() === "error" && !IGNORABLE.some((pattern) => pattern.test(text))) problems.push(`console: ${text}`);
   });
   await page.goto("/workspace/dashboard");
-  await expect(page.locator("[data-widget]").first()).toBeVisible({ timeout: 90000 });
+  await ready(page);
+  await edit(page);
   return { context, page, problems };
 }
 
+const ready = (page: Page) => expect(page.locator("[data-widget]").first()).toBeVisible({ timeout: 90000 });
+const edit = (page: Page) => page.getByRole("button", { name: "Edit layout" }).click();
+/** A reload leaves edit mode: wait for the panels, then open it again. */
+const again = async (page: Page) => { await page.reload(); await ready(page); await edit(page); };
 const order = (page: Page) => page.locator("[data-widget]").evaluateAll((nodes) => nodes.map((node) => (node as HTMLElement).dataset.widget));
 const grip = (page: Page, id: string) => page.locator(`[data-widget="${id}"] [data-control="grip"]`);
-const userKey = async (page: Page) => (await page.evaluate(() => Object.keys(window.localStorage).find((key) => key.startsWith("accordai-dashboard-layout-v1:")) ?? null));
+const userKey = async (page: Page) => (await page.evaluate(() => Object.keys(window.localStorage).find((key) => key.startsWith("accordai-dashboard-layout-v2:")) ?? null));
 const shot = async (page: Page, name: string) => {
   if (!SHOTS) return;
   try { await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true, timeout: 60000 }); } catch { /* screenshots are for people, not a check */ }
 };
 
-test("the four count cards are gone and the counts stay in Attention needed", async ({ browser }) => {
+test("the default order, with the work that waits first", async ({ browser }) => {
   const { context, page, problems } = await open(browser);
   expect(await order(page)).toEqual(DEFAULT_ORDER);
-  await expect(page.locator(".dashboard-daily-work-grid")).toHaveCount(0);
   const attention = page.locator('[data-widget="attention"]');
   await expect(attention.getByRole("heading", { name: "Attention needed" })).toBeVisible();
-  await expect(attention.locator(".dash-attention-row").first().locator("b")).toHaveText(/^\d+$/);
+  await expect(attention.locator('[data-slot="attention-row"]').first()).toContainText(/\d+/);
   await expect(attention).toContainText(/documents to check/i);
   await shot(page, "light-default");
   expect(problems).toEqual([]);
@@ -74,23 +88,21 @@ test("the four count cards are gone and the counts stay in Attention needed", as
 test("dragging a panel reorders it, the order survives a reload, and Reset layout restores the default", async ({ browser }) => {
   // A tall window so the handle and the drop target are both on screen: the test drives one straight drag.
   const { context, page, problems } = await open(browser, { height: 2700 });
-  const income = page.locator('[data-widget="income"]');
-  const box = (await income.boundingBox())!;
-  await grip(page, "attention").dragTo(income, { targetPosition: { x: box.width - 12, y: 40 } }); // right half = after
+  const money = page.locator('[data-widget="money"]');
+  const box = (await money.boundingBox())!;
+  await grip(page, "attention").dragTo(money, { targetPosition: { x: box.width / 2, y: box.height - 12 } }); // lower half = after
   const moved = (await order(page)) as string[];
-  expect(moved.indexOf("attention")).toBe(moved.indexOf("income") + 1);
+  expect(moved.indexOf("attention")).toBe(moved.indexOf("money") + 1);
   await shot(page, "light-dragged");
   const saved = await page.evaluate((key) => window.localStorage.getItem(key), (await userKey(page))!);
   expect(JSON.parse(saved!)).toEqual(moved);
-  await page.reload();
-  await expect(page.locator("[data-widget]").first()).toBeVisible({ timeout: 90000 });
+  await again(page);
   expect(await order(page)).toEqual(moved);
 
   await page.getByRole("button", { name: "Reset layout" }).click();
   expect(await order(page)).toEqual(DEFAULT_ORDER);
   expect(await userKey(page)).toBeNull();
-  await page.reload();
-  await expect(page.locator("[data-widget]").first()).toBeVisible({ timeout: 90000 });
+  await again(page);
   expect(await order(page)).toEqual(DEFAULT_ORDER);
   await expect(page.getByRole("button", { name: "Reset layout" })).toHaveAttribute("aria-disabled", "true");
   expect(problems).toEqual([]);
@@ -103,17 +115,16 @@ test("arrow keys on the handle and the move buttons reorder, keep focus, announc
   await page.keyboard.press("ArrowUp");
   expect((await order(page))!.slice(0, 2)).toEqual(["monthEnd", "attention"]);
   await expect(grip(page, "monthEnd")).toBeFocused();
-  await expect(page.getByRole("status")).toContainText("Month-end moved to position 1 of 12");
+  await expect(page.locator(".dash-sr-only")).toContainText("Month-end close moved to position 1 of 8");
   await page.keyboard.press("ArrowUp");
-  await expect(page.getByRole("status")).toContainText("Month-end is already first");
+  await expect(page.locator(".dash-sr-only")).toContainText("Month-end close is already first");
 
   await page.getByRole("button", { name: "Move Attention needed later" }).click();
-  expect((await order(page))!.slice(0, 3)).toEqual(["monthEnd", "monthlySummary", "attention"]);
+  expect((await order(page))!.slice(0, 3)).toEqual(["monthEnd", "money", "attention"]);
   await expect(page.getByRole("button", { name: "Move Attention needed later" })).toBeFocused();
   await page.getByRole("button", { name: "Move Attention needed earlier" }).click();
   const after = await order(page);
-  await page.reload();
-  await expect(page.locator("[data-widget]").first()).toBeVisible({ timeout: 90000 });
+  await again(page);
   expect(await order(page)).toEqual(after);
   expect(problems).toEqual([]);
   await context.close();
@@ -127,10 +138,9 @@ test("each user keeps their own order", async ({ browser }) => {
   await page.evaluate((current) => {
     const value = window.localStorage.getItem(current)!;
     window.localStorage.removeItem(current);
-    window.localStorage.setItem("accordai-dashboard-layout-v1:someone-else", value);
+    window.localStorage.setItem("accordai-dashboard-layout-v2:someone-else", value);
   }, key);
-  await page.reload();
-  await expect(page.locator("[data-widget]").first()).toBeVisible({ timeout: 90000 });
+  await again(page);
   expect(await order(page)).toEqual(DEFAULT_ORDER);
   await context.close();
 });
@@ -150,7 +160,7 @@ test("with browser storage blocked the page renders and reordering still works f
 test("on a phone the panels stack in the saved order and every handle is reachable", async ({ browser }) => {
   const { context, page, problems } = await open(browser, { width: 375, height: 812 });
   await grip(page, "recentDocuments").focus();
-  for (let step = 0; step < 11; step += 1) await page.keyboard.press("ArrowUp");
+  for (let step = 0; step < 7; step += 1) await page.keyboard.press("ArrowUp");
   const saved = (await order(page)) as string[];
   expect(saved[0]).toBe("recentDocuments");
   const tops = await page.locator("[data-widget]").evaluateAll((nodes) => nodes.map((node) => {
@@ -161,8 +171,7 @@ test("on a phone the panels stack in the saved order and every handle is reachab
   expect(tops.every((item, index) => index === 0 || item.y > tops[index - 1].y)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await shot(page, "phone-reordered");
-  await page.reload();
-  await expect(page.locator("[data-widget]").first()).toBeVisible({ timeout: 90000 });
+  await again(page);
   expect(await order(page)).toEqual(saved);
   expect(problems).toEqual([]);
   await context.close();
