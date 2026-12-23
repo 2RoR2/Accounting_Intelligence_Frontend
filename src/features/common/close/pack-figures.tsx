@@ -112,7 +112,9 @@ export function PackFiguresView({ packId, user }: { packId: string; user: User }
   const opener = useRef<HTMLButtonElement | null>(null);
   const show: Show = (document, button) => { opener.current = button; setSource(document); };
   // The list is hidden under the source on a narrow screen, so the focus goes back once it is shown again.
-  const close = () => { setSource(undefined); requestAnimationFrame(() => opener.current?.focus()); };
+  const [closed, setClosed] = useState(0);
+  useEffect(() => { if (closed) opener.current?.focus(); }, [closed]);
+  const close = () => { setSource(undefined); setClosed((count) => count + 1); };
   return <section className={source ? "cl-figures has-source" : "cl-figures"} aria-label="Figures in this pack">
     <div className="cl-figures-split">
       <div className="cl-figure-list">

@@ -13,7 +13,7 @@ const external = process.env.FE13_BASE_URL;
 export default defineConfig({
   ...base,
   testDir: ".",
-  testMatch: /fe13-source-link\.spec\.ts/,
+  testMatch: /fe13-(source-link|pack-figures)\.spec\.ts/,
   testIgnore: [],
   timeout: 180_000,
   workers: 1,
