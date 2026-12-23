@@ -1,0 +1,397 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="3028" viewBox="0 0 1440 3028" font-family="Segoe UI, Arial, sans-serif">
+<rect width="1440" height="3028" fill="#f6f8fb"/>
+<text x="24" y="34" font-size="17" fill="#172337" font-weight="600" text-anchor="start">UI-10 wireframe — A. Company “Approval queue” at 1440: the cards become one sortable table</text>
+<rect x="24" y="52" width="240" height="808" rx="8" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="44" y="82" font-size="13" fill="#526176" font-weight="400" text-anchor="start">Sidebar (unchanged)</text>
+<text x="288" y="86" font-size="26" fill="#172337" font-weight="600" text-anchor="start">Approval queue</text>
+<text x="288" y="108" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Each item shows the file the accountant edited and the changes they made.</text>
+<rect x="288" y="124" width="1128" height="736" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="308" y="152" font-size="15" fill="#172337" font-weight="600" text-anchor="start">Waiting for approval</text>
+<text x="308" y="170" font-size="12" fill="#526176" font-weight="400" text-anchor="start">4 documents in review</text>
+<line x1="288" y1="182" x2="1416" y2="182" stroke="#dfe5ed"/>
+<text x="308" y="206" font-size="13" fill="#526176" font-weight="400" text-anchor="start">To review</text>
+<text x="388" y="206" font-size="13" fill="#526176" font-weight="400" text-anchor="start">Ready to approve</text>
+<text x="512" y="206" font-size="13" fill="#2465b8" font-weight="600" text-anchor="start">Approval queue</text>
+<line x1="288" y1="218" x2="1416" y2="218" stroke="#dfe5ed"/>
+<rect x="308" y="230" width="300" height="32" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="322" y="251" font-size="12" fill="#8592a6" font-weight="400" text-anchor="start">Search code, file, supplier, or customer…</text>
+<rect x="628" y="230" width="768" height="32" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="642" y="251" font-size="12" fill="#8592a6" font-weight="400" text-anchor="start">Decision note · optional, applied to the next action</text>
+<rect x="289" y="274" width="1126" height="40" rx="0" fill="#eef2f7" stroke="#eef2f7"/>
+<text x="308" y="299" font-size="12" fill="#172337" font-weight="600" text-anchor="start">1 selected</text>
+<rect x="388" y="280" width="132" height="28" rx="6" fill="#2465b8" stroke="#2465b8"/>
+<text x="454" y="298" font-size="12" fill="#fff" font-weight="500" text-anchor="middle">Approve selected</text>
+<rect x="528" y="280" width="110" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="583" y="298" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">Clear selection</text>
+<circle cx="660" cy="294" r="10" fill="#6b3fa0"/>
+<text x="660" y="298" font-size="11" fill="#fff" font-weight="600" text-anchor="middle">1</text>
+<rect x="308" y="324" width="15" height="15" rx="3" fill="#ffffff" stroke="#526176"/>
+<text x="364" y="336" font-size="11" fill="#526176" font-weight="600" text-anchor="start">DOCUMENT ⇅</text>
+<text x="584" y="336" font-size="11" fill="#526176" font-weight="600" text-anchor="start">SUPPLIER / CUSTOMER ⇅</text>
+<text x="908" y="336" font-size="11" fill="#526176" font-weight="600" text-anchor="end">AMOUNT ⇅</text>
+<text x="938" y="336" font-size="11" fill="#172337" font-weight="600" text-anchor="start">SUBMITTED ↑</text>
+<text x="1088" y="336" font-size="11" fill="#526176" font-weight="600" text-anchor="start">ACTIONS</text>
+<circle cx="1063" cy="332" r="10" fill="#6b3fa0"/>
+<text x="1063" y="336" font-size="11" fill="#fff" font-weight="600" text-anchor="middle">2</text>
+<line x1="288" y1="348" x2="1416" y2="348" stroke="#cfd9e6"/>
+<rect x="289" y="349" width="1126" height="46" rx="0" fill="#f2f7fe" stroke="none"/>
+<rect x="308" y="364" width="15" height="15" rx="3" fill="#ffffff" stroke="#526176"/>
+<text x="340" y="377" font-size="15" fill="#526176" font-weight="400" text-anchor="start">▸</text>
+<text x="364" y="369" font-size="13" fill="#172337" font-weight="600" text-anchor="start">PB-0146</text>
+<text x="364" y="386" font-size="11" fill="#2465b8" font-weight="400" text-anchor="start">DL-7734.pdf · Invoice</text>
+<text x="584" y="377" font-size="13" fill="#172337" font-weight="400" text-anchor="start">Demo Logistics Sdn Bhd</text>
+<text x="908" y="377" font-size="13" fill="#172337" font-weight="400" text-anchor="end">RM 940.00</text>
+<text x="938" y="377" font-size="12" fill="#526176" font-weight="400" text-anchor="start">09 Dec 2026</text>
+<rect x="1088" y="358" width="84" height="28" rx="6" fill="#2465b8" stroke="#2465b8"/>
+<text x="1130" y="376" font-size="12" fill="#fff" font-weight="500" text-anchor="middle">Approve</text>
+<rect x="1180" y="358" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1213" y="376" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">Return</text>
+<rect x="1254" y="358" width="64" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1286" y="376" font-size="12" fill="#a3262d" font-weight="500" text-anchor="middle">Reject</text>
+<line x1="288" y1="396" x2="1416" y2="396" stroke="#dfe5ed"/>
+<rect x="308" y="412" width="15" height="15" rx="3" fill="#ffffff" stroke="#526176"/>
+<text x="340" y="425" font-size="15" fill="#526176" font-weight="400" text-anchor="start">▾</text>
+<text x="364" y="417" font-size="13" fill="#172337" font-weight="600" text-anchor="start">PB-0145</text>
+<text x="364" y="434" font-size="11" fill="#2465b8" font-weight="400" text-anchor="start">SH-00912.pdf · Invoice</text>
+<text x="584" y="425" font-size="13" fill="#172337" font-weight="400" text-anchor="start">Sample Hardware Trading</text>
+<text x="908" y="425" font-size="13" fill="#172337" font-weight="400" text-anchor="end">RM 2,380.00</text>
+<text x="938" y="425" font-size="12" fill="#526176" font-weight="400" text-anchor="start">10 Dec 2026</text>
+<rect x="1088" y="406" width="84" height="28" rx="6" fill="#2465b8" stroke="#2465b8"/>
+<text x="1130" y="424" font-size="12" fill="#fff" font-weight="500" text-anchor="middle">Approve</text>
+<rect x="1180" y="406" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1213" y="424" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">Return</text>
+<rect x="1254" y="406" width="64" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1286" y="424" font-size="12" fill="#a3262d" font-weight="500" text-anchor="middle">Reject</text>
+<rect x="364" y="444" width="1032" height="132" rx="8" fill="#eef2f7" stroke="#dfe5ed"/>
+<circle cx="348" cy="458" r="10" fill="#6b3fa0"/>
+<text x="348" y="462" font-size="11" fill="#fff" font-weight="600" text-anchor="middle">3</text>
+<text x="380" y="466" font-size="10" fill="#526176" font-weight="600" text-anchor="start">FILE</text>
+<text x="380" y="483" font-size="12" fill="#172337" font-weight="400" text-anchor="start">sample-hardware-SH-00912.pdf</text>
+<text x="688" y="466" font-size="10" fill="#526176" font-weight="600" text-anchor="start">SUBMITTED</text>
+<text x="688" y="483" font-size="12" fill="#172337" font-weight="400" text-anchor="start">10 Dec 2026 · Invoice number corrected from the scan (O read for 0).</text>
+<text x="380" y="510" font-size="12" fill="#172337" font-weight="600" text-anchor="start">Changes made</text>
+<text x="380" y="530" font-size="12" fill="#172337" font-weight="600" text-anchor="start">Invoice number</text>
+<text x="508" y="530" font-size="12" fill="#172337" font-weight="400" text-anchor="start">SH-OO912  →  SH-00912</text>
+<rect x="380" y="540" width="96" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="428" y="558" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">Open file ↗</text>
+<line x1="288" y1="588" x2="1416" y2="588" stroke="#dfe5ed"/>
+<rect x="308" y="604" width="15" height="15" rx="3" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="340" y="617" font-size="15" fill="#526176" font-weight="400" text-anchor="start">▸</text>
+<text x="364" y="609" font-size="13" fill="#172337" font-weight="600" text-anchor="start">PB-0147</text>
+<text x="364" y="626" font-size="11" fill="#2465b8" font-weight="400" text-anchor="start">ES-INV-26-1187.pdf · Invoice</text>
+<text x="584" y="617" font-size="13" fill="#172337" font-weight="400" text-anchor="start">Example Supplies Sdn Bhd</text>
+<text x="908" y="617" font-size="13" fill="#172337" font-weight="400" text-anchor="end">RM 4,955.50</text>
+<text x="938" y="617" font-size="12" fill="#526176" font-weight="400" text-anchor="start">12 Dec 2026</text>
+<rect x="1088" y="598" width="128" height="28" rx="6" fill="#2465b8" stroke="#2465b8"/>
+<text x="1152" y="616" font-size="12" fill="#fff" font-weight="500" text-anchor="middle">Approve anyway…</text>
+<rect x="1224" y="598" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1257" y="616" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">Return</text>
+<rect x="1298" y="598" width="64" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1330" y="616" font-size="12" fill="#a3262d" font-weight="500" text-anchor="middle">Reject</text>
+<rect x="364" y="636" width="1032" height="70" rx="8" fill="#fdf0f0" stroke="#f0c4c6"/>
+<circle cx="348" cy="650" r="10" fill="#6b3fa0"/>
+<text x="348" y="654" font-size="11" fill="#fff" font-weight="600" text-anchor="middle">4</text>
+<text x="380" y="658" font-size="12" fill="#a3262d" font-weight="600" text-anchor="start">⚠ Fraud Shield: 1 warning. Approving asks why it is safe.</text>
+<text x="380" y="678" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Unusual amount: MYR 4,955.50 is 3.8 times this supplier's usual bill (median MYR 1,320.00 over the last 6 approved bills).</text>
+<text x="380" y="696" font-size="11" fill="#2465b8" font-weight="400" text-anchor="start">Open the earlier bills →</text>
+<line x1="288" y1="718" x2="1416" y2="718" stroke="#dfe5ed"/>
+<rect x="308" y="734" width="15" height="15" rx="3" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="340" y="747" font-size="15" fill="#526176" font-weight="400" text-anchor="start">▸</text>
+<text x="364" y="739" font-size="13" fill="#172337" font-weight="600" text-anchor="start">PB-0148</text>
+<text x="364" y="756" font-size="11" fill="#2465b8" font-weight="400" text-anchor="start">KCE-INV-5521.pdf · Invoice</text>
+<text x="584" y="747" font-size="13" fill="#172337" font-weight="400" text-anchor="start">Kedai Contoh Enterprise</text>
+<text x="908" y="747" font-size="13" fill="#172337" font-weight="400" text-anchor="end">RM 312.00</text>
+<text x="938" y="747" font-size="12" fill="#526176" font-weight="400" text-anchor="start">14 Dec 2026</text>
+<rect x="1088" y="728" width="84" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="1130" y="746" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">Approve</text>
+<rect x="1180" y="728" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1213" y="746" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">Return</text>
+<rect x="1254" y="728" width="64" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1286" y="746" font-size="12" fill="#a3262d" font-weight="500" text-anchor="middle">Reject</text>
+<rect x="364" y="766" width="1032" height="32" rx="8" fill="#fff7e0" stroke="#ecd58a"/>
+<text x="380" y="787" font-size="12" fill="#7a5a00" font-weight="400" text-anchor="start">⊘ 1 check blocks approval. See the Checks tab, then return it to the accountant.</text>
+<line x1="288" y1="808" x2="1416" y2="808" stroke="#dfe5ed"/>
+<text x="304" y="836" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–4 of 4 results</text>
+<text x="1076" y="836" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="1168" y="818" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1180" y="836" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="1248" y="818" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="1263" y="836" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="1320" y="836" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">Page 1 of 1</text>
+<rect x="1362" y="818" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1377" y="836" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+<circle cx="36" cy="880" r="10" fill="#6b3fa0"/>
+<text x="36" y="884" font-size="11" fill="#fff" font-weight="600" text-anchor="middle">1</text>
+<text x="54" y="884" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Same bulk bar as Approved records: it shows only while a row is ticked. “Select all” is in the header, up to 100. Flagged and blocked rows cannot be ticked, as today.</text>
+<circle cx="36" cy="904" r="10" fill="#6b3fa0"/>
+<text x="36" y="908" font-size="11" fill="#fff" font-weight="600" text-anchor="middle">2</text>
+<text x="54" y="908" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Sorts on the real value (code, name, number, time). The list starts in the server's order; the arrow here only shows what a sorted column looks like.</text>
+<circle cx="36" cy="928" r="10" fill="#6b3fa0"/>
+<text x="36" y="932" font-size="11" fill="#fff" font-weight="600" text-anchor="middle">3</text>
+<text x="54" y="932" font-size="12" fill="#172337" font-weight="400" text-anchor="start">▸ opens the evidence: file, submitting note, every change, Open file. Several rows can be open at once.</text>
+<circle cx="36" cy="952" r="10" fill="#6b3fa0"/>
+<text x="36" y="956" font-size="11" fill="#fff" font-weight="600" text-anchor="middle">4</text>
+<text x="54" y="956" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Fraud Shield warnings and blockers are never folded away. Buttons, dialogs, the override reason and who may approve are the same as today.</text>
+<text x="24" y="1000" font-size="17" fill="#172337" font-weight="600" text-anchor="start">B. Approval queue at 375: no sideways scrolling; the buttons sit under each row</text>
+<rect x="24" y="1020" width="375" height="640" rx="18" fill="#f6f8fb" stroke="#526176"/>
+<text x="40" y="1054" font-size="20" fill="#172337" font-weight="600" text-anchor="start">Approval queue</text>
+<rect x="36" y="1070" width="351" height="578" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="48" y="1088" font-size="12" fill="#526176" font-weight="400" text-anchor="start">To review     Ready to approve     Approval queue</text>
+<rect x="46" y="1102" width="330" height="32" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="60" y="1123" font-size="12" fill="#8592a6" font-weight="400" text-anchor="start">Search…</text>
+<rect x="46" y="1142" width="330" height="32" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="60" y="1163" font-size="12" fill="#8592a6" font-weight="400" text-anchor="start">Decision note · optional</text>
+<rect x="50" y="1194" width="15" height="15" rx="3" fill="#ffffff" stroke="#526176"/>
+<text x="90" y="1206" font-size="11" fill="#172337" font-weight="600" text-anchor="start">DOCUMENT ↑</text>
+<text x="372" y="1206" font-size="11" fill="#526176" font-weight="600" text-anchor="end">AMOUNT ⇅</text>
+<line x1="36" y1="1216" x2="387" y2="1216" stroke="#cfd9e6"/>
+<rect x="50" y="1230" width="15" height="15" rx="3" fill="#ffffff" stroke="#526176"/>
+<text x="72" y="1242" font-size="15" fill="#526176" font-weight="400" text-anchor="start">▸</text>
+<text x="90" y="1240" font-size="13" fill="#172337" font-weight="600" text-anchor="start">PB-0146</text>
+<text x="372" y="1240" font-size="13" fill="#172337" font-weight="400" text-anchor="end">RM 940.00</text>
+<text x="90" y="1258" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Demo Logistics Sdn Bhd</text>
+<text x="90" y="1274" font-size="11" fill="#526176" font-weight="400" text-anchor="start">Invoice · submitted 10 Dec 2026</text>
+<rect x="50" y="1284" width="110" height="28" rx="6" fill="#2465b8" stroke="#2465b8"/>
+<text x="105" y="1302" font-size="12" fill="#fff" font-weight="500" text-anchor="middle">Approve</text>
+<rect x="168" y="1284" width="100" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="218" y="1302" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">Return</text>
+<rect x="276" y="1284" width="96" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="324" y="1302" font-size="12" fill="#a3262d" font-weight="500" text-anchor="middle">Reject</text>
+<line x1="36" y1="1324" x2="387" y2="1324" stroke="#dfe5ed"/>
+<rect x="50" y="1338" width="15" height="15" rx="3" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="72" y="1350" font-size="15" fill="#526176" font-weight="400" text-anchor="start">▸</text>
+<text x="90" y="1348" font-size="13" fill="#172337" font-weight="600" text-anchor="start">PB-0147</text>
+<text x="372" y="1348" font-size="13" fill="#172337" font-weight="400" text-anchor="end">RM 4,955.50</text>
+<text x="90" y="1366" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Example Supplies Sdn Bhd</text>
+<text x="90" y="1382" font-size="11" fill="#526176" font-weight="400" text-anchor="start">Invoice · submitted 10 Dec 2026</text>
+<rect x="50" y="1392" width="322" height="68" rx="8" fill="#fdf0f0" stroke="#f0c4c6"/>
+<text x="60" y="1410" font-size="12" fill="#a3262d" font-weight="600" text-anchor="start">⚠ Fraud Shield: 1 warning.</text>
+<text x="60" y="1428" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Unusual amount: MYR 4,955.50 is 3.8 times</text>
+<text x="60" y="1446" font-size="12" fill="#172337" font-weight="400" text-anchor="start">this supplier's usual bill.</text>
+<rect x="50" y="1470" width="150" height="28" rx="6" fill="#2465b8" stroke="#2465b8"/>
+<text x="125" y="1488" font-size="12" fill="#fff" font-weight="500" text-anchor="middle">Approve anyway…</text>
+<rect x="208" y="1470" width="78" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="247" y="1488" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">Return</text>
+<rect x="294" y="1470" width="78" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="333" y="1488" font-size="12" fill="#a3262d" font-weight="500" text-anchor="middle">Reject</text>
+<line x1="36" y1="1510" x2="387" y2="1510" stroke="#dfe5ed"/>
+<line x1="36" y1="1518" x2="387" y2="1518" stroke="#dfe5ed"/>
+<text x="52" y="1546" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–2 of 2 results</text>
+<text x="52" y="1578" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="144" y="1560" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="156" y="1578" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="224" y="1560" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="239" y="1578" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="296" y="1578" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">1 of 1</text>
+<rect x="338" y="1560" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="353" y="1578" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+<text x="424" y="1060" font-size="13" fill="#172337" font-weight="600" text-anchor="start">On a phone</text>
+<text x="424" y="1084" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Supplier and submitted date move under the code, so they are not</text>
+<text x="424" y="1104" font-size="12" fill="#172337" font-weight="400" text-anchor="start">columns here: you sort by Document or Amount.</text>
+<text x="424" y="1124" font-size="12" fill="#172337" font-weight="400" text-anchor="start"></text>
+<text x="424" y="1144" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Approve, Return and Reject stay one tap, as on today's cards.</text>
+<text x="424" y="1164" font-size="12" fill="#172337" font-weight="400" text-anchor="start">▸ opens the same evidence, stacked.</text>
+<text x="24" y="1710" font-size="17" fill="#172337" font-weight="600" text-anchor="start">C. The other six lists at 1440: the screens as today, plus sortable headers (⇅) and “Rows per page” 8 / 25 / 50</text>
+<text x="24" y="1748" font-size="14" fill="#172337" font-weight="600" text-anchor="start">Documents (every tab and lane)</text>
+<rect x="24" y="1758" width="1392" height="132" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="40" y="1780" font-size="11" fill="#526176" font-weight="600" text-anchor="start">DOCUMENT ⇅</text>
+<text x="40" y="1810" font-size="12" fill="#172337" font-weight="400" text-anchor="start">ES-INV-26-1187.pdf</text>
+<text x="290" y="1780" font-size="11" fill="#526176" font-weight="600" text-anchor="start">TYPE ⇅</text>
+<text x="290" y="1810" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Invoice</text>
+<text x="400" y="1780" font-size="11" fill="#526176" font-weight="600" text-anchor="start">SUPPLIER / CUSTOMER ⇅</text>
+<text x="400" y="1810" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Example Supplies Sdn Bhd</text>
+<text x="660" y="1780" font-size="11" fill="#526176" font-weight="600" text-anchor="start">TOTAL ⇅</text>
+<text x="660" y="1810" font-size="12" fill="#172337" font-weight="400" text-anchor="start">4,955.50 read</text>
+<text x="790" y="1780" font-size="11" fill="#526176" font-weight="600" text-anchor="start">DUE ⇅</text>
+<text x="790" y="1810" font-size="12" fill="#172337" font-weight="400" text-anchor="start">15 Dec 2026</text>
+<text x="910" y="1780" font-size="11" fill="#526176" font-weight="600" text-anchor="start">UPLOADED ⇅</text>
+<text x="910" y="1810" font-size="12" fill="#172337" font-weight="400" text-anchor="start">12 Dec 2026</text>
+<text x="1040" y="1780" font-size="11" fill="#526176" font-weight="600" text-anchor="start">STATUS ⇅</text>
+<text x="1040" y="1810" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Needs fixing</text>
+<text x="1210" y="1780" font-size="11" fill="#526176" font-weight="600" text-anchor="start">ACTION</text>
+<text x="1210" y="1810" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Review  Set aside…</text>
+<line x1="24" y1="1792" x2="1416" y2="1792" stroke="#cfd9e6"/>
+<line x1="24" y1="1822" x2="1416" y2="1822" stroke="#dfe5ed"/>
+<text x="40" y="1850" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–8 of 26 results</text>
+<text x="1076" y="1850" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="1168" y="1832" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1180" y="1850" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="1248" y="1832" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="1263" y="1850" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="1320" y="1850" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">Page 1 of 4</text>
+<rect x="1362" y="1832" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1377" y="1850" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+<text x="40" y="1882" font-size="11" fill="#526176" font-weight="400" text-anchor="start">Secondary list “Set-aside documents”: Document, Type, Set aside and By sort. The server sends the newest 200.</text>
+<text x="24" y="1926" font-size="14" fill="#172337" font-weight="600" text-anchor="start">Approved records</text>
+<rect x="24" y="1936" width="1392" height="132" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="40" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">RECORD / INVOICE ⇅</text>
+<text x="40" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">PB-0141</text>
+<text x="290" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">CATEGORY ⇅</text>
+<text x="290" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">AP</text>
+<text x="400" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">SUPPLIER ⇅</text>
+<text x="400" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Demo Logistics Sdn Bhd</text>
+<text x="670" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">INVOICE DATE ⇅</text>
+<text x="670" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">02 Dec 2026</text>
+<text x="810" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">TOTAL ⇅</text>
+<text x="810" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">RM 1,240.00</text>
+<text x="950" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">CURRENCY ⇅</text>
+<text x="950" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">MYR</text>
+<text x="1050" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">VALIDATION</text>
+<text x="1050" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Passed</text>
+<text x="1170" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">STATUS</text>
+<text x="1170" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Completed</text>
+<text x="1290" y="1958" font-size="11" fill="#526176" font-weight="600" text-anchor="start">ACTION</text>
+<text x="1290" y="1988" font-size="12" fill="#172337" font-weight="400" text-anchor="start">View →</text>
+<line x1="24" y1="1970" x2="1416" y2="1970" stroke="#cfd9e6"/>
+<line x1="24" y1="2000" x2="1416" y2="2000" stroke="#dfe5ed"/>
+<text x="40" y="2028" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–8 of 26 results</text>
+<text x="1076" y="2028" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="1168" y="2010" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1180" y="2028" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="1248" y="2010" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="1263" y="2028" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="1320" y="2028" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">Page 1 of 4</text>
+<rect x="1362" y="2010" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1377" y="2028" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+<text x="40" y="2060" font-size="11" fill="#526176" font-weight="400" text-anchor="start">Validation and Status read the same on every approved record, so they do not sort. Export history and the Super Admin's record lists sort and page too.</text>
+<text x="24" y="2104" font-size="14" fill="#172337" font-weight="600" text-anchor="start">Exceptions</text>
+<rect x="24" y="2114" width="1392" height="132" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="40" y="2136" font-size="11" fill="#526176" font-weight="600" text-anchor="start">DOCUMENT ⇅</text>
+<text x="40" y="2166" font-size="12" fill="#172337" font-weight="400" text-anchor="start">ES-INV-26-1187.pdf</text>
+<text x="290" y="2136" font-size="11" fill="#526176" font-weight="600" text-anchor="start">WHAT TO DO ⇅</text>
+<text x="290" y="2166" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Check the amount against earlier bills</text>
+<text x="710" y="2136" font-size="11" fill="#526176" font-weight="600" text-anchor="start">SEVERITY ⇅</text>
+<text x="710" y="2166" font-size="12" fill="#172337" font-weight="400" text-anchor="start">High</text>
+<text x="830" y="2136" font-size="11" fill="#526176" font-weight="600" text-anchor="start">ASSIGNED TO ⇅</text>
+<text x="830" y="2166" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Aina Rahman</text>
+<text x="1000" y="2136" font-size="11" fill="#526176" font-weight="600" text-anchor="start">CREATED ⇅</text>
+<text x="1000" y="2166" font-size="12" fill="#172337" font-weight="400" text-anchor="start">12 Dec 2026</text>
+<text x="1140" y="2136" font-size="11" fill="#526176" font-weight="600" text-anchor="start">STATUS ⇅</text>
+<text x="1140" y="2166" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Open</text>
+<text x="1280" y="2136" font-size="11" fill="#526176" font-weight="600" text-anchor="start">ACTION</text>
+<text x="1280" y="2166" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Review</text>
+<line x1="24" y1="2148" x2="1416" y2="2148" stroke="#cfd9e6"/>
+<line x1="24" y1="2178" x2="1416" y2="2178" stroke="#dfe5ed"/>
+<text x="40" y="2206" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–8 of 26 results</text>
+<text x="1076" y="2206" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="1168" y="2188" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1180" y="2206" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="1248" y="2188" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="1263" y="2206" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="1320" y="2206" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">Page 1 of 4</text>
+<rect x="1362" y="2188" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1377" y="2206" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+<text x="40" y="2238" font-size="11" fill="#526176" font-weight="400" text-anchor="start">Severity sorts by rank (Low, Medium, High), not by spelling.</text>
+<text x="24" y="2282" font-size="14" fill="#172337" font-weight="600" text-anchor="start">Contacts (every type tab)</text>
+<rect x="24" y="2292" width="1392" height="132" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="40" y="2314" font-size="11" fill="#526176" font-weight="600" text-anchor="start">NAME ⇅</text>
+<text x="40" y="2344" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Example Supplies Sdn Bhd</text>
+<text x="270" y="2314" font-size="11" fill="#526176" font-weight="600" text-anchor="start">TYPE ⇅</text>
+<text x="270" y="2344" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Supplier</text>
+<text x="370" y="2314" font-size="11" fill="#526176" font-weight="600" text-anchor="start">CODE ⇅</text>
+<text x="370" y="2344" font-size="12" fill="#172337" font-weight="400" text-anchor="start">S-014</text>
+<text x="450" y="2314" font-size="11" fill="#526176" font-weight="600" text-anchor="start">OPEN BALANCE ⇅</text>
+<text x="450" y="2344" font-size="12" fill="#172337" font-weight="400" text-anchor="start">RM 6,120.00 owed to supplier</text>
+<text x="700" y="2314" font-size="11" fill="#526176" font-weight="600" text-anchor="start">REGISTRATION NO. ⇅</text>
+<text x="700" y="2344" font-size="12" fill="#172337" font-weight="400" text-anchor="start">202601000014</text>
+<text x="870" y="2314" font-size="11" fill="#526176" font-weight="600" text-anchor="start">EMAIL ⇅</text>
+<text x="870" y="2344" font-size="12" fill="#172337" font-weight="400" text-anchor="start">ap@example.test</text>
+<text x="1060" y="2314" font-size="11" fill="#526176" font-weight="600" text-anchor="start">PHONE ⇅</text>
+<text x="1060" y="2344" font-size="12" fill="#172337" font-weight="400" text-anchor="start">082-000 000</text>
+<text x="1190" y="2314" font-size="11" fill="#526176" font-weight="600" text-anchor="start">STATUS ⇅</text>
+<text x="1190" y="2344" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Active</text>
+<line x1="24" y1="2326" x2="1416" y2="2326" stroke="#cfd9e6"/>
+<line x1="24" y1="2356" x2="1416" y2="2356" stroke="#dfe5ed"/>
+<text x="40" y="2384" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–8 of 26 results</text>
+<text x="1076" y="2384" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="1168" y="2366" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1180" y="2384" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="1248" y="2366" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="1263" y="2384" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="1320" y="2384" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">Page 1 of 4</text>
+<rect x="1362" y="2366" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1377" y="2384" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+<text x="40" y="2416" font-size="11" fill="#526176" font-weight="400" text-anchor="start">Open balance sorts by the amount; contacts with no balance go last.</text>
+<text x="24" y="2460" font-size="14" fill="#172337" font-weight="600" text-anchor="start">Catalogue (every list tab; Products &amp; services shown)</text>
+<rect x="24" y="2470" width="1392" height="132" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="40" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">NAME ⇅</text>
+<text x="40" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Synthetic service</text>
+<text x="260" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">SKU ⇅</text>
+<text x="260" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">SVC-01</text>
+<text x="370" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">KIND ⇅</text>
+<text x="370" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Service</text>
+<text x="480" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">UNIT ⇅</text>
+<text x="480" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">hour</text>
+<text x="560" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">SALE PRICE ⇅</text>
+<text x="560" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">RM 120.00</text>
+<text x="680" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">PURCHASE PRICE ⇅</text>
+<text x="680" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">RM 0.00</text>
+<text x="820" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">INCOME ACCOUNT ⇅</text>
+<text x="820" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">4000</text>
+<text x="960" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">EXPENSE ACCOUNT ⇅</text>
+<text x="960" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">—</text>
+<text x="1110" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">TAX CODE ⇅</text>
+<text x="1110" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">SR</text>
+<text x="1210" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">STATUS ⇅</text>
+<text x="1210" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Active</text>
+<text x="1300" y="2492" font-size="11" fill="#526176" font-weight="600" text-anchor="start">ACTIONS</text>
+<text x="1300" y="2522" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Edit</text>
+<line x1="24" y1="2504" x2="1416" y2="2504" stroke="#cfd9e6"/>
+<line x1="24" y1="2534" x2="1416" y2="2534" stroke="#dfe5ed"/>
+<text x="40" y="2562" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–8 of 26 results</text>
+<text x="1076" y="2562" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="1168" y="2544" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1180" y="2562" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="1248" y="2544" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="1263" y="2562" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="1320" y="2562" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">Page 1 of 4</text>
+<rect x="1362" y="2544" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1377" y="2562" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+<text x="40" y="2594" font-size="11" fill="#526176" font-weight="400" text-anchor="start">Days, rates, dates and prices sort as numbers and dates. “Posting accounts” is a form, not a list, so it is unchanged.</text>
+<text x="24" y="2638" font-size="14" fill="#172337" font-weight="600" text-anchor="start">Audit logs, with the AI call audit under it</text>
+<rect x="24" y="2648" width="1392" height="132" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="40" y="2670" font-size="11" fill="#526176" font-weight="600" text-anchor="start">TIMESTAMP ⇅</text>
+<text x="40" y="2700" font-size="12" fill="#172337" font-weight="400" text-anchor="start">14 Dec 2026, 16:05</text>
+<text x="240" y="2670" font-size="11" fill="#526176" font-weight="600" text-anchor="start">USER ⇅</text>
+<text x="240" y="2700" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Farid Ismail</text>
+<text x="440" y="2670" font-size="11" fill="#526176" font-weight="600" text-anchor="start">ROLE ⇅</text>
+<text x="440" y="2700" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Local admin</text>
+<text x="590" y="2670" font-size="11" fill="#526176" font-weight="600" text-anchor="start">ACTION ⇅</text>
+<text x="590" y="2700" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Document approved</text>
+<text x="850" y="2670" font-size="11" fill="#526176" font-weight="600" text-anchor="start">RESOURCE ⇅</text>
+<text x="850" y="2700" font-size="12" fill="#172337" font-weight="400" text-anchor="start">PB-0140</text>
+<text x="1090" y="2670" font-size="11" fill="#526176" font-weight="600" text-anchor="start">DETAILS</text>
+<text x="1090" y="2700" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Approved from the approval queue.</text>
+<line x1="24" y1="2682" x2="1416" y2="2682" stroke="#cfd9e6"/>
+<line x1="24" y1="2712" x2="1416" y2="2712" stroke="#dfe5ed"/>
+<text x="40" y="2740" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–8 of 26 results</text>
+<text x="1076" y="2740" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="1168" y="2722" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1180" y="2740" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="1248" y="2722" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="1263" y="2740" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="1320" y="2740" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">Page 1 of 4</text>
+<rect x="1362" y="2722" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="1377" y="2740" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+<text x="40" y="2772" font-size="11" fill="#526176" font-weight="400" text-anchor="start">Said on the page, above both tables: “Shows the newest 500 entries at most. Sorting and search cover only these.”</text>
+<text x="24" y="2808" font-size="17" fill="#172337" font-weight="600" text-anchor="start">D. Every list at 375: the table scrolls sideways as today; the pager wraps, and its number is no longer cut off</text>
+<rect x="24" y="2824" width="375" height="180" rx="18" fill="#f6f8fb" stroke="#526176"/>
+<rect x="36" y="2836" width="351" height="156" rx="8" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="52" y="2860" font-size="11" fill="#172337" font-weight="600" text-anchor="start">NAME ↑</text>
+<text x="230" y="2860" font-size="11" fill="#526176" font-weight="600" text-anchor="start">TYPE ⇅</text>
+<text x="316" y="2860" font-size="11" fill="#526176" font-weight="600" text-anchor="start">CODE ⇅</text>
+<line x1="36" y1="2870" x2="387" y2="2870" stroke="#dfe5ed"/>
+<text x="52" y="2890" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Example Supplies Sdn…</text>
+<text x="230" y="2890" font-size="12" fill="#172337" font-weight="400" text-anchor="start">Supplier</text>
+<text x="316" y="2890" font-size="12" fill="#172337" font-weight="400" text-anchor="start">S-014</text>
+<line x1="36" y1="2900" x2="387" y2="2900" stroke="#dfe5ed"/>
+<text x="52" y="2928" font-size="12" fill="#526176" font-weight="400" text-anchor="start">1–8 of 26 results</text>
+<text x="52" y="2960" font-size="12" fill="#526176" font-weight="400" text-anchor="start">Rows per page</text>
+<rect x="144" y="2942" width="66" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="156" y="2960" font-size="12" fill="#172337" font-weight="400" text-anchor="start">8  ▾</text>
+<rect x="224" y="2942" width="30" height="28" rx="6" fill="#eef2f7" stroke="#dfe5ed"/>
+<text x="239" y="2960" font-size="12" fill="#8592a6" font-weight="500" text-anchor="middle">‹</text>
+<text x="296" y="2960" font-size="12" fill="#526176" font-weight="400" text-anchor="middle">1 of 4</text>
+<rect x="338" y="2942" width="30" height="28" rx="6" fill="#ffffff" stroke="#dfe5ed"/>
+<text x="353" y="2960" font-size="12" fill="#172337" font-weight="500" text-anchor="middle">›</text>
+</svg>
