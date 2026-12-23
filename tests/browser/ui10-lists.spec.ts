@@ -294,7 +294,7 @@ test.describe("pictures", () => {
           // The list is what the pictures are of, so it sits at the top of the frame. An opened row is what its picture
           // is of, so there the changes sit in the middle.
           const opened = page.locator(".approval-changes").first();
-          if (shot.name === "approvals-open" && (await opened.count())) await opened.evaluate((element) => element.scrollIntoView({ block: "center" }));
+          if (shot.name === "approvals-open" && (await opened.count())) await opened.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
           else await page.locator(".panel, [data-slot='panel']").first().evaluate((element) => element.scrollIntoView({ block: "start" }));
           await page.screenshot({ path: `docs/screenshots/ui10/${PICTURES}-${shot.name}-${width}-${theme}.png`, animations: "disabled" });
         });
