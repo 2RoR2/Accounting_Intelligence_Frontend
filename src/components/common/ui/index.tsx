@@ -412,7 +412,8 @@ export function DataTable<T>({
   // A filter that leaves fewer pages keeps the reader on the last one, as before; the page is not reset to the first.
   const current = clampPage(page, rows.length, pageSize);
   const latest = useRef({ columns });
-  latest.current = { columns };
+  // Changed in place: `defs` below holds this same object, so a new one would leave the cells on the first columns.
+  latest.current.columns = columns;
   const shapeKey = columnKey(columns);
   // Rebuilt only when the labels or the sortable columns change; cells read the latest functions through `latest`.
   const defs = useMemo(() => columnDefs(shapeKey, latest.current), [shapeKey]);

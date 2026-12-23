@@ -23,7 +23,11 @@ const root = [cwd, resolve(cwd, ".."), resolve(cwd, "../..")].find(
 
 declare global {
   interface Window {
-    ui05: { acted: string[][]; setDensity: (density: "comfortable" | "compact") => void };
+    ui05: {
+      acted: string[][];
+      setDensity: (density: "comfortable" | "compact") => void;
+      setNames: (names: Record<string, string>) => void;
+    };
   }
 }
 
@@ -123,6 +127,19 @@ test("sorting cycles ascending, descending and the list's order, and says so in 
   await due.getByRole("button").click();
   // Each sort starts at the first page.
   await expect(page.getByText("Page 1 of 5")).toBeVisible();
+});
+
+test("cells and sorting use state the columns close over that loads after the first render", async ({ page }) => {
+  await open(page);
+  const customers = () => page.locator("tbody tr td:nth-child(3)").allTextContents();
+  const before = await customers();
+  expect(before).toContain("Test Printing Co");
+  await page.evaluate(() => window.ui05.setNames({ "Test Printing Co": "Aardvark Press" }));
+  await expect.poll(customers).toEqual(before.map((name) => (name === "Test Printing Co" ? "Aardvark Press" : name)));
+  // The loaded name sorts first; the old one would sort last.
+  await page.getByRole("columnheader", { name: "Customer" }).getByRole("button").click();
+  await expect.poll(customers).toEqual(Array(8).fill("Aardvark Press"));
+  await expect(page.getByText("Page 1 of 63")).toBeVisible();
 });
 
 test("sorting, the page size and paging never change which rows the bar's action acts on", async ({ page }) => {
