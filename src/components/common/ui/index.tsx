@@ -12,6 +12,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  Fragment,
 } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Dialog, DialogPortal } from "@/components/ui/dialog";
@@ -352,12 +353,14 @@ export interface Column<T> {
    * list's own order); empty values go last either way. Left out, the column does not sort.
    */
   sortValue?: (row: T) => SortValue;
+  /** UI-10: a class for the header and cells, e.g. "max-sm:hidden" to leave the column out on a phone. */
+  className?: string;
 }
 /** The class for a DataTable header or cell: action cells stick right, number columns align right. */
 export function columnClass<T>(column: Column<T>): string | undefined {
-  if (/^Actions?$/.test(column.label)) return "table-action-cell";
-  const right = column.align ? column.align === "right" : numericColumn(column.label);
-  return right ? "num" : undefined;
+  const own = /^Actions?$/.test(column.label) ? "table-action-cell"
+    : (column.align ? column.align === "right" : numericColumn(column.label)) ? "num" : undefined;
+  return [own, column.className].filter(Boolean).join(" ") || undefined;
 }
 /**
  * UI-05: rows a person can pick for one action on all of them. The caller owns which keys are picked and what
@@ -391,6 +394,8 @@ export function DataTable<T>({
   pageSizes,
   density = "comfortable",
   selection,
+  rowBelow,
+  className,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -402,6 +407,10 @@ export function DataTable<T>({
   density?: "comfortable" | "compact";
   /** UI-05: a checkbox per row, a select-all box and a bar for actions on the picked rows. */
   selection?: DataTableSelection<T>;
+  /** UI-10: content under a row, across the whole table (warnings, details). Nothing to show: no extra row. */
+  rowBelow?: (row: T) => ReactNode;
+  /** UI-10: a class on the table's scroll region, for a list with its own layout. */
+  className?: string;
 }) {
   // UI-05: TanStack Table owns the row model, the sort order and the page; the markup stays the app's own.
   const sizes = pageSizes?.length ? pageSizes : [DEFAULT_PAGE_SIZE];
@@ -492,6 +501,7 @@ export function DataTable<T>({
           "table-scroll [&_th]:sticky [&_th]:top-0 [&_th]:z-2",
           density === "compact" && "density-compact",
           scrolls && "max-h-[70dvh] overflow-y-auto",
+          className,
         )}
         role="region"
         aria-label="Data table"
@@ -545,9 +555,10 @@ export function DataTable<T>({
               const original = row.original as T;
               const checked = !!selection?.selected.has(row.id);
               const canPick = selection ? (selection.canSelect?.(original) ?? true) : false;
+              const below = rowBelow?.(original);
               return (
+                <Fragment key={row.id}>
                 <tr
-                  key={row.id}
                   className={fade.current && rowIndex < FADE_ROWS
                     ? "transition-[opacity,translate] duration-(--duration-base) ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
                     : undefined}
@@ -577,6 +588,12 @@ export function DataTable<T>({
                     </td>
                   ))}
                 </tr>
+                {below ? (
+                  <tr data-row-below>
+                    <td colSpan={columns.length + (selection ? 1 : 0)}>{below}</td>
+                  </tr>
+                ) : null}
+                </Fragment>
               );
             })}
           </tbody>
