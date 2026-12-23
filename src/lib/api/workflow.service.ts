@@ -105,6 +105,9 @@ export const bulkApproveReviews = (items: ReviewBatchItem[], note?: string) =>
 function requireRevision(revision: number) {
   if (!Number.isInteger(revision) || revision < 1) throw new Error("Refresh the document to obtain its current revision.");
 }
+/** The note a submission carries when the accountant writes none. The approval queue does not count it as a note. */
+export const DEFAULT_SUBMIT_NOTE = "Ready for approval";
+
 export async function submitDocumentReview(documentId: string, decision: "submitted", note: string, expectedContentRevision: number) {
   requireRevision(expectedContentRevision);
   const result = await api<{ documentId: string; decision: string; status: string }>(`/api/documents/${documentId}/review`, {

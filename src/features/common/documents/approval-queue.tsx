@@ -9,7 +9,7 @@ import { getDocuments, getExtraction, getValidationReport } from "@/lib/api/docu
 import { canDecideReview } from "@/lib/permissions/document-review";
 import { decimalDisplay, validationSummary } from "@/lib/api/document-contract";
 import { approvalBlockers } from "@/features/common/documents/review/key-fields";
-import { bulkApproveReviews, decideDocumentReview, getDocumentReviews } from "@/lib/api/workflow.service";
+import { bulkApproveReviews, decideDocumentReview, DEFAULT_SUBMIT_NOTE, getDocumentReviews } from "@/lib/api/workflow.service";
 import { useBulkSelection } from "@/features/common/bulk-actions";
 import { DocumentTabBar } from "@/features/common/documents/document-tab-bar";
 import { reviewTabs } from "@/features/common/documents/document-tabs";
@@ -176,6 +176,13 @@ export function ApprovalQueuePage({ user }: { user: User }) {
       ? money(amount) : decimalDisplay(amount, currency);
   };
   const submittedAt = ({ doc, reviews }: Row) => reviews?.submissions?.[0]?.createdAt ?? doc.createdAt;
+  // What the accountant changed or wrote, said on the closed row so nobody approves without knowing there is more.
+  const summaryOf = ({ extraction, reviews }: Row) => {
+    const changes = changeList(extraction).length;
+    const written = reviews?.submissions?.[0]?.note?.trim();
+    return [changes ? `${changes} change${changes === 1 ? "" : "s"}` : "", written && written !== DEFAULT_SUBMIT_NOTE ? (changes ? "note" : "Note") : ""]
+      .filter(Boolean).join(" · ");
+  };
 
   const decisionButtons = ({ doc, revision, canApprove, warnings }: Row) => (
     <div className="row-actions">
@@ -288,6 +295,8 @@ export function ApprovalQueuePage({ user }: { user: User }) {
                     <Link href={`${base}/documents/${row.doc.id}`}><FileText size={14} /> {documentDisplayName(row.doc, row.doc.name)}</Link>
                     <Badge>{(row.doc.kind || row.doc.type || "DOCUMENT").replaceAll("_", " ")}</Badge>
                     <span className="approval-phone">{party(row) || "—"} · {formatDate(submittedAt(row))}</span>
+                    {summaryOf(row) && <button type="button" className="text-link approval-summary" aria-expanded={openIds.has(row.doc.id)}
+                      aria-label={`${summaryOf(row)} on ${code(row)}`} onClick={() => toggleOpen(row.doc.id)}>{summaryOf(row)}</button>}
                   </span>
                 </div>
               ),

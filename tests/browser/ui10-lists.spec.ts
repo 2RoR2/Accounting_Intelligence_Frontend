@@ -143,6 +143,23 @@ async function queue(page: Page) {
   return opened;
 }
 
+for (const width of [1440, 375]) {
+  test(`at ${width} a closed row says what the accountant changed, and opens it`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await queue(page);
+    // Row 2 has one corrected field and a written note. Row 1 has no change, only the note the app fills in itself.
+    await expect(rowOf(page, 1).getByRole("button", { name: /change|note/i })).toHaveCount(0);
+    const summary = rowOf(page, 2).getByRole("button", { name: `1 change · note on ${code(2)}` });
+    await expect(summary).toBeVisible();
+    await expect(summary).toHaveAttribute("aria-expanded", "false");
+    await summary.click();
+    await expect(summary).toHaveAttribute("aria-expanded", "true");
+    await expect(belowOf(page, 2)).toContainText("SH-00912");
+    const scan = await new AxeBuilder({ page }).include(".approval-summary").withRules(["color-contrast"]).analyze();
+    expect(scan.violations).toEqual([]);
+  });
+}
+
 test.describe("approval queue", () => {
   test("warnings and blockers show without opening a row; evidence shows on request", async ({ page }) => {
     await queue(page);
@@ -324,6 +341,26 @@ for (const theme of ["light", "dark"] as const) {
     expect(scan.violations.flatMap((violation) => violation.nodes.map((node) => node.html))).toEqual([]);
   });
 }
+
+test("at 1440 the sort arrows do not wrap a file name or a row's actions on Documents", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await open(page, "/workspace/documents", "ACCOUNTANT");
+  await expect(page.locator(".pagination")).toContainText(`of ${COUNT} results`, { timeout: 60_000 });
+  const wrapped = await tables(page).first().locator("tbody tr").evaluateAll((rows) => rows.flatMap((row) => {
+    const problems: string[] = [];
+    const name = row.querySelector<HTMLElement>(".document-link strong")!;
+    if (name.getClientRects().length && name.offsetHeight > 1.5 * parseFloat(getComputedStyle(name).fontSize) + 4) problems.push(`name ${name.textContent}`);
+    const actions = [...row.querySelectorAll<HTMLElement>(".row-actions > *")].map((element) => element.getBoundingClientRect());
+    if (actions.length > 1 && actions[1]!.top >= actions[0]!.bottom) problems.push(`actions of ${name.textContent}`);
+    return problems;
+  }));
+  expect(wrapped).toEqual([]);
+  // The next header cell paints over anything that leaves its own.
+  const cut = await tables(page).first().locator("th:has(button svg)").evaluateAll((cells) => cells
+    .filter((cell) => cell.querySelector("button svg")!.getBoundingClientRect().right > cell.getBoundingClientRect().right + 0.5)
+    .map((cell) => cell.textContent));
+  expect(cut).toEqual([]);
+});
 
 // ── Switching company ─────────────────────────────────────────────────────
 

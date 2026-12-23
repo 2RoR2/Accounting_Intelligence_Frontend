@@ -10094,6 +10094,7 @@ select option { background:#fff; color:#183452; font-weight: var(--font-weight-m
 .approval-toggle { display:grid; place-items:center; flex:none; width:28px; height:28px; border-radius:var(--radius-control); }
 .approval-toggle[aria-expanded="true"] svg { transform:rotate(90deg); }
 .approval-phone { display:none; }
+.approval-summary { font-size: var(--text-sm); text-decoration:underline; }
 .table-scroll tbody tr:has(+ tr[data-row-below]) > td { border-bottom:0; }
 .table-scroll tr[data-row-below] > td { white-space:normal; padding-top:0; }
 .approval-under { display:grid; gap:10px; }

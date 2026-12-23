@@ -535,16 +535,18 @@ export function DataTable<T>({
                     key={c.label}
                     aria-sort={c.sortValue ? (sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none") : undefined}
                   >
+                    {/* The arrow sits in the cell padding (-mr-2.5 takes back its 10 px, the padding of a narrow cell), so a sortable column is no wider
+                        than a plain one. Not on a phone, whose cells can have less padding than that. */}
                     {c.sortValue && header ? (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 [letter-spacing:inherit] [text-transform:inherit] hover:text-ink focus-visible:shadow-focus"
+                        className="sm:-mr-2.5 inline-flex items-center [letter-spacing:inherit] [text-transform:inherit] hover:text-ink focus-visible:shadow-focus"
                         onClick={header.column.getToggleSortingHandler()}
                       >
                         {c.label}
-                        {sorted === "asc" ? <ArrowUp size={12} aria-hidden="true" />
-                          : sorted === "desc" ? <ArrowDown size={12} aria-hidden="true" />
-                          : <ArrowUpDown size={12} aria-hidden="true" className="opacity-50" />}
+                        {sorted === "asc" ? <ArrowUp size={10} aria-hidden="true" />
+                          : sorted === "desc" ? <ArrowDown size={10} aria-hidden="true" />
+                          : <ArrowUpDown size={10} aria-hidden="true" className="opacity-50" />}
                       </button>
                     ) : c.label}
                   </th>
