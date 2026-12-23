@@ -155,7 +155,8 @@ const SCREENS: Screen[] = [
     name: "admin-approvals",
     url: "/company/approvals",
     role: "LOCAL_ADMIN",
-    ready: { css: "button", text: "Approve selected" },
+    // UI-10: "Approve selected" shows only once a row is ticked, so the loaded queue is known by its usable Select all.
+    ready: { css: "input[aria-label^=\"Select all\"]:not([disabled])" },
     interaction: { what: "tick Select all", target: (page) => page.getByRole("checkbox", { name: /select all/i }) },
     action: {
       what: "approve one document",
