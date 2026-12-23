@@ -114,10 +114,10 @@ test("a bare dollar candidate keeps its printed text without a currency value",(
   assert.deepEqual(split.source.map(item=>item.raw_text),["$ 725,37"]);
   assert.equal(split.source[0].value,null);
 });
-test("the review screen says confidence is unmeasured and labels OCR scores as recognition only",async ()=>{
+test("the review screen shows no confidence number and labels OCR scores as recognition only",async ()=>{
   const {readFile}=await import("node:fs/promises");
   const source=await readFile(new URL("../src/features/common/documents/document-review.tsx",import.meta.url),"utf8");
-  assert.match(source,/"Not measured"/);
+  assert.doesNotMatch(source,/field\.confidence\b/); // UI-08: the raw confidence number is gone
   assert.match(source,/text recognition only, not field correctness/);
   assert.match(source,/Model suggestion, not verified as an accounting fact/);
 });
@@ -132,7 +132,7 @@ test("review prevents revalidating over unsaved edits and candidates need an exp
   const {readFile}=await import("node:fs/promises");
   const source=await readFile(new URL("../src/features/common/documents/document-review.tsx",import.meta.url),"utf8");
   assert.match(source,/Revalidation uses saved values only/);
-  assert.equal((source.match(/disabled=\{(?:readonly \|\| )?busy \|\| unsaved\.length > 0\}/g)??[]).length,3); // revalidate, apply suggestion, and one more existing guard
+  assert.equal((source.match(/disabled=\{(?:readonly \|\| )?busy \|\| unsaved\.length > 0\}/g)??[]).length,2); // apply suggestion and run checks again; the main button saves first (UI-08)
   assert.match(source,/Fills the input only/);
 });
 test("AI Assist never offers a rejected or empty result for saving and never calls a suggestion verified",()=>{

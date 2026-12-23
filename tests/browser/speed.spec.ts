@@ -119,12 +119,13 @@ const SCREENS: Screen[] = [
     url: REVIEW_URL,
     role: "ACCOUNTANT",
     ready: { css: "button", text: "^Save field$" },
-    interaction: { what: "open the Checks tab", target: (page) => page.getByRole("button", { name: "Checks", exact: true }) },
+    interaction: { what: "open the Checks tab", target: (page) => page.getByRole("tab", { name: /^Checks/ }) },
     action: {
       what: "save a corrected field",
       prepare: async (page) => {
-        await page.getByRole("button", { name: "Review", exact: true }).click();
-        await page.locator("input:visible[value='2026-12-15']").first().fill("2026-12-16");
+        await page.getByRole("tab", { name: "Review", exact: true }).click();
+        // By label: the box shows "15 Dec 2026" until it has focus.
+        await page.getByRole("textbox", { name: "Due date", exact: true }).fill("2026-12-16");
       },
       target: (page) => page.getByRole("button", { name: "Save Due date" }),
       ack: [{ css: "button", text: "^Saving" }, { css: 'button[aria-label="Save Due date"]:disabled' }],

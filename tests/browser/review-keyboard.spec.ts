@@ -69,6 +69,7 @@ test("a document with three check fields is completed without the mouse", async 
     await page.setViewportSize({ width, height });
     await inputs.nth(1).scrollIntoViewIfNeeded();
     await shot(page, `review-${width}.png`, testInfo);
+    if (width <= 760) continue; // UI-08: on a phone the original is in a dialog
     await page.locator(".review-source").scrollIntoViewIfNeeded();
     await shot(page, `review-${width}-document.png`, testInfo);
   }

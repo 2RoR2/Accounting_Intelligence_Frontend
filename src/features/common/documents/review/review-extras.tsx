@@ -2,6 +2,8 @@
 /** Review page pieces from the 24 Nov demo audit: blocking checks, adding a field, and a due date from terms. */
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
+import { CircleAlert } from "lucide-react";
+import { reviewableFinding } from "@/lib/api/document-contract";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { contactTermDays } from "@/features/common/erp/line-defaults";
 import { listContacts } from "@/lib/api/erp.service";
@@ -18,32 +20,45 @@ export function checkShortcut(item: ValidationResult): "fill" | "open-duplicate"
   return null;
 }
 
-/** Every check that still blocks approval, listed on the Review tab so nothing says "all clear" while one is open. */
-export function BlockingChecksNotice({ items, labelFor, onOpenChecks, onFill, documentHref, onSetAside }: {
-  items: readonly ValidationResult[]; labelFor: (field: string) => string; onOpenChecks: () => void;
-  /** Jump to (and focus) a field the duplicate check needs. */
+/**
+ * The blocker line of the action bar: what stops submitting or approving, said once, here and nowhere else on the
+ * Review tab. Shows the first, then "n more". Each check has a way to its field or to the Checks tab.
+ */
+export function BlockingChecksNotice({ reasons = [], items, labelFor, onOpenChecks, onFill, documentHref, onSetAside }: {
+  /** Reasons that are not a check: your own submission, checks not run. */
+  reasons?: readonly string[];
+  items: readonly ValidationResult[]; labelFor: (field: string) => string; onOpenChecks: (item: ValidationResult) => void;
+  /** Jump to (and focus) the field of a check. */
   onFill?: (field: string) => void;
   /** The review page of another document, for "Open the other document". */
   documentHref?: (id: string) => string;
   /** Opens this page's Set aside control; absent when this person cannot set it aside. */
   onSetAside?: () => void;
 }) {
-  if (!items.length) return null;
-  return <div className="review-blocking-notice" role="status" aria-label="Checks that block approval">
-    <strong>{items.length} {items.length === 1 ? "check blocks" : "checks block"} approval</strong>
-    <ul>{items.map((item, index) => {
+  const listId = useId();
+  const [all, setAll] = useState(false);
+  const lines: ReactNode[] = [
+    ...items.map((item, index) => {
       const shortcut = checkShortcut(item);
-      // EX-007 and BUYER-NOT-COMPANY say it all in their own message; the others add it in small print.
+      // EX-007 and BUYER-NOT-COMPANY say it all in their own message; the others add it after the sentence.
       const own = sentenceIsMessage(item) || duplicateState(item) === "not-run";
+      const field = item.field ? labelFor(item.field) : "";
       return <li key={`${item.rule}:${item.field ?? ""}:${index}`}>
-        {checkSentence(item)}{!own && item.field ? ` (${labelFor(item.field)})` : ""}
-        {!own && item.message ? <small> {item.message}</small> : null}
-        {shortcut === "fill" && onFill && <> <button type="button" className="btn small" onClick={() => onFill(item.field!)}>Fill {labelFor(item.field!).toLowerCase()}</button></>}
-        {shortcut === "open-duplicate" && documentHref && <> <Link className="btn small" href={documentHref(item.duplicate_of!)}>Open the other document</Link></>}
-        {shortcut === "set-aside" && onSetAside && <> <button type="button" className="btn small" onClick={onSetAside}>Set aside…</button></>}
+        <b>{checkSentence(item)}{!own && field ? ` (${field})` : ""}</b>{!own && item.message ? <span className="review-blocker-detail"> {item.message}</span> : null}{" "}
+        {shortcut === "open-duplicate" && documentHref ? <Link className="text-link" href={documentHref(item.duplicate_of!)}>Open the other document</Link>
+          : shortcut === "set-aside" && onSetAside ? <button type="button" className="text-link" onClick={onSetAside}>Set aside…</button>
+          : <button type="button" className="text-link" aria-label={field ? `Fix ${field.toLowerCase()}` : "Fix: open the Checks tab"}
+              onClick={() => (item.field && onFill && !reviewableFinding(item) ? onFill(item.field) : onOpenChecks(item))}>Fix</button>}
       </li>;
-    })}</ul>
-    <button type="button" className="text-link" onClick={onOpenChecks}>Open the Checks tab</button>
+    }),
+    ...reasons.map((reason) => <li key={reason}><b>{reason}</b></li>),
+  ];
+  if (!lines.length) return null;
+  return <div className="review-blocker-line" role="status" aria-label="What blocks this document">
+    <CircleAlert size={16} aria-hidden="true" />
+    <ul id={listId}>{all ? lines : lines.slice(0, 1)}</ul>
+    {lines.length > 1 && <button type="button" className="text-link" aria-expanded={all} aria-controls={listId}
+      onClick={() => setAll((value) => !value)}>{all ? "Show less" : `${lines.length - 1} more`}</button>}
   </div>;
 }
 

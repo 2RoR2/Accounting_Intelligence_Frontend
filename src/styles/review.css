@@ -5,15 +5,11 @@
 
 @layer legacy { /* UI-03: this file's rules sit in the legacy layer (scripts/css-scale.mjs layer) */
 /* Signal beside each field, in plain words. */
-.review-signal { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 2px 8px; border-radius: var(--radius-full); font-weight: var(--font-weight-semibold); font-size: var(--text-xs); }
-.review-signal::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.review-signal.is-check { color: #9a3412; background: #fff4e5; }
-.review-signal.is-suggestion { color: #1763b2; background: var(--color-4); }
-.review-signal.is-missing { color: #b42318; background: #fef0ef; }
-.review-signal.is-verified { color: #166534; background: #ecfdf3; }
-.shoebox-field.review-signal-check { border-left: 3px solid #f59e0b; }
-.shoebox-field.review-signal-missing { border-left: 3px solid #ef4444; }
-.shoebox-field.review-signal-suggestion { border-left: 3px solid var(--color-0); }
+.review-signal { display: inline-flex; align-items: center; gap: 4px; width: fit-content; padding: 2px 8px; border-radius: var(--radius-full); font-weight: var(--font-weight-semibold); font-size: var(--text-xs); }
+.review-signal.is-check { color: var(--color-warn); background: var(--color-warn-bg); }
+.review-signal.is-suggestion { color: var(--color-ai); background: var(--color-ai-bg); }
+.review-signal.is-missing { color: var(--color-ink-muted); background: var(--color-surface-inset); }
+.review-signal.is-verified { color: var(--color-success); background: var(--color-success-bg); }
 .review-enter-hint { color: var(--muted); font-size: var(--text-xs); }
 
 /* "Only fields to check" toggle and keyboard hint in the form head. */
@@ -27,14 +23,10 @@
 /* Previous / next document in the page header. */
 .review-queue-nav { display: inline-flex; align-items: center; gap: 6px; }
 .review-queue-position { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
-.review-save-submit kbd { margin-left: 6px; padding: 1px 4px; border-radius: var(--radius-control); background: rgb(255 255 255 / 22%); font: inherit; font-size: var(--text-xs); }
+.review-main-action kbd { margin-left: 6px; padding: 1px 4px; border-radius: var(--radius-control); background: rgb(255 255 255 / 22%); font: inherit; font-size: var(--text-xs); }
 
 /* The original document with evidence boxes. */
 .review-source-caption { margin: 0; padding: 8px 16px; background: var(--color-4); color: var(--ink); font-size: var(--text-sm); border-bottom: 1px solid var(--border); }
-/* Zoom controls sit in their own row above the page, so they never cover the top of the document. */
-.review-source .image-viewer-stage .image-viewer-controls { position: static; justify-content: flex-end; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; background: #334155; }
-.review-source .image-viewer-stage .image-viewer-controls output { color: #e2e8f0; }
-.review-source .image-viewer-stage .image-viewer-viewport { padding-top: 16px; }
 .review-source-viewport { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .review-source-status { margin: 0 auto; color: #e2e8f0; font-size: var(--text-base); }
 .review-source-status a { color: #bae6fd; }
@@ -108,10 +100,6 @@
 .review-status-readings { display: grid; gap: 8px; margin-block: 8px; font-size: var(--text-sm); }
 .review-no-fields { margin: 16px 20px; color: #405a76; }
 
-/* The fields column scrolls; its sections keep their height instead of shrinking (a group with overflow: hidden
-   otherwise collapses to its border once the column is full). */
-.shoebox-form > * { flex-shrink: 0; }
-
 /* "Change type" opens the type picker beside the button. */
 .review-type-picker { position: relative; display: inline-block; }
 .review-type-picker > .text-link.is-needed { color: #9a3412; font-weight: var(--font-weight-semibold); }
@@ -142,15 +130,9 @@
 .app-shell.theme-dark .review-type-picker > .text-link.is-needed { color: #ffd06b; }
 .app-shell.theme-dark .review-second-reading { background: #123b6d; border-color: rgb(157 202 255 / 35%); color: #e5f2ff; }
 
-/* The two columns fit beside the sidebar at 1280 px; below 1100 px they stack (common.css). */
-@media (min-width: 1101px) and (max-width: 1400px) {
-  .shoebox-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
-}
-
 @media (max-width: 760px) {
   .review-key-hint { display: none; }
   .review-queue-nav { width: 100%; justify-content: space-between; }
-  .review-source-viewport { height: clamp(260px, 46dvh, 520px); }
   .review-type-popover { right: auto; left: 0; }
   .review-status-more { margin-left: 0; }
 }
@@ -167,12 +149,130 @@
 .review-field-history { margin: 0; padding-left: 18px; color: var(--muted); }
 .review-status-reading-notes { display: grid; gap: 4px; margin-block: 8px; font-size: var(--text-sm); }
 .review-status-reading-notes ul { margin: 0; padding-left: 18px; }
-.review-blocking-notice li .btn.small { margin-left: 6px; }
-/* Dark theme: the field-state colour (common.css) overrode the pill's text colour, leaving light text on a light pill. */
-.app-shell.theme-dark .shoebox-field-state.review-signal.is-check { color: #ffd8a8; background: #4a2f12; }
-.app-shell.theme-dark .shoebox-field-state.review-signal.is-suggestion { color: #bfdbfe; background: #1e3a5f; }
-.app-shell.theme-dark .shoebox-field-state.review-signal.is-missing { color: #fecaca; background: #4c1d1d; }
-.app-shell.theme-dark .shoebox-field-state.review-signal.is-verified { color: #bbf7d0; background: #14391f; }
 /* Dark theme: --ink turns light while --color-4 stays light, so the line above the original was unreadable. */
 .app-shell.theme-dark .review-source-caption { background: #12263f; color: #dbeafe; border-bottom-color: #23415f; }
+
+/* ---------- UI-08: the document beside its fields, decided without scrolling the page ----------
+   One border level: the pane is a surface, its rows are separated by hairlines. */
+.app-shell .content:has(.review-screen) { animation: none; }
+.review-screen { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.review-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.review-header-main { min-width: 0; flex: 1 1 260px; }
+.app-shell .review-screen .review-header h1 { margin: 0; overflow: hidden; font-size: var(--text-xl); line-height: 1.3; letter-spacing: normal; white-space: nowrap; text-overflow: ellipsis; }
+.review-header-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+.app-shell .review-screen .review-toolbar { display: flex; flex-wrap: wrap; gap: 4px; width: auto; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--color-line); border-radius: 0; background: none; box-shadow: none; }
+.app-shell .review-screen .review-toolbar button { flex: 0 0 auto; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--color-ink-muted); }
+.app-shell .review-screen .review-toolbar button:hover { color: var(--color-ink); }
+.app-shell .content .review-screen .review-toolbar button.active { border-bottom-color: var(--color-brand); background: none; color: var(--color-brand); }
+
+.review-split { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 16px; flex: 1; min-height: 0; }
+.review-tab-panel { flex: 1; min-width: 0; min-height: 0; }
+.review-doc { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.review-doc > * { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; margin: 0; }
+.review-doc .image-viewer-stage { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.review-doc .image-viewer-viewport { flex: 1; height: auto; min-height: 0; max-height: none; overflow: auto; }
+.review-doc iframe { flex: 1; width: 100%; min-height: 0; height: 100%; }
+.review-doc .doc-viewer-toolbar { flex: none; gap: 8px; padding: 6px 12px; }
+.app-shell .review-doc .doc-viewer-toolbar .image-viewer-controls { position: static; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.app-shell .content .review-doc .doc-viewer-toolbar output { color: var(--color-ink); }
+.app-shell .content .review-doc .doc-viewer-toolbar { border-bottom: 1px solid var(--color-line); background: var(--color-surface); }
+.app-shell .content .review-doc .doc-viewer-toolbar a { color: var(--color-brand); }
+/* The highlight must never hide the printed text it points at (dark theme painted the button solid). */
+.app-shell .content .review-page button.review-evidence-box { background: rgb(60 146 247 / 8%); }
+.app-shell .content .review-page button.review-evidence-box.is-selected { background: rgb(251 191 36 / 22%); }
+.app-shell .content .review-screen :is(.review-form-title-row small, .review-key-hint) { color: var(--color-ink-muted); }
+.review-doc .review-source-caption { flex: none; }
+.review-doc > .review-source-error { align-items: center; justify-content: center; gap: 8px; padding: 32px 24px; border: 1px solid var(--color-line); border-radius: var(--radius-container); background: var(--color-surface-inset); text-align: center; }
+.review-source-error svg { color: var(--color-warn); }
+
+.review-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--radius-container); background: var(--color-surface); overflow-wrap: anywhere; }
+.review-pane-scroll { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; padding: 8px 12px 16px; overflow-y: auto; overscroll-behavior: contain; }
+.review-pane-scroll > * { flex-shrink: 0; margin: 0; }
+.review-pane-head { display: grid; gap: 8px; }
+.review-pane-head .review-status-strip, .review-pane-head .review-filter-bar { margin: 0; }
+.app-shell .review-screen .review-status-part { display: inline-flex; align-items: center; gap: 4px; }
+.review-fraud-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-control); background: var(--color-warn-bg); color: var(--color-warn); font-size: var(--text-sm); }
+.review-related p { margin: 0; font-size: var(--text-sm); }
+.app-shell .review-screen :is(.review-spot-check, .review-all-read, .review-risk-note) { margin: 0; }
+.app-shell .review-screen .review-spot-check { border-left-width: 1px; }
+
+/* Field rows: label, value, state, source. A row that needs a person opens its extras underneath. */
+.app-shell .review-screen .shoebox-fields { display: block; margin: 0; padding: 0; }
+.app-shell .content .review-screen .shoebox-field { display: grid; grid-template-columns: 6.75rem minmax(0, 1fr) 6.75rem 4.75rem; align-items: center; gap: 4px 8px; min-height: 40px; padding: 4px; border: 0; border-bottom: 1px solid var(--color-line); border-radius: 0; background: transparent; box-shadow: none; }
+.app-shell .content .review-screen .shoebox-field:is(.is-located, :focus-within) { background: color-mix(in srgb, var(--color-brand) 8%, transparent); }
+.review-screen .shoebox-field-heading { display: contents; }
+.app-shell .review-screen .shoebox-field .shoebox-label { grid-area: 1 / 1; margin: 0; font-size: var(--text-sm); }
+.app-shell .review-screen .shoebox-field > input { grid-area: 1 / 2; min-height: 32px; padding: 4px 8px; font-size: var(--text-base); }
+.review-screen .shoebox-field > input.is-money { text-align: right; font-variant-numeric: tabular-nums; }
+.app-shell .review-screen .shoebox-field-state { grid-area: 1 / 3; display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; font-size: var(--text-xs); line-height: 1.3; white-space: nowrap; }
+.app-shell .review-screen .shoebox-field-state.is-changed { white-space: normal; }
+.review-screen .shoebox-field-state svg { flex: none; }
+.app-shell .review-screen .shoebox-field-state.is-changed { color: var(--color-ink-muted); }
+.review-screen .shoebox-field-actions { grid-area: 1 / 4; justify-self: end; justify-content: flex-end; text-align: right; }
+.app-shell .review-screen .shoebox-field-actions button { min-height: 28px; font-size: var(--text-xs); }
+.review-screen .shoebox-field > :not(input, datalist, .shoebox-field-heading, .shoebox-field-state) { grid-column: 1 / -1; }
+.app-shell .review-screen .shoebox-field > :is(.btn, .review-ask-ai) { justify-self: start; }
+.app-shell .review-screen .shoebox-field > .btn { min-height: 30px; padding-block: 4px; }
+.app-shell .review-screen .shoebox-field-candidates.is-suggestion { color: var(--color-ai); }
+
+/* The other sections of the pane: no box inside it. */
+.app-shell .content .review-screen :is(.shoebox-lines, .review-field-group, .account-suggestion, .review-posting-preview, .review-add-missing) { margin: 0; padding-inline: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.app-shell .content .review-screen :is(.shoebox-lines, .review-field-group) { border-top: 1px solid var(--color-line); }
+.app-shell .content .review-screen .review-field-group > summary { margin: 0; padding: 10px 0; border: 0; background: none; }
+.app-shell .content .review-screen .review-field-group > .shoebox-fields { padding: 0; }
+.app-shell .content .review-screen .account-suggestion { padding: 10px; border-radius: var(--radius-control); background: var(--color-ai-bg); }
+.app-shell .content .review-screen .review-second-reading { border: 0; background: var(--color-ai-bg); }
+.app-shell .review-screen summary { min-height: 24px; }
+/* A message must not cover the decision buttons at the bottom. */
+.app-shell .review-screen .toast { top: 84px; bottom: auto; }
+.review-note textarea { width: 100%; min-height: 58px; resize: vertical; }
+
+/* The action bar: what blocks, then the decision. */
+.app-shell .review-screen .review-action-bar { display: grid; gap: 8px; flex: none; margin: 0; padding: 10px 12px; border-top: 1px solid var(--color-line-strong); background: var(--color-surface); }
+.review-action-bar p { margin: 0; }
+.review-action-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.app-shell .review-screen .review-action-row .review-action-buttons { flex: 0 1 auto; margin-left: auto; }
+.review-locked-line { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
+.review-blocker-line { display: flex; align-items: flex-start; gap: 8px; max-height: 30dvh; overflow-y: auto; padding: 8px 10px; border-radius: var(--radius-control); background: var(--color-danger-bg); color: var(--color-ink); font-size: var(--text-sm); }
+.review-blocker-line > svg { flex: none; margin-top: 2px; color: var(--color-danger); }
+.review-blocker-line ul { display: grid; gap: 4px; flex: 1; margin: 0; padding: 0; list-style: none; }
+.review-blocker-line > button { flex: none; }
+
+@media (min-width: 1101px) {
+  /* The page is exactly one screen: no minimum height, and the page footer gives its room to the two panes. */
+  .app-shell .content:has(.review-screen) { min-height: 0; padding: 14px 24px; }
+  .app-shell .content:has(.review-screen) > .main-footer { display: none; }
+  .review-screen { height: calc(100dvh - 96px); }
+  .review-tab-panel { overflow-y: auto; }
+}
+@media (max-width: 1100px) {
+  .review-split { grid-template-columns: minmax(0, 1fr); }
+  .review-doc { height: 52dvh; }
+  .review-pane-scroll { overflow: visible; }
+  .app-shell .review-screen .review-action-bar { position: sticky; bottom: 0; z-index: 5; }
+}
+@media (max-width: 760px) {
+  .review-split { display: block; }
+  .review-doc.is-dialog { height: 70dvh; }
+  .review-pane { display: block; }
+  .review-pane-scroll { padding: 8px 4px 180px; }
+  .app-shell .review-screen .review-header h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-lg); white-space: normal; }
+  .app-shell .review-screen .review-queue-nav { width: auto; margin-left: auto; }
+  .app-shell .review-screen .review-toolbar { flex-wrap: nowrap; overflow-x: auto; }
+  .app-shell .review-screen .review-toolbar button { padding: 8px; white-space: nowrap; }
+  .review-blocker-detail { display: none; }
+  .review-action-bar .review-save-state.is-saved { display: none; }
+  .app-shell .content .review-screen .review-action-buttons { display: flex; flex: 1 1 100%; flex-wrap: wrap; justify-content: stretch; gap: 8px; }
+  .app-shell .content .review-screen .review-action-buttons > * { flex: 1 1 0; }
+  .app-shell .content .review-screen .review-action-buttons .btn { width: 100%; }
+  .app-shell .content .review-screen .review-action-buttons > .review-main-action { order: 1; flex-basis: 100%; }
+  .app-shell .review-screen .review-action-bar { position: fixed; inset: auto 0 0 0; z-index: 30; box-shadow: var(--shadow-overlay); }
+  .app-shell .content .review-screen .shoebox-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-shell .review-screen .shoebox-field > input { grid-area: 2 / 1 / 3 / -1; min-height: 44px; }
+  .app-shell .review-screen .shoebox-field-state { grid-area: 3 / 1 / 4 / -1; justify-self: start; }
+  .review-screen .shoebox-field-actions { grid-area: 1 / 2; }
+  .review-blocker-line { max-height: 22dvh; }
+}
 } /* end @layer legacy */
