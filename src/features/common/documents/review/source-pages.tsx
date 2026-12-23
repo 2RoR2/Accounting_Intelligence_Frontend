@@ -138,13 +138,16 @@ export function ReviewSource({ documentId, name, mimeType, extraction, fields, s
   const missing = imageFailed || (format === "pdf" && pdf.state === "missing") || (format === "other" && other === "missing");
   const fallback = (format === "other" && other === "ok") || (format === "pdf" && pdf.state === "failed");
 
-  // Bring the selected field's first box into view inside the viewer only (the page itself does not scroll).
+  // Bring the selected field's first box into view inside the viewer only (the page itself does not scroll). With no
+  // box, its stored page comes to the top instead; with no stored page either, nothing moves.
   useEffect(() => {
     const element = viewport.current;
     const box = element?.querySelector<HTMLElement>(".review-evidence-box.is-selected");
-    if (!element || !box) return;
-    const outer = element.getBoundingClientRect(), inner = box.getBoundingClientRect();
-    element.scrollBy({ top: inner.top - outer.top - outer.height / 3, left: inner.left - outer.left - outer.width / 4, behavior: "smooth" });
+    const stored = selected?.evidence.find(item => typeof item.page === "number")?.page;
+    const target = box ?? (stored === undefined ? null : element?.querySelector<HTMLElement>(`.review-page[data-page="${stored}"]`));
+    if (!element || !target) return;
+    const outer = element.getBoundingClientRect(), inner = target.getBoundingClientRect();
+    element.scrollBy({ top: inner.top - outer.top - (box ? outer.height / 3 : 0), left: inner.left - outer.left - (box ? outer.width / 4 : 0), behavior: "smooth" });
   }, [selected, pages.length, zoom]);
 
   if (missing) return <div className="review-source review-source-error" role="alert">

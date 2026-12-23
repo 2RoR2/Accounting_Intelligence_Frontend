@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { placeText, readFields } from "../src/components/common/documents/source-link";
+import { evidenceCaption } from "../src/features/common/documents/review/review-logic";
 import type { Extraction } from "../src/types";
 
 const box = { l: 1, t: 2, r: 30, b: 12, coord_origin: "TOPLEFT" };
@@ -46,4 +47,19 @@ test("the line says the page, and says when the place or the page is not stored"
 
 test("a box without a page is not a stored place", () => {
   assert.equal(placeText([{ bbox: box }], []), "Page not recorded");
+});
+
+const whole = { page: 1, bbox: box, bbox_scope: "source_block", text: "Total 1,240.00" };
+const note = "The outline covers the whole block of text, not only this value.";
+
+test("an outline around a whole block says so, once, and only when it is drawn", () => {
+  const said = evidenceCaption({ label: "Total", evidence: [whole, whole] }, true);
+  assert.equal(said.split(note).length, 2);
+  assert.ok(!evidenceCaption({ label: "Total", evidence: [whole] }, false).includes(note));
+  assert.ok(!evidenceCaption({ label: "Total", evidence: [{ ...whole, bbox_scope: "source_line" }] }, true).includes(note));
+});
+
+test("the block note is said for a corrected field too", () => {
+  const correction = { byName: "A reviewer", at: null };
+  assert.ok(evidenceCaption({ label: "Total", evidence: [whole], correction }, true).includes(note));
 });

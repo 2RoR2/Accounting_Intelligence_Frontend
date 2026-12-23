@@ -264,11 +264,13 @@ export function evidenceCaption(selected: { label: string; evidence: SourceEvide
   if (!selected) return "Select a field to see where it was read.";
   const first = selected.evidence[0];
   const who = correctionBy(selected.correction);
+  const block = placeShown && selected.evidence.some((item) => item.bbox && item.bbox_scope === "source_block")
+    ? " The outline covers the whole block of text, not only this value." : "";
   if (who && !first) return `${selected.label}: typed by ${who}. It was not read from the document.`;
-  if (who) return `${selected.label}: corrected by ${who}. The reading was ${first.page != null ? `on page ${first.page}` : "on the document"}${first.text ? `, "${first.text}"` : ""}.`;
+  if (who) return `${selected.label}: corrected by ${who}. The reading was ${first.page != null ? `on page ${first.page}` : "on the document"}${first.text ? `, "${first.text}"` : ""}.` + block;
   if (!first) return `${selected.label}: where it was read is not recorded.`;
   const where = first.page != null ? `read on page ${first.page}` : "read on the document (page not recorded)";
-  return `${selected.label}: ${where}${first.text ? `, "${first.text}"` : ""}.` + (placeShown ? "" : " Its place on the page is not recorded.");
+  return `${selected.label}: ${where}${first.text ? `, "${first.text}"` : ""}.` + (placeShown ? block : " Its place on the page is not recorded.");
 }
 
 /* ---------- Next document in the same lane ---------- */
