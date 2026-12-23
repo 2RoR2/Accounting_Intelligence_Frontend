@@ -22,8 +22,11 @@ const WORK_IDS: TileId[] = ["toReview", "needsFixing", "readyToApprove", "waitin
   "paymentsToPost"];
 const MONEY_IDS: TileId[] = ["billsDueSoon", "billsOverdue", "invoicesOverdue"];
 
-/** `agentRows`: the lines the agents add to the list (FE-02), so that the count agrees with what is listed. */
-export function dashboardView(summary: HomeSummary, role: TodayRole, agentRows = 0): DashboardView {
+/** What the agents add to the list (FE-02): the lines with work, and whether that is all of it. */
+export interface AgentWork { waiting: number; loading?: boolean; unknown?: boolean }
+
+/** `agents` keeps the count in step with what is listed, and "nothing" unsaid until the agents' lists are read. */
+export function dashboardView(summary: HomeSummary, role: TodayRole, agents: AgentWork = { waiting: 0 }): DashboardView {
   const tiles = todayTiles(summary, role);
   const byId = new Map(tiles.map((tile) => [tile.id, tile]));
   const pick = (ids: TileId[]) => ids.map((id) => byId.get(id)).filter((tile): tile is TodayTileView => !!tile);
@@ -31,12 +34,12 @@ export function dashboardView(summary: HomeSummary, role: TodayRole, agentRows =
   const attention = pick(WORK_IDS).filter((tile) => tile.tone !== "clear");
   const overdueTiles = pick(["billsOverdue", "invoicesOverdue"]);
   const things = attention.filter((tile) => tile.tone !== "unavailable").length
-    + overdueTiles.filter((tile) => tile.tone === "attention").length + agentRows;
-  const unknown = [...attention, ...overdueTiles].some((tile) => tile.tone === "unavailable");
-  const allClear = things === 0 && !unknown;
+    + overdueTiles.filter((tile) => tile.tone === "attention").length + agents.waiting;
+  const unknown = !!agents.unknown || [...attention, ...overdueTiles].some((tile) => tile.tone === "unavailable");
+  const allClear = things === 0 && !unknown && !agents.loading;
   const needs = `${things} ${things === 1 ? "thing needs" : "things need"} you today`;
   const headline = allClear ? "Nothing needs you today"
-    : things === 0 ? "Some figures are not available yet"
+    : things === 0 ? (unknown ? "Some figures are not available yet" : "Checking what needs you today")
       : unknown ? `${needs} · some figures are not available yet` : needs;
   return { attention, money: pick(MONEY_IDS), headline, allClear };
 }

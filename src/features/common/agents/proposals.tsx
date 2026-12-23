@@ -7,20 +7,21 @@ import type { Document, User } from "@/types";
 import { DataTable, EmptyState, ErrorState, Field, LoadingState, Modal, Money, Panel, type Column } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { useReviewTimer } from "@/features/common/reports/use-review-timer";
-import { getAgentAction, getAgentActions, type AgentAction, type AgentActionDetail } from "@/lib/api/agents.service";
+import { AGENT_ACTIONS_LIMIT, getAgentAction, getAgentActions, type AgentAction, type AgentActionDetail } from "@/lib/api/agents.service";
 import { approveAgentAction, REASON_MAX, rejectAgentAction } from "@/lib/api/agent-supervision.service";
 import { getDocuments } from "@/lib/api/document.service";
+import { documentDisplayName } from "@/lib/document-display-name";
 import { formatDate } from "@/lib/format";
 import { proposerName, reasonText, words } from "./agent-words";
 import { EvidenceSplit, JournalTable, loadEvidence, partyName, postedLines, type Evidence } from "./evidence-pane";
 import {
-  approvalBlock, approvedOutcome, bankFacts, canApprove, cannotDecideText, checkText, failureOutcome, isCleanBill,
+  approvalBlock, approvedOutcome, bankFacts, canApprove, cannotDecideText, checkText, failureOutcome, invoiceNumber, isCleanBill,
   fieldText, notAutomaticReasons, proposalChecks, proposalDocumentId, proposalJournalId, proposalNote, proposedJournal,
   recordedOutcome, verifiedFields, type Outcome,
 } from "./supervision-logic";
 
-/** FE-02: the open proposals, read once for both lists and their counts. */
-export interface Proposals { actions: AgentAction[]; documents: Map<string, Document> }
+/** FE-02: the open proposals, read once for both lists and their counts. `full`: the server had more than it gave. */
+export interface Proposals { actions: AgentAction[]; documents: Map<string, Document>; full: boolean }
 export async function loadProposals(user: User): Promise<Proposals> {
   // An approved proposal that never finished is still open: approving it again finishes it.
   const [pending, approved, documents] = await Promise.all([
@@ -30,6 +31,7 @@ export async function loadProposals(user: User): Promise<Proposals> {
   return {
     actions: [...pending, ...approved.filter((action) => !pending.some(({ id }) => id === action.id))],
     documents: new Map(documents.map((doc) => [doc.id, doc])),
+    full: [pending, approved].some((list) => list.length >= AGENT_ACTIONS_LIMIT),
   };
 }
 
@@ -87,9 +89,11 @@ export function ProposalsTab({ user, kind, proposals, items, onChanged }: {
   const { documents } = proposals;
   // What a cell shows is worked out here, in the row: the shared table keeps the first render functions it was given.
   const rows = items.map((action) => {
-    const title = titleOf(action, documents);
-    return { action, title, detail: action.status === "approved" ? "Approved, not finished" : bankFacts(action)[0]?.[1] ?? (title === action.description ? null : action.description),
-      total: proposedJournal(action)?.debit ?? documents.get(proposalDocumentId(action) ?? "")?.totalAmount };
+    const title = titleOf(action, documents), doc = documents.get(proposalDocumentId(action) ?? "");
+    return { action, title, detail: action.status === "approved" ? "Approved, not finished"
+      : isCleanBill(action) ? doc ? invoiceNumber(documentDisplayName(doc, doc.name)) : null
+        : bankFacts(action)[0]?.[1] ?? (title === action.description ? null : action.description),
+      total: proposedJournal(action)?.debit ?? doc?.totalAmount };
   });
   const columns: Column<(typeof rows)[number]>[] = [
     { label: kind === "approve" ? "Supplier" : "Proposal", sortValue: ({ title }) => title, render: ({ title, detail }) => (
@@ -106,6 +110,7 @@ export function ProposalsTab({ user, kind, proposals, items, onChanged }: {
   ];
   return <>
     {noticeLine}
+    {proposals.full && <p className="agents-notice" role="note">Only the newest {AGENT_ACTIONS_LIMIT} proposals are read. Older ones show here as these are decided.</p>}
     <Panel title={kind === "approve" ? "To approve" : "Needs you"}
       subtitle={kind === "approve"
         ? "Clean bills the Bills agent has checked. A local admin approves and posts each one, with the page and the journal in view."

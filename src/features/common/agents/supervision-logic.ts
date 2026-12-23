@@ -1,6 +1,6 @@
 import { amountInCents, decimalAmount } from "@/features/common/erp/document-logic";
 import { ApiError } from "@/lib/api/client";
-import { isShadowRecord, type AgentAction, type AgentActionStatus } from "@/lib/api/agents.service";
+import { AGENT_ACTIONS_LIMIT, isShadowRecord, type AgentAction, type AgentActionStatus } from "@/lib/api/agents.service";
 import {
   AGENT_STOP_PREFIX, COMPANY_STOP_KEY,
   type AgentPolicy, type BatchEntry, type BatchList, type BatchView, type DecisionAnswer, type LaneFigures, type PolicyLane,
@@ -103,6 +103,16 @@ export const isCleanBill = (action: Pick<AgentAction, "action">) => action.actio
 export function splitProposals(actions: AgentAction[]) {
   const open = actions.filter((action) => !isShadowRecord(action) && (action.status === "pending" || action.status === "approved"));
   return { approve: open.filter(isCleanBill), needs: open.filter((action) => !isCleanBill(action)) };
+}
+
+/**
+ * The invoice number for a list, from the name the server files a document under: date_contact_type_number (backend
+ * services/naming.py). No list answer carries the number by itself. Any other name is shown as it is; no number, none.
+ */
+export function invoiceNumber(name: string | null | undefined): string | null {
+  const plain = name?.trim().replace(/\.[a-z0-9]{1,6}$/i, "");
+  const number = plain && (/^\d{4}-\d{2}-\d{2}_[^_]+_[^_]+_(.+)$/.exec(plain)?.[1] ?? plain);
+  return number && number !== "NONUMBER" ? number : null;
 }
 
 export interface JournalLine { accountId: string; code: string; name: string | null; debit: string; credit: string }
@@ -257,18 +267,36 @@ export const daysWithoutBatch = (days: string[], items: { date: string }[]) => d
 
 // ------------------------------------------------------------------------------------------------ what waits, elsewhere
 
-export interface AgentAttentionRow { tab: "needs" | "approve" | "batch"; count: number; title: string; detail: string }
-/** The rows for the dashboard and the AI Inbox: only what this person can decide, and no row at nothing. */
-export function attentionRows(actions: AgentAction[], batches: BatchList | null): AgentAttentionRow[] {
-  const { approve, needs } = splitProposals(actions.filter((action) => action.canDecide));
+/** A count of a list the server cut at its limit is "at least": "200+". */
+export const countText = (count: number, full: boolean) => `${count}${full ? "+" : ""}`;
+
+export interface AgentAttentionRow { tab: "needs" | "approve" | "batch"; count: string; title: string; detail: string }
+/** `unknown`: a read failed or was cut short, so no rows does not mean that nothing waits. */
+export interface AgentAttentionState { rows: AgentAttentionRow[]; waiting: number; loading: boolean; unknown: boolean }
+export const ATTENTION_LOADING: AgentAttentionState = { rows: [], waiting: 0, loading: true, unknown: false };
+
+/**
+ * The rows for the dashboard and the AI Inbox: only what this person can decide, and no row at nothing. A list that
+ * could not be read (null) is a row of its own, as a failed figure is on the dashboard, and is not counted as work.
+ */
+export function agentAttention(actions: AgentAction[] | null, batches: BatchList | null): AgentAttentionState {
+  const { approve, needs } = splitProposals((actions ?? []).filter((action) => action.canDecide));
   const open = batches?.items.filter((item) => item.status === "open") ?? [];
-  const rows: AgentAttentionRow[] = [
-    { tab: "approve", count: approve.length, title: approve.length === 1 ? "clean bill to approve" : "clean bills to approve", detail: "Checked by the Bills agent. You approve and post each one" },
-    { tab: "needs", count: needs.length, title: needs.length === 1 ? "agent proposal needs you" : "agent proposals need you", detail: "An agent could not decide these by itself" },
-    { tab: "batch", count: open.length, title: open.length === 1 ? "daily batch to review" : "daily batches to review",
+  const full = (actions?.length ?? 0) >= AGENT_ACTIONS_LIMIT;
+  const work = [
+    { tab: "approve" as const, count: approve.length, title: approve.length === 1 ? "clean bill to approve" : "clean bills to approve", detail: "Checked by the Bills agent. You approve and post each one" },
+    { tab: "needs" as const, count: needs.length, title: needs.length === 1 ? "agent proposal needs you" : "agent proposals need you", detail: "An agent could not decide these by itself" },
+    { tab: "batch" as const, count: open.length, title: open.length === 1 ? "daily batch to review" : "daily batches to review",
       detail: batches?.overdue ? "Overdue: the lanes checked afterwards have stopped" : "What the agents did by themselves" },
   ];
-  return rows.filter((row) => row.count > 0);
+  const rows: AgentAttentionRow[] = work.filter((row) => row.count > 0).map((row) => ({ ...row, count: countText(row.count, full && row.tab !== "batch") }));
+  const waiting = rows.length;
+  const missing = (tab: AgentAttentionRow["tab"], title: string, detail: string) => rows.push({ tab, count: "—", title, detail });
+  if (!actions) missing("needs", "agent proposals could not be loaded", "There may be some for you to decide. Open the list to try again");
+  // The server gives the newest 200. When none of those is for this person, an older one still may be.
+  else if (full && !approve.length && !needs.length) missing("needs", "not every proposal was checked", "The list is full, so an older one may be for you to decide");
+  if (!batches) missing("batch", "daily batches could not be loaded", "One may be waiting for your review. Open the list to try again");
+  return { rows, waiting, loading: false, unknown: rows.length > waiting };
 }
 
 // ------------------------------------------------------------------------------------------------ lanes and stops

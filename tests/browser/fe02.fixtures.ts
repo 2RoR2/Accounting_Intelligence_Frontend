@@ -5,7 +5,7 @@
  */
 type Json = Record<string, unknown>;
 export type Call = { method: string; path: string; body: Json | null };
-export type Reply = { status?: number; json?: unknown; abort?: boolean };
+export type Reply = { status?: number; json?: unknown; abort?: boolean; after?: Promise<void> };
 
 const docId = (n: number) => `33333333-3333-4333-8333-3333333333${String(n).padStart(2, "0")}`;
 const actionId = (n: number) => `aaaaaaaa-0000-4000-8000-0000000002${String(n).padStart(2, "0")}`;

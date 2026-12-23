@@ -24,6 +24,10 @@ import { formatDateTime, formatMoney } from "@/lib/format";
 type Props = { user: User; policy: AgentPolicy; onChanged: () => Promise<void>; onMessage: (message: string) => void };
 const MODES: Record<LaneMode, string> = { off: "Off", shadow: "Shadow", live: "Live" };
 
+/** The mode, and what it means now; "Off: people do this work" already names its mode. */
+const LaneModeText = ({ lane }: { lane: { mode: LaneMode; state: string } }) =>
+  lane.state.startsWith(MODES[lane.mode]) ? <>{lane.state}</> : <>{MODES[lane.mode]}<span className="agents-muted">{lane.state}</span></>;
+
 export function AutomationSettings({ onStop, ...props }: Props & { onStop: (request: StopRequest) => void }) {
   const { user, policy } = props;
   const admin = user.role === "LOCAL_ADMIN";
@@ -33,8 +37,11 @@ export function AutomationSettings({ onStop, ...props }: Props & { onStop: (requ
   // Worked out in the row: the shared table keeps the first render functions it was given.
   const rows = policy.lanes.map((lane) => ({ ...lane, state: laneState(lane, policy), evidence: evidenceText(lane, report), lane }));
   const columns: Column<(typeof rows)[number]>[] = [
-    { label: "Lane", render: (lane) => <div className="agents-proposal"><strong>{laneName(lane.name)}</strong><span className="agents-muted">{tierLabel(lane.tier)}</span></div> },
-    { label: "Mode", render: (lane) => <span className="agents-name">{MODES[lane.mode]}<span className="agents-muted">{lane.state}</span></span> },
+    { label: "Lane", render: (lane) => <div className="agents-proposal"><strong>{laneName(lane.name)}</strong>
+      {/* A phone shows this column and the buttons, so the mode sits here and its own column is left out (agents.css). */}
+      <span className="agents-lane-mode"><LaneModeText lane={lane} /></span>
+      <span className="agents-muted">{tierLabel(lane.tier)}</span></div> },
+    { label: "Mode", render: (lane) => <span className="agents-name"><LaneModeText lane={lane} /></span> },
     { label: "Limit", align: "left", render: (lane) => laneLimitText(lane.figures) },
     { label: "Checked", render: (lane) => laneSampleText(lane) },
     { label: "Evidence", render: (lane) => <span className="agents-name">{lane.evidence}</span> },
@@ -46,7 +53,7 @@ export function AutomationSettings({ onStop, ...props }: Props & { onStop: (requ
   return <>
     {!admin && <p className="agents-notice" role="note">You can pause. A local admin resumes and changes these settings.</p>}
     <Panel title="Lanes" subtitle="A lane is one kind of work an agent may do by itself. Every lane starts off.">
-      <DataTable rows={rows} rowKey={(lane) => lane.name} columns={columns} pageSizes={[25]} emptyMessage="No lane is installed." />
+      <div className="agents-lanes"><DataTable rows={rows} rowKey={(lane) => lane.name} columns={columns} pageSizes={[25]} emptyMessage="No lane is installed." /></div>
       {paused.length > 0 && <div className="panel-body">
         <h3 className="agents-subhead">Paused now</h3>
         <ul className="agents-items">{paused.map((stop) => {

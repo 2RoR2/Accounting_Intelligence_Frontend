@@ -11,7 +11,7 @@ import { DailyBatchTab } from "./daily-batch";
 import { PauseButton, StopDialog, StopNotice, type StopRequest } from "./pause-control";
 import { loadProposals, ProposalsTab } from "./proposals";
 import { ShadowReportTab } from "./shadow-report-tab";
-import { splitProposals } from "./supervision-logic";
+import { countText, splitProposals } from "./supervision-logic";
 import { TierMapTab } from "./tier-map-tab";
 // Styles: ./agents.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
@@ -29,6 +29,8 @@ export const AGENT_TABS = [
   ["tiers", "Tier map"],
   ["settings", "Settings"],
 ] as const;
+/** The space kept beside the chosen tab when the bar scrolls to it. */
+const TAB_EDGE = 16;
 export type AgentTab = (typeof AGENT_TABS)[number][0];
 
 export const agentTabFrom = (value: string | null | undefined): AgentTab =>
@@ -47,10 +49,24 @@ export function AgentsPage({ user }: { user: User }) {
   const { needs, approve } = splitProposals(proposals.data?.actions ?? []);
   const openBatches = batches.data?.items.filter((item) => item.status === "open").length;
   const counts: Partial<Record<AgentTab, number>> = proposals.data ? { needs: needs.length, approve: approve.length, batch: openBatches } : { batch: openBatches };
+  const full = (key: AgentTab) => key !== "batch" && !!proposals.data?.full;
 
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  // On a phone the tab bar scrolls: the chosen tab stays in view.
-  useEffect(() => { buttons.current[AGENT_TABS.findIndex(([key]) => key === tab)]?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab]);
+  const bar = useRef<HTMLDivElement>(null);
+  // On a phone the tab bar scrolls: the chosen tab stays in view, also when a count that loads later widens the tabs
+  // before it. Only the bar moves, never the page.
+  useEffect(() => {
+    const strip = bar.current, chosen = buttons.current[AGENT_TABS.findIndex(([key]) => key === tab)];
+    if (!strip || !chosen) return;
+    const show = () => {
+      const outer = strip.getBoundingClientRect(), inner = chosen.getBoundingClientRect();
+      if (inner.left < outer.left) strip.scrollLeft += inner.left - outer.left - TAB_EDGE;
+      else if (inner.right > outer.right) strip.scrollLeft += inner.right - outer.right + TAB_EDGE;
+    };
+    const watcher = new ResizeObserver(show);
+    [strip, ...buttons.current].forEach((element) => { if (element) watcher.observe(element); });
+    return () => watcher.disconnect();
+  }, [tab]);
   const choose = (key: AgentTab) => router.replace(key === "needs" ? pathname : `${pathname}?tab=${key}`, { scroll: false });
   // Arrow keys, Home and End move between the tabs, as a tab list does.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -73,12 +89,12 @@ export function AgentsPage({ user }: { user: User }) {
       {policy.data && <StopNotice policy={policy.data} user={user} onRequest={setRequest} />}
       {!policy.data && policy.error && tab !== "settings" && <p className="agents-problem agents-row" role="alert">
         <span>The stop switch could not be loaded.</span><button type="button" className="btn small" onClick={() => void policy.refresh()}>Try again</button></p>}
-      <div className="workspace-tabs agents-tabs" role="tablist" aria-label="Agents" onKeyDown={onKeyDown}>
+      <div ref={bar} className="workspace-tabs agents-tabs" role="tablist" aria-label="Agents" onKeyDown={onKeyDown}>
         {AGENT_TABS.map(([key, label], index) => (
           <button key={key} ref={(node) => { buttons.current[index] = node; }} type="button" role="tab"
             id={`agents-tab-${key}`} aria-controls={`agents-panel-${key}`} aria-selected={tab === key}
             tabIndex={tab === key ? 0 : -1} className={tab === key ? "active" : ""} onClick={() => choose(key)}>
-            {label}{counts[key] ? ` (${counts[key]})` : ""}
+            {label}{counts[key] ? ` (${countText(counts[key], full(key))})` : ""}
           </button>
         ))}
       </div>

@@ -36,6 +36,7 @@ const actions = (role?: "LOCAL_ADMIN" | "ACCOUNTANT") => read<{ items: AgentActi
 const clean = () => actions().find((action) => action.id === APPROVE.first)!;
 const policy = () => normalisePolicy(read<AgentPolicy>("/api/agents/policy"));
 const batch = () => read<BatchView>(`/api/agents/batches/${BATCH_ID}`);
+const counted = (list: AgentAction[], batches: Parameters<typeof rules.agentAttention>[1]) => rules.agentAttention(list, batches).rows.map(({ tab, count }) => [tab, count]);
 const lane = (name: string): PolicyLane => policy().lanes.find((item) => item.name === name)!;
 
 test("each decision goes to its own route once, and a lost or failed write is never repeated by the client", async () => {
@@ -113,9 +114,36 @@ test("a batch runs from item to item, wraps round and ends; the oldest open day 
 
 test("the attention rows count only what this person can decide, and nothing waiting is no row", () => {
   const batches = normaliseBatchList(read("/api/agents/batches"));
-  assert.deepEqual(rules.attentionRows(actions(), batches).map(({ tab, count }) => [tab, count]), [["approve", 3], ["needs", 2], ["batch", 1]]);
-  assert.deepEqual(rules.attentionRows(actions("ACCOUNTANT"), batches).map(({ tab, count }) => [tab, count]), [["needs", 1], ["batch", 1]]);
-  assert.deepEqual(rules.attentionRows([], null), []);
+  assert.deepEqual(counted(actions(), batches), [["approve", "3"], ["needs", "2"], ["batch", "1"]]);
+  assert.deepEqual(counted(actions("ACCOUNTANT"), batches), [["needs", "1"], ["batch", "1"]]);
+  assert.deepEqual(rules.agentAttention([], { ...batches, items: [] }), { rows: [], waiting: 0, loading: false, unknown: false });
+});
+
+test("a list that could not be read is a row of its own, not counted as work and never read as nothing", () => {
+  const batches = normaliseBatchList(read("/api/agents/batches"));
+  const noActions = rules.agentAttention(null, { ...batches, items: [] });
+  assert.deepEqual([noActions.waiting, noActions.unknown, noActions.rows.map(({ count, title }) => [count, title])], [0, true, [["—", "agent proposals could not be loaded"]]]);
+  const noBatches = rules.agentAttention(actions(), null);
+  assert.deepEqual([noBatches.waiting, noBatches.unknown, noBatches.rows.at(-1)!.title], [2, true, "daily batches could not be loaded"]);
+  const neither = rules.agentAttention(null, null);
+  assert.deepEqual([neither.waiting, neither.unknown, neither.rows.map(({ tab }) => tab)], [0, true, ["needs", "batch"]]);
+  assert.deepEqual([rules.ATTENTION_LOADING.loading, rules.ATTENTION_LOADING.rows], [true, []]);
+});
+
+test("a full list says at least, and does not hide that an older proposal may wait", () => {
+  const batches = normaliseBatchList(read("/api/agents/batches"));
+  const many = Array.from({ length: 200 }, () => clean());
+  assert.deepEqual(counted(many, batches), [["approve", "200+"], ["batch", "1"]]);
+  assert.deepEqual(counted(many.slice(1), batches)[0], ["approve", "199"]);
+  const notMine = rules.agentAttention(many.map((action) => ({ ...action, canDecide: false })), { ...batches, items: [] });
+  assert.deepEqual([notMine.waiting, notMine.unknown, notMine.rows[0].title], [0, true, "not every proposal was checked"]);
+});
+
+test("the invoice number is read from the name the server files a bill under", () => {
+  assert.equal(rules.invoiceNumber("2026-11-15_ES_INV_ES-INV-26-1187.pdf"), "ES-INV-26-1187");
+  assert.equal(rules.invoiceNumber("0000-00-00_NOCONTACT_BILL_NONUMBER.pdf"), null);
+  assert.equal(rules.invoiceNumber("DL-7734.pdf"), "DL-7734");
+  assert.equal(rules.invoiceNumber(" "), null);
 });
 
 test("a stop and a resume carry the reason to the right address", async () => {

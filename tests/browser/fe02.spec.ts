@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { fakeBackend } from "./ui06-fake-backend";
-import { USERS } from "./ui-baseline.fixtures";
+import { answer, USERS } from "./ui-baseline.fixtures";
 import { AgentServer, APPROVE, BATCH_ID, NEEDS, type Reply } from "./fe02.fixtures";
 
 test.skip(!process.env.FE02_OWN_CONFIG, "run with: npx playwright test -c tests/browser/fe02.config.ts");
@@ -15,6 +15,9 @@ test.skip(!process.env.FE02_OWN_CONFIG, "run with: npx playwright test -c tests/
 const AREA = { ACCOUNTANT: "workspace", LOCAL_ADMIN: "company" } as const;
 type Role = keyof typeof AREA;
 type Override = (method: string, path: string, server: AgentServer) => Reply | "lose" | undefined;
+/** A day on which nothing waits for anyone, from the baseline's summary. */
+const quietSummary = () => JSON.parse(JSON.stringify(answer({ method: "GET", path: "/api/home/summary", query: new URLSearchParams(), body: null, role: "LOCAL_ADMIN" })),
+  (key, value) => key === "count" ? 0 : value);
 const SIZES = [{ width: 1440, height: 1000 }, { width: 375, height: 812 }];
 
 /** `override` answers instead of the stand-in; "lose" lets it act and drops the answer on the way back. */
@@ -26,6 +29,7 @@ async function open(page: Page, role: Role, path: string, { theme = "light", ove
     let body = null;
     try { body = request.postDataJSON(); } catch { /* not JSON */ }
     const custom = override?.(request.method(), url.pathname, server);
+    if (custom && custom !== "lose") await custom.after;
     if (custom && custom !== "lose") return custom.abort ? route.abort() : route.fulfill({ status: custom.status ?? 200, json: custom.json });
     const reply = server.answer(request.method(), url.pathname, url.searchParams, body);
     if (custom === "lose") return route.abort("connectionreset");
@@ -34,6 +38,10 @@ async function open(page: Page, role: Role, path: string, { theme = "light", ove
   await page.goto(`/${AREA[role]}/${path}`);
   return server;
 }
+// Nothing else waits on these pages, so only the agents' lists decide what may be said.
+const quiet: Override = (_, path) => path === "/api/home/summary" ? { json: quietSummary() } : path === "/api/inbox" ? { json: { enabled: true, items: [] } } : undefined;
+const EMPTY: Record<string, unknown> = { "/api/agents/actions": { items: [] }, "/api/agents/batches": { items: [], missing: false, overdue: false, unreviewedDays: [] } };
+const FAILED = { "/api/agents/actions": "Agents: agent proposals could not be loaded", "/api/agents/batches": "Agents: daily batches could not be loaded" };
 const wide = (page: Page) => page.setViewportSize(SIZES[0]);
 const agents = (page: Page) => page.locator(".agents-page");
 
@@ -284,6 +292,97 @@ test.describe("behaviour", () => {
     await expect(page.getByRole("region", { name: "From the agents" }).getByRole("link")).toHaveCount(3);
   });
 
+  for (const [name, failing] of [["the proposals", ["/api/agents/actions"]], ["the batches", ["/api/agents/batches"]], ["both", Object.keys(FAILED)], ["nothing", []]] as [string, string[]][]) {
+    test(`the dashboard and the AI Inbox when ${name} failed to load`, async ({ page }) => {
+      await wide(page);
+      const override: Override = (method, path, server) => failing.includes(path) ? { status: 503, json: { detail: "unavailable" } }
+        : EMPTY[path] ? { json: EMPTY[path] } : quiet(method, path, server);
+      await open(page, "LOCAL_ADMIN", "dashboard", { override });
+      const board = page.locator('[data-slot="dashboard"]');
+      for (const [path, title] of Object.entries(FAILED)) await expect(board.getByText(title.slice(8))).toHaveCount(failing.includes(path) ? 1 : 0, { timeout: 60_000 });
+      if (failing.length) await expect(board.locator('[data-slot="day-banner"]')).toContainText("Some figures are not available yet");
+      await expect(page.getByText("Nothing needs you today")).toHaveCount(failing.length ? 0 : 2);
+      await page.goto("/company/ai-inbox");
+      await expect(page.getByText("The assistant has no suggestions right now.")).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("region", { name: "From the agents" }).getByRole("link")).toHaveCount(failing.length);
+      await expect(page.getByText("All caught up")).toHaveCount(failing.length ? 0 : 1);
+    });
+  }
+
+  test("neither page says that all is done while the agents' lists still load", async ({ page }) => {
+    await wide(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const override: Override = (method, path, server) => EMPTY[path] ? { json: EMPTY[path], after: held } : quiet(method, path, server);
+    await open(page, "LOCAL_ADMIN", "dashboard", { override });
+    await expect(page.getByText("Checking what the agents ask of you…")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("Nothing needs you today")).toHaveCount(0);
+    release();
+    await expect(page.getByText("Nothing needs you today")).toHaveCount(2);
+    await expect(page.getByText("Checking what the agents ask of you…")).toHaveCount(0);
+  });
+
+  test("the AI Inbox waits for the agents' lists before it says all caught up", async ({ page }) => {
+    await wide(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await open(page, "LOCAL_ADMIN", "ai-inbox", { override: (method, path, server) => EMPTY[path] ? { json: EMPTY[path], after: held } : quiet(method, path, server) });
+    await expect(page.getByText(/Checking what the agents ask of you…/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("All caught up")).toHaveCount(0);
+    release();
+    await expect(page.getByText("All caught up")).toBeVisible();
+  });
+
+  test("on a phone the chosen tab stays in view when the counts arrive late", async ({ page }) => {
+    await page.setViewportSize(SIZES[1]);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const server = await open(page, "LOCAL_ADMIN", "agents?tab=settings", { override: (method, path, now) => /^\/api\/agents\/(actions|batches)$/.test(path)
+      ? { ...now.answer(method, path, new URLSearchParams("status=pending"), null)!, after: held } : undefined });
+    const chosen = page.getByRole("tab", { name: "Settings" });
+    const inside = () => chosen.evaluate((tab) => {
+      const inner = tab.getBoundingClientRect(), outer = tab.parentElement!.getBoundingClientRect();
+      return inner.left >= outer.left - 1 && inner.right <= outer.right + 1;
+    });
+    await expect(chosen).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
+    await expect(page.getByRole("tab", { name: "Needs you", exact: true }), "no count yet").toHaveCount(1);
+    await expect.poll(inside).toBe(true);
+    const width = await page.getByRole("tablist").evaluate((bar) => bar.scrollWidth);
+    release();
+    await expect(page.getByRole("tab", { name: /^Needs you \(/ })).toHaveCount(1);
+    await expect.poll(() => page.getByRole("tablist").evaluate((bar) => bar.scrollWidth), "the counts widen the bar").toBeGreaterThan(width);
+    await expect.poll(inside).toBe(true);
+    expect(server.writes()).toEqual([]);
+  });
+
+  test("on a phone each lane shows its whole name and its mode beside its buttons", async ({ page }) => {
+    await page.setViewportSize(SIZES[1]);
+    await open(page, "LOCAL_ADMIN", "agents?tab=settings");
+    const rows = page.locator(".agents-lanes tbody tr");
+    await expect(rows).toHaveCount(5, { timeout: 60_000 });
+    await expect(rows.first().locator(".agents-lane-mode")).toContainText("Shadow");
+    for (const row of await rows.all()) {
+      await expect(row.locator(".agents-lane-mode")).toBeVisible();
+      const [right, edge] = await row.evaluate((line) => {
+        const range = document.createRange();
+        range.selectNodeContents(line.querySelector(".agents-proposal")!);
+        return [Math.max(...[...range.getClientRects()].map((rect) => rect.right)), line.querySelector(".table-action-cell")!.getBoundingClientRect().left];
+      });
+      expect(right, "no word runs under the buttons").toBeLessThanOrEqual(edge);
+    }
+  });
+
+  test("a full list counts at least 200, and a clean bill shows its number", async ({ page }) => {
+    await wide(page);
+    await open(page, "LOCAL_ADMIN", "agents?tab=approve");
+    await expect(agents(page).locator("table tbody tr").nth(1)).toContainText("DL-7734", { timeout: 60_000 });
+    await expect(agents(page).locator("table")).not.toContainText("Approve a submitted supplier bill");
+    await open(page, "LOCAL_ADMIN", "agents?tab=approve", { override: (_, path, server) => path !== "/api/agents/actions" ? undefined
+      : { json: { items: Array.from({ length: 200 }, (_item, index) => ({ ...server.actions[0], id: `${index}`, canDecide: true })) } } });
+    await expect(page.getByRole("tab", { name: "To approve (200+)" })).toBeVisible({ timeout: 60_000 });
+    await expect(agents(page)).toContainText("Only the newest 200 proposals are read.");
+  });
+
   test("each tab says what is wrong when its data cannot be loaded, and what it means when there is none", async ({ page }) => {
     await wide(page);
     await open(page, "LOCAL_ADMIN", "agents", { override: (_, path) => path === "/api/agents/actions" ? { json: { items: [] } }
@@ -300,7 +399,7 @@ test.describe("behaviour", () => {
   });
 });
 
-type Shot = { name: string; path: string; ready: string; act?: (page: Page, server: AgentServer) => Promise<void> };
+type Shot = { name: string; path: string; ready: string; act?: (page: Page, server: AgentServer) => Promise<void>; override?: Override };
 const SCREENS: Shot[] = [
   { name: "needs", path: "agents", ready: ".agents-page table tbody tr" },
   { name: "approve", path: "agents?tab=approve", ready: ".agents-page table tbody tr" },
@@ -349,13 +448,15 @@ test.describe("pictures", () => {
   const when = process.env.FE02_PICTURES;
   test.skip(!when, "set FE02_PICTURES=before or after to write docs/screenshots/fe02");
   const shared: Shot[] = [{ name: "dashboard", path: "dashboard", ready: '[data-slot="dashboard"]' }, { name: "inbox", path: "ai-inbox", ready: ".ai-inbox .ib-list" }];
-  const screens: Shot[] = when === "before" ? [{ name: "agents", path: "agents", ready: ".agents-page table tbody tr" }, ...shared, { name: "records-to-post", path: "records?posting=to-post", ready: ".row-actions" }] : [...SCREENS, ...shared];
+  // A quiet day on which neither of the agents' lists could be read.
+  const unread: Shot = { name: "dashboard-unread", path: "dashboard", ready: '[data-slot="attention-row"]', override: (method, path, server) => path in FAILED ? { status: 503, json: { detail: "unavailable" } } : quiet(method, path, server) };
+  const screens: Shot[] = when === "before" ? [{ name: "agents", path: "agents", ready: ".agents-page table tbody tr" }, ...shared, { name: "records-to-post", path: "records?posting=to-post", ready: ".row-actions" }] : [...SCREENS, ...shared, unread];
   for (const size of SIZES) for (const theme of ["light", "dark"] as const) {
     test(`${size.width} ${theme}`, async ({ page }) => {
       mkdirSync("docs/screenshots/fe02", { recursive: true });
       for (const screen of screens) {
         await page.setViewportSize(size);
-        const server = await open(page, "LOCAL_ADMIN", screen.path, { theme });
+        const server = await open(page, "LOCAL_ADMIN", screen.path, { theme, override: screen.override });
         await expect(page.locator(screen.ready).first()).toBeVisible({ timeout: 60_000 });
         await screen.act?.(page, server);
         await page.waitForLoadState("networkidle");

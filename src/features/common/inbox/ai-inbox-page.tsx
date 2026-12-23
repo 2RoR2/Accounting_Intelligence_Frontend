@@ -21,7 +21,7 @@ import { MascotCaughtUp } from "@/components/mascot/placements";
 import { AnomalyCard, SeniorReviewIcon } from "./anomaly-cards";
 import { CloseInboxCard } from "./close-cards";
 import { readable } from "@/lib/format";
-import { AgentAttention } from "@/features/common/agents/agent-attention";
+import { AgentAttention, useAgentAttention } from "@/features/common/agents/agent-attention";
 import { PROMISE_ICON, PromiseVisual } from "./collections-cards";
 // Styles: src/styles/ai-inbox.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
@@ -389,10 +389,12 @@ export interface InboxViewProps {
   initialFilter?: Filter;
   /** FE-02: what the agents ask a person to decide, above the suggestions. */
   agentRows?: ReactNode;
+  /** Whether the agents' lists are read and empty. Until then the page does not say that everything is done. */
+  agents?: "clear" | "loading" | "open";
 }
 
 /** The page without its data source, so every state can be rendered and tested. */
-export function InboxView({ state, prefix, userName, onRetry, onAccept, onConfirm, onCancel, onDismiss, onAcceptMany, onConfirmBatch, today, initialFilter = "all", agentRows }: InboxViewProps) {
+export function InboxView({ state, prefix, userName, onRetry, onAccept, onConfirm, onCancel, onDismiss, onAcceptMany, onConfirmBatch, today, initialFilter = "all", agentRows, agents = "clear" }: InboxViewProps) {
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const listRef = useRef<HTMLDivElement>(null);
   const cards = useMemo(() => buildCards(state.items, today ?? new Date()), [state.items, today]);
@@ -418,7 +420,9 @@ export function InboxView({ state, prefix, userName, onRetry, onAccept, onConfir
       {state.notice && <div className="ai-notice" role="status"><Check size={16} aria-hidden="true" /> {state.notice}</div>}
       {state.error && <ErrorState message={state.error} retry={onRetry} />}
       {cards.length === 0
-        ? <Panel><MascotCaughtUp message="Nothing to review. The assistant has no suggestions right now." /></Panel>
+        ? <Panel>{agents === "clear"
+          ? <MascotCaughtUp message="Nothing to review. The assistant has no suggestions right now." />
+          : <EmptyState message={`The assistant has no suggestions right now. ${agents === "loading" ? "Checking what the agents ask of you…" : "What the agents ask of you is above."}`} />}</Panel>
         : <>
           <SummaryStrip cards={cards} onPick={pick} prefix={prefix} />
           <div className="ib-filters" role="toolbar" aria-label="Filter suggestions">
@@ -458,8 +462,10 @@ export function AiInboxPage({ user }: { user: User }) {
   const state = useInbox();
   const prefix = user.role === "LOCAL_ADMIN" ? "company" : "workspace";
   useEffect(() => { void inboxFlow.refresh(); }, []);
-  return <InboxView state={state} prefix={prefix} userName={user.name} agentRows={<AgentAttention user={user} />}
-    onRetry={() => void inboxFlow.refresh()}
+  const agents = useAgentAttention(user);
+  return <InboxView state={state} prefix={prefix} userName={user.name} agentRows={<AgentAttention user={user} rows={agents.rows} />}
+    agents={agents.loading ? "loading" : agents.rows.length ? "open" : "clear"}
+    onRetry={() => { void inboxFlow.refresh(); void agents.refresh(); }}
     onAccept={(item, action) => { inboxFlow.requestAccept(item, action); }}
     onAcceptMany={(entries) => { inboxFlow.requestAcceptMany(entries); }}
     onConfirm={() => void inboxFlow.confirm()} onConfirmBatch={() => void inboxFlow.confirmBatch()}

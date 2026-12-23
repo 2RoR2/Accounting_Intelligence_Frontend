@@ -82,6 +82,7 @@
   .agents-page .agents-facts-pane .agents-name { min-width: 0; }
   .agents-page .agents-facts-pane :is(th, td) { padding-inline: 8px; }
   .agents-page .agents-lane-actions { flex-wrap: nowrap; }
+  .agents-lane-mode { display: none; }
   .agents-decide { margin: 16px 0; }
   .agents-page .agents-problem {
     margin: 0 0 12px;
@@ -163,6 +164,10 @@
   }
   @media (max-width: 640px) {
     .agents-page .agents-lane-actions { flex-wrap: wrap; }
+    /* The first column ends where the buttons, which stay in view, begin: a name wraps instead of running under them. */
+    .agents-page .agents-proposal { width: 10.5rem; min-width: 0; overflow-wrap: anywhere; }
+    .agents-lane-mode { display: block; }
+    .agents-lanes :is(th, td):nth-child(2) { display: none; }
     .agents-batch { padding: 0 14px 16px; }
     .app-shell .content .agents-item { grid-template-columns: minmax(0, 1fr) auto; }
     .app-shell .content .agents-item > svg { display: none; }

@@ -157,9 +157,11 @@ function normaliseAction<T extends AgentAction>(value: T): T {
   };
 }
 
+/** The most the backend gives in one answer. A list this long may have more behind it. */
+export const AGENT_ACTIONS_LIMIT = 200;
 /** The company's proposals, newest first (the backend allows at most 200). */
-export async function getAgentActions({ status, limit = 200 }: { status?: AgentActionStatus | ""; limit?: number } = {}): Promise<AgentAction[]> {
-  const query = new URLSearchParams({ limit: String(Math.min(Math.max(Math.trunc(limit), 1), 200)) });
+export async function getAgentActions({ status, limit = AGENT_ACTIONS_LIMIT }: { status?: AgentActionStatus | ""; limit?: number } = {}): Promise<AgentAction[]> {
+  const query = new URLSearchParams({ limit: String(Math.min(Math.max(Math.trunc(limit), 1), AGENT_ACTIONS_LIMIT)) });
   if (status) query.set("status", status);
   const body = await get<{ items?: AgentAction[] }>(`/api/agents/actions?${query}`);
   return list<AgentAction>(body?.items).map(normaliseAction);
