@@ -1,11 +1,12 @@
 /**
  * FE-01: the agent console (Activity, Shadow report, Tier map). These tests cover the service (only reads, and the
  * shapes AG-04 and AG-12 send), the plain words for the policy engine's reason codes, the page's place in the
- * routes and the menu for each role, and the rule that nothing here approves or rejects a proposal.
+ * routes and the menu for each role, and the rule that nothing in these three tabs approves or rejects a proposal
+ * (FE-02 added the tabs that do: tests/fe02.test.ts).
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   getAgentAction, getAgentActions, getShadowReport, isShadowRecord, normaliseShadowReport,
@@ -121,12 +122,9 @@ test("the tier map is plan 5.8 read-only: 31 steps in seven workflows", () => {
   assert.ok(TIER_MAP.some(({ step, target }) => step === "Pay" && target === "Person, always"));
 });
 
-const sourceFiles = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
-  .flatMap((entry) => entry.isDirectory() ? sourceFiles(join(dir, entry.name)) : [join(dir, entry.name)]);
-
-test("nothing in the agent console can approve or reject: no write call, no decide route", () => {
+test("nothing in Activity, the shadow report or the tier map can approve or reject: no write call, no decide route", () => {
   const files = [join(process.cwd(), "src", "lib", "api", "agents.service.ts"),
-    ...sourceFiles(join(process.cwd(), "src", "features", "common", "agents"))];
+    ...["activity-tab.tsx", "shadow-report-tab.tsx", "tier-map-tab.tsx", "agent-words.ts"].map((name) => join(process.cwd(), "src", "features", "common", "agents", name))];
   for (const file of files) {
     const source = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
     assert.doesNotMatch(source, /\/(approve|reject)\b/, `${file} names a decide route`);
@@ -172,7 +170,7 @@ test("the Super Admin's menu has no Agents entry (its console has no company to 
 test("both role areas render the page, and the company area has its own page file", () => {
   for (const area of ["users", "localadmin"]) {
     const routes = readFileSync(join(process.cwd(), "src", "features", area, "route-content.tsx"), "utf8");
-    assert.match(routes, /case "agents": return <AgentsPage \/>;/, area);
+    assert.match(routes, /case "agents": return <AgentsPage user=\{user\} \/>;/, area);
   }
   const page = readFileSync(join(process.cwd(), "src", "app", "(localadmin)", "company", "agents", "page.tsx"), "utf8");
   assert.match(page, /path=\{\["company", "agents"\]\}/);

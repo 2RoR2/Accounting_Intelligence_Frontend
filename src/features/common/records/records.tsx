@@ -125,6 +125,10 @@ export function RecordsPage({
   const todayLabel = admin ? null : recordFilterLabel(todayFilter.category ?? null, todayFilter.due ?? null, todayFilter.posting ?? null);
   const toPost = !admin && todayFilter.posting === "to-post";
   const canPost = toPost && user.role === "LOCAL_ADMIN";
+  // FE-02: receipts are posted one at a time, with the account each was paid from (LED-01). The "to post" list of the
+  // server leaves them out, so they have their own list.
+  const receiptsOnly = !admin && !toPost && params.get("kind") === "receipt";
+  const area = user.role === "LOCAL_ADMIN" ? "company" : "workspace";
   const queryKey = JSON.stringify([user.id, tenantId, todayFilter]);
   // The server already returns only this category: the Categories selector is shown fixed, not filtered locally.
   const fixedCategory = admin ? null : lockedCategory(todayFilter.category);
@@ -182,7 +186,9 @@ export function RecordsPage({
     ? data?.records.find((record) => record.id === initialRecordId || record.code === initialRecordId)
     : undefined;
   const visibleDetail = detail ?? (!deepLinkDismissed ? linkedRecord : undefined);
-  const records = (data?.records ?? []).filter(
+  const receiptIds = new Set(receiptsOnly ? data?.docs.filter((doc) => doc.kind?.toUpperCase() === "RECEIPT").map((doc) => doc.id) : []);
+  const listed = (data?.records ?? []).filter((r) => !receiptsOnly || receiptIds.has(r.documentId));
+  const records = listed.filter(
     (r) =>
       `${documentDisplayName(r, "")} ${r.code ?? ""} ${r.id} ${(r.extraction.fields.invoice?.value ?? "")} ${(r.extraction.fields.supplier?.value ?? "")}`
         .toLowerCase()
@@ -264,7 +270,7 @@ export function RecordsPage({
         }
       />
       {exportError && <p className="error-text" role="alert">{exportError}</p>}
-      {toPost && postSummary && <p className="notice" role="status">{postSummary}</p>}
+      {(toPost || receiptsOnly) && postSummary && <p className="notice" role="status">{postSummary}</p>}
       {exportsLoaded && <Panel title="Export history" subtitle="Download a previous export or check when it was created.">
         {exports.length ? <DataTable rows={exports} rowKey={(row) => row.id} columns={[{ label: "Resource", render: (row) => row.resource }, { label: "Format", render: (row) => row.format.toUpperCase() }, { label: "Rows", render: (row) => row.rowCount }, { label: "Status", render: (row) => <Badge>{row.status}</Badge> }, { label: "Created", render: (row) => formatDate(row.createdAt) }, { label: "Action", render: (row) => <a className="btn small" href={downloadExport(row.id)} target="_blank" rel="noreferrer">Download</a> }]} /> : <div className="empty-state"><strong>No exports yet</strong><p>Create an export to see it here.</p></div>}
       </Panel>}
@@ -384,6 +390,11 @@ export function RecordsPage({
               <Link href={`/${user.role === "LOCAL_ADMIN" ? "company" : "workspace"}/records`}>Show all approved records</Link>
             </p>
           )}
+          {toPost && <p className="today-filter-note">Receipts are posted separately, with the account each was paid from. <Link href={`/${area}/records?kind=receipt`}>Open the receipts</Link></p>}
+          {receiptsOnly && <p className="today-filter-note" role="status">
+            Showing: <strong>Approved receipts</strong> ({listed.length}). Open a receipt&apos;s journal to see whether it is posted.{" "}
+            <Link href={`/${area}/records`}>Show all approved records</Link>
+          </p>}
           <div className="filter-bar">
             <SearchInput
               value={search}
@@ -419,6 +430,8 @@ export function RecordsPage({
                 passed and is completed, so the two filters could not narrow the list. */}
           </div>
           <DataTable
+            // The shared table keeps the first cells it was given: the buttons come alive once this list has loaded.
+            key={`${currentList}:${receiptsOnly}`}
             rows={records}
             rowKey={(r) => r.id}
             // UI-05: the table draws the boxes, the select-all box and the bar; the picks stay in useBulkSelection.
@@ -489,8 +502,8 @@ export function RecordsPage({
                 render: (r) => (
                   <div className="row-actions">
                     <button className="text-link" type="button" onClick={() => setDetail(r)}>View <ArrowRight size={14} /></button>
-                    {toPost && <button className="btn small" type="button" disabled={posting || !currentList}
-                      onClick={() => setPreviewRecordId(r.id)}>Preview journal</button>}
+                    {(toPost || receiptsOnly) && <button className="btn small" type="button" disabled={posting || !currentList}
+                      onClick={() => { setPostSummary(""); setPreviewRecordId(r.id); }}>{receiptsOnly && user.role === "LOCAL_ADMIN" ? "Post receipt" : "Preview journal"}</button>}
                   </div>
                 ),
               },
@@ -498,11 +511,12 @@ export function RecordsPage({
           />
         </Panel>
       )}
-      {toPost && previewRecordId && <JournalPostingPreview key={previewRecordId} recordId={previewRecordId} canPost={canPost}
+      {(toPost || receiptsOnly) && previewRecordId && <JournalPostingPreview key={previewRecordId} recordId={previewRecordId} receipt={receiptsOnly}
+        canPost={user.role === "LOCAL_ADMIN"}
         onClose={() => setPreviewRecordId("")} onPosted={() => {
           setPreviewRecordId("");
           setPostSummary("1 posted, 0 not");
-          removePostedRecords([previewRecordId]);
+          if (toPost) removePostedRecords([previewRecordId]);
           void refresh();
         }} />}
       {canPost && confirmRecords.length > 0 && (

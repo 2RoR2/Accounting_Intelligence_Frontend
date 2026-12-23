@@ -40,6 +40,11 @@ const FACTS: Record<string, string> = {
   period_open: "the period is open",
   supplier_known: "a known supplier",
   supplier_level: "the supplier is at level",
+  supplier_at_level: "the supplier is at level",
+  fields_verified: "every required field was found on the page",
+  no_flags: "no fraud, duplicate or price flag",
+  not_sampled: "not picked for an accuracy check",
+  model_unchanged: "read by the reader the lane was confirmed with",
   ceiling: "within what this kind of action may do",
 };
 const factName = (fact: string) => FACTS[fact] ?? words(fact);
@@ -47,7 +52,7 @@ const factName = (fact: string) => FACTS[fact] ?? words(fact);
 const FIXED: Record<string, string> = {
   "stop:company": "The company's stop switch is on, so nothing runs automatically",
   "stop:agent_paused": "This agent is paused",
-  "stop:batch_missing": "No daily batch review is set up yet",
+  "stop:batch_missing": "A daily batch was still missing at 12 noon the next day, so people do this work",
   "stop:batch_overdue": "The daily batch review is overdue",
   "stop:policy_unavailable": "The autonomy settings could not be read, so a person decides",
   "ceiling:never_run": "An agent never does this: a person does it on their own screen",
@@ -91,6 +96,7 @@ export function statusText(action: Pick<AgentAction, "mode" | "status">): string
 const EVENTS: Record<string, string> = {
   proposed: "Proposed", approved: "Approved", rejected: "Rejected", executed: "Ran on the server", failed: "Failed",
   outcome_recorded: "Outcome recorded", superseded: "Replaced by a newer proposal",
+  undone: "Undone by a person", reviewed: "Checked in the daily batch", flagged: "Flagged in the daily batch",
 };
 export const eventText = (type: string) => EVENTS[type] ?? words(type);
 

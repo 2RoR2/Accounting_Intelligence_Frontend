@@ -102,7 +102,7 @@ function ActionDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="agents-detail">
               {isShadowRecord(data)
                 ? <p className="agents-notice" role="note"><strong>Shadow record.</strong> This is what the agent would have done. Nothing was changed, and it cannot be approved or rejected.</p>
-                : <p className="agents-notice" role="note">This page only shows proposals. Nothing here approves or rejects them.</p>}
+                : <p className="agents-notice" role="note">This list only shows proposals. Decide them under Needs you or To approve.</p>}
               <dl className="agents-facts">
                 <dt>Proposal</dt><dd>{data.description || words(data.action)} <span className="agents-muted">{data.action}</span></dd>
                 <dt>Agent</dt><dd>{proposerName(data.proposedBy)}</dd>

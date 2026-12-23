@@ -1,34 +1,57 @@
 "use client";
-import { useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { PageHeader } from "@/components/common/ui";
+import type { User } from "@/types";
+import { ErrorState, LoadingState, PageHeader, Toast } from "@/components/common/ui";
+import { useResource } from "@/features/common/hooks/use-resource";
+import { AutomationSettings } from "@/features/common/settings/automation-settings";
+import { getAgentPolicy, getReviewBatches } from "@/lib/api/agent-supervision.service";
 import { ActivityTab } from "./activity-tab";
+import { DailyBatchTab } from "./daily-batch";
+import { PauseButton, StopDialog, StopNotice, type StopRequest } from "./pause-control";
+import { loadProposals, ProposalsTab } from "./proposals";
 import { ShadowReportTab } from "./shadow-report-tab";
+import { splitProposals } from "./supervision-logic";
 import { TierMapTab } from "./tier-map-tab";
 // Styles: ./agents.css, imported by both route-content files (a stylesheet cannot load under the node test runner).
 
 /**
- * FE-01: the Agents page (plan 5.12) for a company's local admin and accountant. Three read-only tabs: Activity
- * (what agents proposed and why), Shadow report (how often people agreed, live and replay apart) and Tier map
- * (plan 5.8). Needs you, To approve, Daily batch and Settings are FE-02's: nothing on this page decides anything.
+ * The Agents page (plan 5.12) for a company's local admin and accountant. FE-02 put the work first: Needs you,
+ * To approve and Daily batch, with the stop switch in the header and the settings at the end. Activity, Shadow report
+ * and Tier map (FE-01) only show. The server decides who may do what; the page asks it and shows its answer.
  */
 export const AGENT_TABS = [
+  ["needs", "Needs you"],
+  ["approve", "To approve"],
+  ["batch", "Daily batch"],
   ["activity", "Activity"],
   ["shadow", "Shadow report"],
   ["tiers", "Tier map"],
+  ["settings", "Settings"],
 ] as const;
 export type AgentTab = (typeof AGENT_TABS)[number][0];
 
 export const agentTabFrom = (value: string | null | undefined): AgentTab =>
-  AGENT_TABS.find(([key]) => key === value)?.[0] ?? "activity";
+  AGENT_TABS.find(([key]) => key === value)?.[0] ?? "needs";
 
-export function AgentsPage() {
+export function AgentsPage({ user }: { user: User }) {
   const search = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const tab = agentTabFrom(search.get("tab"));
+  const proposals = useResource(() => loadProposals(user), `agent-proposals:${user.id}`);
+  const batches = useResource(getReviewBatches, `agent-batches:${user.id}`);
+  const policy = useResource(getAgentPolicy, `agent-policy:${user.id}`);
+  const [request, setRequest] = useState<StopRequest>();
+  const [message, setMessage] = useState("");
+  const { needs, approve } = splitProposals(proposals.data?.actions ?? []);
+  const openBatches = batches.data?.items.filter((item) => item.status === "open").length;
+  const counts: Partial<Record<AgentTab, number>> = proposals.data ? { needs: needs.length, approve: approve.length, batch: openBatches } : { batch: openBatches };
+
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const choose = (key: AgentTab) => router.replace(key === "activity" ? pathname : `${pathname}?tab=${key}`, { scroll: false });
+  // On a phone the tab bar scrolls: the chosen tab stays in view.
+  useEffect(() => { buttons.current[AGENT_TABS.findIndex(([key]) => key === tab)]?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab]);
+  const choose = (key: AgentTab) => router.replace(key === "needs" ? pathname : `${pathname}?tab=${key}`, { scroll: false });
   // Arrow keys, Home and End move between the tabs, as a tab list does.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = AGENT_TABS.findIndex(([key]) => key === tab);
@@ -44,22 +67,46 @@ export function AgentsPage() {
     <div className="agents-page">
       <PageHeader
         title="Agents"
-        description="What the agents proposed and why, how often people agreed with them, and how far each step may go. This page only shows: nothing here approves, rejects or posts."
+        description="What the agents ask you to decide, what they did by themselves, and how far each step may go."
+        actions={policy.data && <PauseButton policy={policy.data} onRequest={setRequest} />}
       />
+      {policy.data && <StopNotice policy={policy.data} user={user} onRequest={setRequest} />}
+      {!policy.data && policy.error && tab !== "settings" && <p className="agents-problem agents-row" role="alert">
+        <span>The stop switch could not be loaded.</span><button type="button" className="btn small" onClick={() => void policy.refresh()}>Try again</button></p>}
       <div className="workspace-tabs agents-tabs" role="tablist" aria-label="Agents" onKeyDown={onKeyDown}>
         {AGENT_TABS.map(([key, label], index) => (
           <button key={key} ref={(node) => { buttons.current[index] = node; }} type="button" role="tab"
             id={`agents-tab-${key}`} aria-controls={`agents-panel-${key}`} aria-selected={tab === key}
             tabIndex={tab === key ? 0 : -1} className={tab === key ? "active" : ""} onClick={() => choose(key)}>
-            {label}
+            {label}{counts[key] ? ` (${counts[key]})` : ""}
           </button>
         ))}
       </div>
       <div role="tabpanel" id={`agents-panel-${tab}`} aria-labelledby={`agents-tab-${tab}`}>
+        {(tab === "needs" || tab === "approve") && (
+          proposals.loading ? <LoadingState variant="table" />
+            : proposals.error || !proposals.data ? <ErrorState message={proposals.error || "Unable to load the agents' proposals."} retry={proposals.refresh} />
+              : <ProposalsTab key={tab} user={user} kind={tab} proposals={proposals.data} items={tab === "needs" ? needs : approve} onChanged={proposals.refresh} />
+        )}
+        {tab === "batch" && (
+          batches.loading ? <LoadingState variant="table" />
+            : batches.error || !batches.data ? <ErrorState message={batches.error || "Unable to load the daily batches."} retry={batches.refresh} />
+              : <DailyBatchTab user={user} batches={batches.data} documents={proposals.data?.documents ?? new Map()}
+                // A flag makes a reversal proposal, so both lists are read again.
+                onChanged={async () => { await Promise.all([batches.refresh(), proposals.refresh()]); }} />
+        )}
         {tab === "activity" && <ActivityTab />}
         {tab === "shadow" && <ShadowReportTab />}
         {tab === "tiers" && <TierMapTab />}
+        {tab === "settings" && (
+          policy.loading ? <LoadingState variant="form" />
+            : policy.error || !policy.data ? <ErrorState message={policy.error || "Unable to load the settings."} retry={policy.refresh} />
+              : <AutomationSettings user={user} policy={policy.data} onChanged={policy.refresh} onStop={setRequest} onMessage={setMessage} />
+        )}
       </div>
+      {request && policy.data && <StopDialog request={request} policy={policy.data} onClose={() => setRequest(undefined)}
+        onFailed={() => void policy.refresh()} onDone={(done) => { setRequest(undefined); setMessage(done); void policy.refresh(); }} />}
+      <Toast message={message} />
     </div>
   );
 }

@@ -43,8 +43,8 @@ export function LocalAdminRoutes({ path, user }: { path: string[]; user: User })
     case "exceptions": return <ExceptionsPage user={user} />;
     // AI Inbox (F3). The Insights pages (FE-3) add their own case.
     case "ai-inbox": return <AiInboxPage user={user} />;
-    // FE-01: the agent console, read-only.
-    case "agents": return <AgentsPage />;
+    // The agent console (FE-01, FE-02): decisions, the daily batch, the stop switch and the settings.
+    case "agents": return <AgentsPage user={user} />;
     // Month-end close assistant: checks, missing documents, request list and sign-off.
     case "close": return <ClosePage user={user} />;
     case "contacts": return <ContactsPage user={user} contactId={id} />;
