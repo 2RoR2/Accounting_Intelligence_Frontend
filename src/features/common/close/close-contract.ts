@@ -36,23 +36,23 @@ export interface CloseState {
   signOff: { allowed: boolean; reason: string | null; history: SignOffEntry[] };
 }
 
-const text = (value: unknown) => (typeof value === "string" ? value : value == null ? "" : String(value));
-const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : Number(value) || 0);
-const record = (value: unknown): Record<string, unknown> =>
+export const text = (value: unknown) => (typeof value === "string" ? value : value == null ? "" : String(value));
+export const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : Number(value) || 0);
+export const record = (value: unknown): Record<string, unknown> =>
   (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-function link(raw: unknown): CloseLink | null {
+export function link(raw: unknown): CloseLink | null {
   const item = record(raw);
   return text(item.path) ? { label: text(item.label) || "Open", path: text(item.path) } : null;
 }
-function evidence(raw: unknown): CloseEvidence[] {
+export function evidence(raw: unknown): CloseEvidence[] {
   return list(raw).map((entry) => {
     const item = record(entry);
     return { label: text(item.label), value: text(item.value), href: text(item.href) || undefined };
   }).filter((entry) => entry.label || entry.value);
 }
-function period(raw: unknown): ClosePeriod {
+export function period(raw: unknown): ClosePeriod {
   const item = record(raw);
   const status = text(item.status);
   return {

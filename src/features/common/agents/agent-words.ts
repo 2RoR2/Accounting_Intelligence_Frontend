@@ -9,6 +9,7 @@ import { formatPercent } from "@/lib/format";
 
 const AGENTS: Record<string, string> = {
   bills: "Bills agent", bank: "Bank agent", controls: "Controls agent", intake: "Intake agent",
+  close: "Close agent", collections: "Collections agent", analyst: "Analyst agent",
 };
 export const agentName = (key: string | null | undefined) =>
   (key && AGENTS[key]) || (key ? `${words(key)} agent` : "Agent");
@@ -31,6 +32,7 @@ const LANES: Record<string, string> = {
   "receipt.small": "Small receipts",
   "request.document": "Ask for a missing document",
   "reminder.friendly": "First payment reminder",
+  "close.step_proven": "Tick a close step proven by an evidence pack",
 };
 export const laneName = (lane: string | null | undefined) => (lane ? LANES[lane] ?? lane : "No lane");
 
@@ -44,6 +46,7 @@ const FACTS: Record<string, string> = {
   fields_verified: "every required field was found on the page",
   no_flags: "no fraud, duplicate or price flag",
   not_sampled: "not picked for an accuracy check",
+  close_step_proven: "the check passes and a reviewed evidence pack matches the books",
   model_unchanged: "read by the reader the lane was confirmed with",
   ceiling: "within what this kind of action may do",
 };
@@ -96,9 +99,20 @@ export function statusText(action: Pick<AgentAction, "mode" | "status">): string
 const EVENTS: Record<string, string> = {
   proposed: "Proposed", approved: "Approved", rejected: "Rejected", executed: "Ran on the server", failed: "Failed",
   outcome_recorded: "Outcome recorded", superseded: "Replaced by a newer proposal",
-  undone: "Undone by a person", reviewed: "Checked in the daily batch", flagged: "Flagged in the daily batch",
+  pack_built: "Evidence pack built", undone: "Undone by a person", reviewed: "Checked in the daily batch", flagged: "Flagged in the daily batch",
 };
 export const eventText = (type: string) => EVENTS[type] ?? words(type);
+
+/** FE-06: actions the log records with no description of their own. */
+const ACTIONS: Record<string, string> = {
+  "evidence.build_pack": "Build an evidence pack",
+  "close.open_board": "Set up the close steps of a month",
+  "close.update_step": "Update a close step from its check",
+  "close.sign_step": "Sign a close step",
+  "close.reopen_step": "Reopen a close step",
+  "close.complete_step": "Tick a close step",
+};
+export const actionText = (action: string) => ACTIONS[action] ?? words(action);
 
 const NOT_COUNTED: Record<string, string> = {
   newer_proposal: "a newer proposal replaced it",

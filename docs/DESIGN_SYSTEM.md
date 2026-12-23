@@ -274,7 +274,7 @@ its ceiling in the script and in this table, in the same pull request. Nobody ra
 | Different colours written out | 1,397 | 1,773 |
 | Colours written out (places) | 4,155 | 5,070 |
 | Dark-theme selectors that set a property | 1,383 | 1,432 |
-| Different media-query widths | 29 | at least 12 |
+| Different media-query widths | 28 | at least 12 |
 | Glass (`backdrop-filter`) | 56 | 90 |
 | Gradients | 324 | 289 |
 | Animations that loop for ever | 28 | 66 |
