@@ -69,7 +69,7 @@ for (const role of ROLES) {
           parseFloat(style[`border${side}Width`]) > 0 && style[`border${side}Style`] !== "none"
           && !/rgba\([^)]*,\s*0\)|transparent/.test(style[`border${side}Color`]));
       };
-      const all = [root, ...root.querySelectorAll("*")];
+      const all = [root, ...root.querySelectorAll("*")].filter((element) => !element.closest('[data-slot="day-banner"]'));
       return {
         pictures: all.filter((element) => ["IMG", "PICTURE", "VIDEO", "CANVAS"].includes(element.tagName)).map(name),
         backgrounds: all.filter((element) => !(element instanceof SVGElement) && element.tagName !== "SELECT" && getComputedStyle(element).backgroundImage !== "none").map(name),
@@ -87,6 +87,79 @@ for (const role of ROLES) {
     expect(found).toEqual({ pictures: [], backgrounds: [], looping: 0, nested: [] });
   });
 }
+
+for (const [time, scene, greeting] of [
+  ["2026-12-15T01:30:00Z", "morning", "Good morning"], ["2026-12-15T05:00:00Z", "noon", "Good afternoon"],
+  ["2026-12-15T09:30:00Z", "evening", "Good evening"], ["2026-12-15T14:00:00Z", "night", "Good evening"],
+]) {
+  test(`the banner in the ${scene}: greeting, one line, actions, and still after it opens`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(time));
+    await page.setViewportSize(SIZES[0]);
+    await open(page, "ACCOUNTANT");
+    const banner = page.locator('[data-slot="day-banner"]');
+    await expect(banner).toHaveAttribute("data-scene", scene);
+    await expect(banner.getByRole("heading", { level: 1 })).toHaveText(new RegExp(`^${greeting}, \\S+$`));
+    await expect(banner.getByRole("link", { name: "Upload documents" })).toBeVisible();
+    await expect(banner.getByRole("button", { name: "Edit layout" })).toBeVisible();
+    expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(130);
+    await expect.poll(() => banner.evaluate((root) => root.getAnimations({ subtree: true }).length), { timeout: 8_000 }).toBe(0);
+    expect((await banner.getByRole("heading", { level: 1 }).boundingBox())!.x).toBeGreaterThan((await banner.boundingBox())!.x + 12);
+  });
+}
+
+for (const theme of ["light", "dark"]) {
+  for (const [time, scene] of [["2026-12-15T01:30:00Z", "morning"], ["2026-12-15T05:00:00Z", "noon"], ["2026-12-15T09:30:00Z", "evening"], ["2026-12-15T14:00:00Z", "night"]]) {
+    test(`the banner in the ${scene}, ${theme}: white greeting, and no sun or moon on the words`, async ({ page }) => {
+      await page.addInitScript((value) => window.localStorage.setItem("accordai-theme", value), theme);
+      await page.emulateMedia({ colorScheme: theme as "light" | "dark", reducedMotion: "reduce" });
+      await page.clock.setFixedTime(new Date(time));
+      for (const size of SIZES) {
+        await page.setViewportSize(size);
+        await open(page, "ACCOUNTANT");
+        const words = page.locator(".day-ink");
+        await expect(words).toHaveCount(2);
+        // Near-white: the dark theme tints it slightly.
+        for (const word of await words.all()) {
+          const channels = await word.evaluate((element) => getComputedStyle(element).color.match(/\d+/g)!.slice(0, 3).map(Number));
+          expect(Math.min(...channels)).toBeGreaterThan(230);
+        }
+        await expect(page.locator(".day-banner")).not.toHaveClass(/is-rising/);
+        const orb = (await page.locator(scene === "night" ? ".day-moon" : ".day-sun").boundingBox())!;
+        for (const word of await words.all()) {
+          for (const line of await word.evaluate((element) => [...element.getClientRects()].map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })))) {
+            const touching = orb.x < line.x + line.width && orb.x + orb.width > line.x && orb.y < line.y + line.height && orb.y + orb.height > line.y;
+            expect(touching, `${size.width}px`).toBe(false);
+          }
+        }
+        for (const action of await page.locator(".day-banner-actions > *").all()) {
+          const box = (await action.boundingBox())!;
+          const hidden = orb.x < box.x + box.width && orb.x + orb.width > box.x && orb.y < box.y + box.height && orb.y + orb.height > box.y;
+          expect(hidden, `behind a button at ${size.width}px`).toBe(false);
+        }
+      }
+    });
+  }
+}
+
+test("the banner's photo is fetched while the figures are still loading", async ({ page }) => {
+  let answered = false;
+  let early = false;
+  page.on("request", (request) => { if (/dashboard-day.*\.webp/.test(request.url()) && !answered) early = true; });
+  page.on("response", (response) => { if (response.url().includes("/api/home/summary")) answered = true; });
+  await open(page, "ACCOUNTANT", (path) => (path === "/api/home/summary" ? { wait: 2_000 } : undefined), '[data-slot="dashboard"]');
+  expect(early).toBe(true);
+});
+
+test("with reduced motion the banner does not move at all", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "ACCOUNTANT");
+  // The project's reduced-motion rule forces a short duration on everything, so what counts is that nothing is transitioned.
+  const moving = await page.locator('[data-slot="day-banner"] > svg').evaluate((art) =>
+    [art, ...art.querySelectorAll("*")].filter((element) => getComputedStyle(element).transitionProperty !== "none").length);
+  expect(moving).toBe(0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect(await page.locator(".day-sun").evaluate((sun) => getComputedStyle(sun).transitionDuration)).toBe("2.2s, 2.2s");
+});
 
 test("handles and Reset layout are there only in edit mode", async ({ page }) => {
   await open(page, "ACCOUNTANT");

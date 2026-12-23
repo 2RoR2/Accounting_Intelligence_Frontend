@@ -50,4 +50,102 @@
 @media (pointer: coarse) {
   .dash-widget-grip, .dash-widget-step { min-width: 36px; height: 36px; }
 }
+
+/* UI-09: the dashboard banner, a recorded exception to the no-picture rule (docs/specs/UI-09.md).
+   The colours are the artwork's own; only opacity and position move, once, then it is still. */
+.day-banner {
+  --scene-duration: 2200ms;
+  --scene-ink: #ffffff;
+  --scene-ink-glow: 0 1px 10px rgb(5 20 45 / 55%);
+  --scene-shade: #061a38;
+  --scene-sun: #ffe08a;
+  --scene-sun-noon: #fff3bf;
+  --scene-sun-evening: #ffab5e;
+  --scene-moon: #eef3ff;
+  --scene-blue: #7fb4ff;
+  --scene-rose: #ffb6a0;
+  --scene-peach: #ffcf8a;
+  --scene-azure: #2f8fff;
+  --scene-ice: #bfe3ff;
+  --scene-violet: #4a3a8c;
+  --scene-coral: #ff8a5c;
+  --scene-amber: #ff7a3d;
+  position: relative;
+  min-height: 120px;
+  overflow: hidden;
+  border-radius: var(--radius-container);
+  background: var(--scene-shade);
+}
+.day-banner > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.day-banner-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 120px;
+  padding: 16px 24px;
+}
+.day-banner h1, .day-banner p { margin: 0; }
+/* On a span, so the old heading and paragraph colours cannot turn it dark. */
+.day-banner .day-ink { color: var(--scene-ink); text-shadow: var(--scene-ink-glow); }
+.day-banner p { margin-top: 4px; }
+.day-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.day-stop-morning-top { stop-color: var(--scene-blue); stop-opacity: .15; }
+.day-stop-morning-mid { stop-color: var(--scene-rose); stop-opacity: .55; }
+.day-stop-morning-low { stop-color: var(--scene-peach); stop-opacity: .1; }
+.day-stop-noon-top { stop-color: var(--scene-azure); stop-opacity: .42; }
+.day-stop-noon-mid { stop-color: var(--scene-ice); stop-opacity: .22; }
+.day-stop-noon-low { stop-color: var(--scene-ice); stop-opacity: 0; }
+.day-stop-evening-top { stop-color: var(--scene-violet); stop-opacity: .45; }
+.day-stop-evening-mid { stop-color: var(--scene-coral); stop-opacity: .6; }
+.day-stop-evening-low { stop-color: var(--scene-amber); stop-opacity: .12; }
+.day-stop-shade-start { stop-color: var(--scene-shade); stop-opacity: .68; }
+.day-stop-shade-mid { stop-color: var(--scene-shade); stop-opacity: .3; }
+.day-stop-shade-end { stop-color: var(--scene-shade); stop-opacity: 0; }
+.day-mask-keep { fill: white; }
+.day-mask-cut { fill: black; }
+
+.day-sky, .day-stars, .day-moon { opacity: 0; transition: opacity var(--scene-duration) var(--ease-out); }
+.day-stars { fill: var(--scene-ink); }
+.day-moon { fill: var(--scene-moon); }
+.day-sun { fill: var(--scene-sun); transition: transform var(--scene-duration) var(--ease-out), opacity var(--scene-duration) var(--ease-out); }
+
+.day-banner[data-scene="morning"] .day-photo { filter: brightness(1.28) saturate(1.05); }
+.day-banner[data-scene="noon"] .day-photo { filter: brightness(1.45) saturate(1.1); }
+.day-banner[data-scene="evening"] .day-photo { filter: brightness(1.08) saturate(1.1); }
+.day-banner[data-scene="night"] .day-photo { filter: brightness(.62) saturate(.9); }
+.day-banner[data-scene="morning"] .day-sky-morning,
+.day-banner[data-scene="noon"] .day-sky-noon,
+.day-banner[data-scene="evening"] .day-sky-evening,
+.day-banner[data-scene="night"] .day-stars,
+.day-banner[data-scene="night"] .day-moon { opacity: 1; }
+.day-banner[data-scene="morning"] .day-sun { transform: translate(850px, 392px); }
+.day-banner[data-scene="noon"] .day-sun { transform: translate(1180px, 338px); fill: var(--scene-sun-noon); }
+.day-banner[data-scene="evening"] .day-sun { transform: translate(1175px, 398px); fill: var(--scene-sun-evening); }
+.day-banner[data-scene="night"] .day-sun { transform: translate(1640px, 520px); opacity: 0; }
+
+/* The opening frame: a plain sky with the sun still behind the ridge. */
+.day-banner.is-rising .day-sky,
+.day-banner.is-rising .day-stars,
+.day-banner.is-rising .day-moon { opacity: 0; }
+.day-banner.is-rising .day-sun { transform: translate(780px, 520px); }
+
+/* A phone shows the middle of the photo, so the sun stays inside that part. */
+@media (max-width: 640px) {
+  /* The top of the banner is left to the sky, where the sun and moon sit. */
+  .day-banner-row { align-content: flex-end; padding: 64px 16px 16px; }
+  .day-banner-text { width: 100%; }
+  .day-sun, .day-moon { r: 22px; }
+  .day-banner[data-scene="morning"]:not(.is-rising) .day-sun,
+  .day-banner[data-scene="noon"]:not(.is-rising) .day-sun,
+  .day-banner[data-scene="evening"]:not(.is-rising) .day-sun { transform: translate(1150px, 328px); }
+  .day-moon { transform: translate(-46px, -20px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-banner * { transition: none; }
+}
 } /* end @layer legacy */

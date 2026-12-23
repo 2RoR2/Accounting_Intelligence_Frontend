@@ -163,6 +163,7 @@ In `src/components/common/charts/`, imported from its `index.tsx` and never from
 4. Colour means status: greys, one brand blue and the five status colours of section 2.
 5. Quiet surfaces: a hairline border, no shadow on cards, one shadow for menus and dialogs, two radii.
 6. No glass or gradient behind text or figures. The glass top bar and gradient sidebar become flat (UI-06).
+   One exception: the dashboard banner (`docs/specs/UI-09.md`). Do not copy it elsewhere.
 7. Work before greeting: the first screen shows what needs the person.
 8. Every state is designed: loading, error, empty, content.
 9. AI looks different and explains itself: the indigo `--fin-ai`, with the reason and the source one click away.

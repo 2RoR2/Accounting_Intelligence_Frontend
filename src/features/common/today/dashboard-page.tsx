@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Plus } from "lucide-react";
 import { DashboardWidgets } from "./dashboard-widgets";
+import { DayBanner, preloadDayPhoto } from "./day-banner";
 import { useDashboardLayout } from "./use-dashboard-layout";
 import { AttentionList, AttentionRow, FigureRow, Section, SectionNote, SURFACE, type Figure } from "./dashboard-parts";
 import { AgingSection, MonthlyLedger, RecentDocuments, ReviewDocuments } from "./dashboard-tables";
 import { MoneyChartCard } from "./money-chart";
 import { MonthClose } from "./month-close";
 import { ChartSkeleton } from "@/components/common/charts/chart-frame";
-import { ErrorState, PageHeader } from "@/components/common/ui";
+import { ErrorState } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { getHomeSummary } from "@/lib/api/home.service";
 import { getDocuments } from "@/lib/api/document.service";
@@ -19,6 +20,7 @@ import { getMoneyTransactions } from "@/lib/api/money.service";
 import { getProfitAndLossDashboard } from "@/lib/api/ledger.service";
 import { DASHBOARD_REFRESH_MS, dashboardView, pollWhileVisible } from "@/lib/dashboard";
 import { cashflowChart, incomeChart, profitChart } from "@/lib/dashboard-charts";
+import { firstName } from "@/lib/day-scene";
 import { areaFor, closeLineView, type TodayRole, type TodayTileView } from "@/lib/today";
 import { OWED_LABELS, isOwedPosition, overdueBasisLine, owedBasisLines } from "@/lib/owed";
 import {
@@ -39,13 +41,12 @@ function TileRow({ tile }: { tile: TodayTileView }) {
     detail={unavailable ? tile.details[0] ?? "" : tile.caption} />;
 }
 
-/** The layout's shape while the figures load: header line, six rows, the close block, four figures, three charts. */
+/** The layout's shape while the figures load: banner, six rows, the close block, four figures, three charts. */
 function DashboardSkeleton() {
   const block = "rounded-container bg-surface-inset";
   return (
     <div className="loading-state grid gap-4" role="status" aria-label="Loading the dashboard" aria-busy="true" style={{ display: "grid", padding: 0 }}>
-      <div className={cn(block, "h-14")} />
-      <div className="h-9" />
+      <div className={cn(block, "h-[120px]")} />
       <div className="grid gap-6 min-[1101px]:grid-cols-12">
         <div className="grid gap-px min-[1101px]:col-span-7">{[1, 2, 3, 4, 5, 6].map((row) => <div key={row} className={cn(block, "h-14")} />)}</div>
         <div className={cn(block, "min-h-60 min-[1101px]:col-span-5")} />
@@ -86,6 +87,7 @@ export function DashboardPage({ user }: { user: User }) {
   const layout = useDashboardLayout(user.id);
   const [editing, setEditing] = useState(false);
 
+  preloadDayPhoto();
   if (summary.loading) return <DashboardSkeleton />;
   if (summary.error || !summary.data) return <ErrorState message={summary.error} retry={summary.refresh} />;
 
@@ -146,7 +148,7 @@ export function DashboardPage({ user }: { user: User }) {
 
   return (
     <div data-slot="dashboard" className="grid min-w-0 gap-4">
-      <PageHeader title="Dashboard" description={`${formatLongDate(summary.data.asOf)} · ${view.headline}`}
+      <DayBanner name={firstName(user.name)} description={`${formatLongDate(summary.data.asOf)} · ${view.headline}`}
         actions={<>
           <button type="button" className="btn" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit layout"}</button>
           {editing && (
@@ -157,8 +159,6 @@ export function DashboardPage({ user }: { user: User }) {
           <Link className="btn" href={`${base}/reports?view=business-summary`}><BarChart3 size={15} aria-hidden /> Business summary</Link>
           <Link className="btn primary" href={`${base}/upload`}><Plus size={15} aria-hidden /> Upload documents</Link>
         </>} />
-      {/* FE-14 puts "Books balance" on this line. */}
-      <div data-slot="books-balance-line" className="-my-2 h-9" />
 
       <DashboardWidgets editing={editing} order={layout.order} onOrderChange={layout.update} widgets={{
         attention: (
