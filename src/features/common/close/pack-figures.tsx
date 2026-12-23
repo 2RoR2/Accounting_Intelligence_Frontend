@@ -8,6 +8,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { ErrorState, LoadingState, Money } from "@/components/common/ui";
 import { placeText, readFields, SourceLink } from "@/components/common/documents/source-link";
 import { loadEvidence } from "@/features/common/agents/evidence-pane";
+import { fieldText } from "@/features/common/agents/supervision-logic";
 import { ReviewSource } from "@/features/common/documents/review/source-pages";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { documentDisplayName } from "@/lib/document-display-name";
@@ -83,7 +84,7 @@ function PackSource({ user, document, onClose }: { user: User; document: EntryDo
   const evidence = (name: string) => extraction?.fields[name]?.evidence ?? [];
   const choose = (name: string) => { setChosen(name); viewer.current?.scrollIntoView({ block: "nearest" }); };
   return <section className="cl-source" aria-label={`Source document ${document.code}`}>
-    <button type="button" className="btn small cl-source-close" onClick={onClose}>Back to figures</button>
+    <button type="button" className="btn small cl-source-close" onClick={onClose}><span className="cl-narrow">Back to figures</span><span className="cl-wide">Close source</span></button>
     <h3 className="agents-subhead" ref={heading} tabIndex={-1}>Source: {document.code}</h3>
     <p className="cl-muted">This is today&apos;s reading of the document.</p>
     <div className="agents-source review-doc" ref={viewer}>
@@ -99,7 +100,7 @@ function PackSource({ user, document, onClose }: { user: User; document: EntryDo
     {fields.length > 0 && <ul className="agents-fields" aria-label="Fields found on the page">
       {fields.map((field) => <li key={field.key}>
         <SourceLink selected={key === field.key} onSelect={() => choose(field.key)} label={label(field.key)}
-          value={field.value} place={placeText(evidence(field.key), field.pages)} />
+          value={fieldText(field.key, field.value, extraction?.fields.currency?.value)} place={placeText(evidence(field.key), field.pages)} />
       </li>)}
     </ul>}
   </section>;

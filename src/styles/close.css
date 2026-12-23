@@ -254,8 +254,10 @@
 .cl-source .cl-source-close { justify-self: start; }
 @container (min-width: 900px) {
   .cl-figures.has-source .cl-figures-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cl-source .cl-narrow { display: none; }
 }
 @container (max-width: 899px) {
   .cl-figures.has-source .cl-figure-list { display: none; }
+  .cl-source .cl-wide { display: none; }
 }
 } /* end @layer legacy */
