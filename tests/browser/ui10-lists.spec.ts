@@ -310,3 +310,51 @@ test("at 375 pixels a long amount in the Monthly summary stays in one piece", as
   }));
   expect(lines).toEqual(lines.map(() => 1));
 });
+
+// ── Switching company ─────────────────────────────────────────────────────
+
+/**
+ * Company A's admin loads the queue and ticks a row, then uses "Switch account" and signs in as company B's admin,
+ * whose list is held back. Nothing of company A may show under B, while B loads or after. The app moves between these
+ * pages without a reload, so anything kept in memory would still be there.
+ */
+test("switching company during a slow load shows no row or tick from the first company", async ({ page }) => {
+  await queue(page);
+  const firstCompany = page.getByText(/PB-10\d\d/);
+  await expect(firstCompany.first()).toBeVisible();
+  await tick(page, 1).check();
+  await rowOf(page, 2).getByRole("button", { name: `Details for ${code(2)}` }).click();
+  await expect(page.getByRole("group", { name: "Selected rows" })).toContainText("1 selected");
+
+  const other = { ...(USERS.LOCAL_ADMIN as object), id: "22222222-2222-4222-8222-222222222299", name: "Other Admin",
+    email: "other@second-company.example.test", tenantId: "99999999-9999-4999-8999-999999999999", tenantName: "Second Company Sdn Bhd" };
+  let signedIn = true;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/\/$/, "");
+    if (path === "/api/auth/logout") { signedIn = false; return route.fulfill({ json: {} }); }
+    if (path === "/api/auth/login") { signedIn = true; return route.fulfill({ json: other }); }
+    if (path === "/api/auth/me") return signedIn ? route.fulfill({ json: other }) : route.fulfill({ status: 401, json: { detail: "Sign in" } });
+    if (path === "/api/documents") {
+      await held;
+      return route.fulfill({ json: [] });
+    }
+    return route.fallback();
+  });
+
+  await page.getByRole("button", { name: "Switch account" }).click();
+  await page.locator("input[type=email]").fill(other.email);
+  await page.locator("input[type=password]").fill("Synthetic-only-1!");
+  await page.getByRole("button", { name: "Continue with email" }).click();
+  await page.getByRole("link", { name: "Continue to workspace" }).click();
+  await page.locator('a[href="/company/approvals"]').first().click();
+
+  await expect(page.locator(".loading-state").first()).toBeVisible();
+  await expect(firstCompany).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Selected rows" })).toHaveCount(0);
+  release();
+  await expect(page.getByText("Nothing is waiting for approval.", { exact: false })).toBeVisible();
+  await expect(firstCompany).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Selected rows" })).toHaveCount(0);
+});
