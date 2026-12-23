@@ -11,7 +11,7 @@ import {
   type AgentAction, type AgentActionStatus,
 } from "@/lib/api/agents.service";
 import {
-  eventText, laneName, modeLabel, outcomeText, proposerName, reasonText, statusText, tierLabel, words,
+  actionText, eventText, laneName, modeLabel, outcomeText, proposerName, reasonText, statusText, tierLabel, words,
 } from "./agent-words";
 
 const MODES = ["shadow", "live"];
@@ -56,7 +56,7 @@ export function ActivityTab() {
   const columns: Column<AgentAction>[] = [
     {
       label: "Proposal",
-      render: (action) => <div className="agents-proposal"><strong>{action.description || words(action.action)}</strong><Subject action={action} /></div>,
+      render: (action) => <div className="agents-proposal"><strong>{action.description || actionText(action.action)}</strong><Subject action={action} /></div>,
     },
     { label: "Status", render: (action) => <Badge>{statusText(action)}</Badge>, sortValue: (action) => statusText(action) },
     { label: "Why", render: (action) => <ReasonList reasons={action.reasons} max={2} /> },
@@ -68,7 +68,7 @@ export function ActivityTab() {
       label: "Actions",
       render: (action) => (
         <button type="button" className="btn" onClick={() => setOpenId(action.id)}
-          aria-label={`Details of ${action.description || words(action.action)}`}>Details</button>
+          aria-label={`Details of ${action.description || actionText(action.action)}`}>Details</button>
       ),
     },
   ];
@@ -104,7 +104,7 @@ function ActionDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 ? <p className="agents-notice" role="note"><strong>Shadow record.</strong> This is what the agent would have done. Nothing was changed, and it cannot be approved or rejected.</p>
                 : <p className="agents-notice" role="note">This list only shows proposals. Decide them under Needs you or To approve.</p>}
               <dl className="agents-facts">
-                <dt>Proposal</dt><dd>{data.description || words(data.action)} <span className="agents-muted">{data.action}</span></dd>
+                <dt>Proposal</dt><dd>{data.description || actionText(data.action)} <span className="agents-muted">{data.action}</span></dd>
                 <dt>Agent</dt><dd>{proposerName(data.proposedBy)}</dd>
                 <dt>About</dt><dd><Subject action={data} /></dd>
                 <dt>Mode</dt><dd>{modeLabel(data.mode)}</dd>
