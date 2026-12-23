@@ -10107,14 +10107,12 @@ select option { background:#fff; color:#183452; font-weight: var(--font-weight-m
 @media (max-width:800px) {
   .approval-changes li, .approval-toolbar { grid-template-columns:1fr; }
 }
-/* UI-10: on a phone the queue is three columns (tick, document, amount) and fits the screen. */
-@media (max-width:639.98px) {
-  .approval-table.table-scroll table { min-width:0; }
-  .approval-table.table-scroll th, .approval-table.table-scroll td { white-space:normal; padding:10px 8px; overflow-wrap:anywhere; }
-  .approval-table.table-scroll td.num { white-space:nowrap; }
-  .approval-table .approval-phone { display:block; }
-  .approval-toolbar { padding:12px; }
-}
+/* UI-10: on a phone the queue is three columns (tick, document, amount) and fits the screen. The page adds the
+   class at the width where its buttons move under each row, so the two cannot disagree. */
+.approval-phone-layout.table-scroll table { min-width:0; }
+.approval-phone-layout.table-scroll th, .approval-phone-layout.table-scroll td { white-space:normal; padding:10px 8px; overflow-wrap:anywhere; }
+.approval-phone-layout.table-scroll td.num { white-space:nowrap; }
+.approval-phone-layout .approval-phone { display:block; }
 .dashboard-widget-attention {
   grid-column: span 12;
 }

@@ -246,7 +246,7 @@ export function ApprovalQueuePage({ user }: { user: User }) {
         </div>
         <DataTable<Row>
           key={queueKey}
-          className="approval-table"
+          className={phone ? "approval-phone-layout" : undefined}
           pageSizes={LIST_PAGE_SIZES}
           rows={rows}
           rowKey={(row) => row.selectionKey}
