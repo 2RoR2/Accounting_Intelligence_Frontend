@@ -1,5 +1,5 @@
 "use client";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { currencyCode, formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { PAGE_PURPOSE, otherPageHref } from "@/lib/page-purpose";
@@ -46,6 +46,8 @@ import {
   SearchInput,
 } from "@/components/common/ui";
 import { matchReasonText } from "./match-reasons";
+import { LIST_PAGE_SIZES, sortDate, sortNumber } from "@/components/common/ui/data-table-model";
+import { bankTotals, sumDecimals } from "./bank-totals";
 
 type ImportColumn = "posted_date" | "value_date" | "description" | "reference" | "debit" | "credit" | "currency";
 const IMPORT_COLUMNS: Array<{ key: ImportColumn; label: string; required: boolean }> = [
@@ -57,19 +59,6 @@ const IMPORT_COLUMNS: Array<{ key: ImportColumn; label: string; required: boolea
   { key: "credit", label: "Credit (Money In)", required: true },
   { key: "currency", label: "Currency", required: false },
 ];
-
-function addDecimalValues(values: Array<string | null | undefined>): string {
-  const cents = values.reduce((total, value) => {
-    if (!value || !/^-?\d+(?:\.\d{1,2})?$/.test(value)) return total;
-    const negative = value.startsWith("-");
-    const [whole, fraction = ""] = value.replace(/^-/, "").split(".");
-    const amount = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
-    return total + (negative ? -amount : amount);
-  }, 0n);
-  const negative = cents < 0n;
-  const absolute = negative ? -cents : cents;
-  return `${negative ? "-" : ""}${absolute / 100n}.${String(absolute % 100n).padStart(2, "0")}`;
-}
 
 type AmountReviewFilter = BankTransactionAnomalyStatus | "not_checked" | "";
 
@@ -93,7 +82,6 @@ export function MoneyFlowPage({
   const [month, setMonth] = useState("");
   const [statusFilter, setStatusFilter] = useState<MatchStatus | "">("");
   const [amountReviewFilter, setAmountReviewFilter] = useState<AmountReviewFilter>("");
-  const [statusOpen, setStatusOpen] = useState(false);
   const [detail, setDetail] = useState<BankMoneyTransactionDetail | null>(null);
   const [selectedCandidateId, setSelectedCandidateId] = useState("");
   const selectedCandidate = detail?.candidates?.find((candidate) => candidate.id === selectedCandidateId);
@@ -118,17 +106,8 @@ export function MoneyFlowPage({
   const [dateFormat, setDateFormat] = useState<"" | "iso" | "dmy" | "mdy">("");
   const [defaultCurrency, setDefaultCurrency] = useState("MYR");
   const [importPreview, setImportPreview] = useState<BankImportPreview | null>(null);
-  const statusRef = useRef<HTMLDivElement>(null);
   const autoOpenedTransaction = useRef("");
   const searchParams = useSearchParams();
-
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      if (!statusRef.current?.contains(event.target as Node)) setStatusOpen(false);
-    };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
-  }, []);
 
   const { data: rows, error, loading, refresh } = useResource(
     () => getMoneyTransactions(user, direction),
@@ -345,10 +324,12 @@ export function MoneyFlowPage({
   const anomalyCount = matchingRows.filter((r) => r.anomaly?.status === "anomaly").length;
   const insufficientBaselineCount = matchingRows.filter((r) => r.anomaly?.status === "insufficient_baseline").length;
   const notCheckedCount = matchingRows.filter((r) => !r.anomaly).length;
-  const pageTotals = Array.from(new Set(filtered.map((row) => row.currency ?? ""))).map((currency) => ({
-    currency: currency || "MYR",
-    amount: addDecimalValues(filtered.filter((row) => (row.currency ?? "") === currency).map((row) => row.amount)),
-  }));
+  // UI-11: one line per currency, from the company's cash summary and the rows now shown, added exactly.
+  const shownTotals = new Map(filtered.length ? bankTotals(filtered).map((total) => [total.currency, direction === "money_in" ? total.moneyIn : total.moneyOut]) : []);
+  const cash = new Map((summary?.currencies ?? []).map((item) => [currencyCode(item.currency), item]));
+  const summaryCurrencies = [...new Set([...cash.keys(), ...shownTotals.keys()])];
+  const mixed = summaryCurrencies.length > 1;
+  const amountText = (value: string | undefined, currency: string) => formatMoney(value, { currency, mixed });
 
   const canMatchSingle = !!detail && canManageBankLine && !detail.recordedDocumentId && isUnallocated(detail) &&
     detail.status !== "matched" && detail.status !== "ignored";
@@ -366,236 +347,103 @@ export function MoneyFlowPage({
       />
 
       {notice && (
-        <div
-          className="notice success"
-          style={{
-            marginBottom: 12,
-            padding: "10px 14px",
-            borderRadius: 8,
-            background: "#e8f6ee",
-            color: "#0f6b3c",
-            border: "1px solid #b7e4c7",
-            fontWeight: 500,
-          }}
-        >
-          {notice}
-        </div>
+        <div className="notice success" role="status">{notice}</div>
       )}
 
       {actionError && !detail && !importFile && <p role="alert" className="notice danger">{actionError}</p>}
 
-      <Panel className={`cash-summary-panel cash-summary-${direction}`}>
-        <div className="cash-summary-inner">
-          <div className="cash-summary-kicker">CASH SUMMARY BY CURRENCY</div>
-          <div className="cash-summary-description">Cash movement only; this is not a profit and loss statement.</div>
-          {summary?.currencies.length ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
-            {summary.currencies.map((item) => {
-              const currency = item.currency;
-              const label = currency ?? "MYR";
-              const net = addDecimalValues([item.moneyIn, `-${item.moneyOut}`]);
-              return <div className="cash-summary-currency" key={label}>
-                <strong className="cash-summary-currency-label">{label}</strong>
-                <div><span>Money In</span><strong>{money(item.moneyIn, currency)}</strong></div>
-                <div><span>Money Out</span><strong>{money(item.moneyOut, currency)}</strong></div>
-                <div className="cash-summary-net"><span>Net movement</span><strong>{money(net, currency ?? "MYR")}</strong></div>
-              </div>;
-            })}
-          </div> : <p className="cash-summary-empty">{rows.length ? "Cash summary is unavailable for the bank rows shown." : "No imported bank transactions yet."}</p>}
-        </div>
+      <Panel className="money-summary">
+        {summaryCurrencies.length ? <table className="money-summary-table">
+          <thead><tr><th scope="col">Currency</th><th scope="col">Money In</th><th scope="col">Money Out</th><th scope="col">Net movement</th><th scope="col">Total of rows shown</th></tr></thead>
+          <tbody>{summaryCurrencies.map((currency) => {
+            const item = cash.get(currency);
+            return <tr key={currency}>
+              <th scope="row">{currency}</th>
+              <td data-label="Money In">{amountText(item?.moneyIn, currency)}</td>
+              <td data-label="Money Out">{amountText(item?.moneyOut, currency)}</td>
+              <td data-label="Net movement">{amountText(item ? sumDecimals([item.moneyIn, `-${item.moneyOut}`]) : undefined, currency)}</td>
+              <td data-label="Total of rows shown">{amountText(shownTotals.get(currency), currency)}</td>
+            </tr>;
+          })}</tbody>
+        </table> : null}
+        <p className="money-summary-note">{summaryCurrencies.length
+          ? "Cash movement only; this is not a profit and loss statement."
+          : rows.length ? "Cash summary is unavailable for the bank rows shown." : "No imported bank transactions yet."}</p>
       </Panel>
 
-      <div
-        className={`stats-row money-flow-stats money-flow-stats-${direction}`}
-        style={{
-          margin: "16px 0",
-          display: "grid",
-          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-          gap: 12,
-        }}
-      >
-        <Panel>
-          <div style={{ padding: "12px 16px" }}>
-            <small style={{ color: "var(--muted)" }}>Bank rows</small>
-            <div style={{ fontSize: 24, fontWeight: 600 }}>{filtered.length}</div>
-          </div>
-        </Panel>
-        <Panel>
-          <div style={{ padding: "12px 16px" }}>
-            <small style={{ color: "var(--muted)" }}>This page total</small>
-            <div style={{ fontSize: 18, fontWeight: 600 }}>{pageTotals.length ? pageTotals.map((item) => <div key={item.currency ?? "none"}>{money(item.amount, item.currency)}</div>) : "—"}</div>
-          </div>
-        </Panel>
-        <Panel>
-          <div style={{ padding: "12px 16px" }}>
-            <small style={{ color: "var(--muted)" }}>Verified</small>
-            <div style={{ fontSize: 24, fontWeight: 600 }}>{matched}</div>
-          </div>
-        </Panel>
-      </div>
-
       <Panel>
-        <div style={{ padding: "12px 16px 0" }}>
-          <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 8 }}>
-            Search covers bank description, reference, bank account, related record, related document, date and amount.
-          </div>
-          <div className="filter-bar" style={{ flexWrap: "wrap", gap: 10, alignItems: "flex-end" }}>
-            <div style={{ minWidth: 260, flex: "1 1 260px" }}>
-              <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>
-                Search
-              </label>
-              <SearchInput
-                value={search}
-                onChange={setSearch}
-                placeholder="Description, reference, bank, record…"
-              />
-            </div>
-            <div>
-              <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>
-                Month
-              </label>
-              <input
-                aria-label="Month"
-                type="month"
-                value={month}
-                onChange={(e) => setMonth(e.target.value)}
-                style={{ minWidth: 160 }}
-              />
-            </div>
-            <div ref={statusRef} style={{ position: "relative" }}>
-              <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>
-                Verification
-              </label>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setStatusOpen((open) => !open)}
-                aria-expanded={statusOpen}
-                style={{ minWidth: 150, justifyContent: "space-between" }}
-              >
-                {statusFilter ? BANK_MATCH_LABELS[statusFilter] : "All statuses"}
-              </button>
-              {statusOpen && (
-                <div
-                  role="listbox"
-                  style={{
-                    position: "absolute",
-                    top: "calc(100% + 4px)",
-                    left: 0,
-                    minWidth: 160,
-                    background: "#fff",
-                    border: "1px solid #e5e0d8",
-                    borderRadius: 8,
-                    boxShadow: "0 8px 24px rgba(42, 58, 74, 0.12)",
-                    zIndex: 20,
-                    padding: 4,
-                  }}
-                >
-                  {(["", "matched", "partially_matched", "proposed", "unmatched", "ignored"] as const).map((value) => (
-                    <button
-                      key={value || "all"}
-                      type="button"
-                      role="option"
-                      aria-selected={statusFilter === value}
-                      onClick={() => {
-                        setStatusFilter(value);
-                        setStatusOpen(false);
-                      }}
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        textAlign: "left",
-                        border: 0,
-                        background: statusFilter === value ? "#2a3a4a" : "transparent",
-                        color: statusFilter === value ? "#f6f1e8" : "#2a3a4a",
-                        borderRadius: 6,
-                        padding: "8px 10px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {value ? BANK_MATCH_LABELS[value] : "All statuses"}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div>
-              <label style={{ display: "block", fontSize: 12, color: "var(--muted)", marginBottom: 4 }}>
-                Amount review
-              </label>
-              <select
-                aria-label="Amount review"
-                value={amountReviewFilter}
-                onChange={(event) => setAmountReviewFilter(event.target.value as AmountReviewFilter)}
-                style={{ minWidth: 190 }}
-              >
-                <option value="">All amount checks</option>
-                <option value="anomaly">Flagged for review</option>
-                <option value="normal">No amount alert</option>
-                <option value="insufficient_baseline">Needs more history</option>
-                <option value="not_checked">Not assessed</option>
-              </select>
-            </div>
-            {(search || month || statusFilter || amountReviewFilter) && (
-              <button
-                className="btn small"
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  setMonth("");
-                  setStatusFilter("");
-                  setAmountReviewFilter("");
-                }}
-                style={{ marginBottom: 2 }}
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
-          <div className="money-flow-review-summary" role="status" aria-label="Amount review summary">
-            <span className="money-flow-review-summary-count">
-              Showing <strong>{filtered.length}</strong> of <strong>{rows.length}</strong> bank rows
+        <div className="money-filters">
+          <SearchInput value={search} onChange={setSearch} placeholder="Description, reference, bank, record…" />
+          <input aria-label="Month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+          <select aria-label="Verification" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as MatchStatus | "")}>
+            {(["", "matched", "partially_matched", "proposed", "unmatched", "ignored"] as const).map((value) => <option key={value || "all"} value={value}>{value ? BANK_MATCH_LABELS[value] : "All statuses"}</option>)}
+          </select>
+          <select aria-label="Amount review" value={amountReviewFilter} onChange={(event) => setAmountReviewFilter(event.target.value as AmountReviewFilter)}>
+            <option value="">All amount checks</option>
+            <option value="anomaly">Flagged for review</option>
+            <option value="normal">No amount alert</option>
+            <option value="insufficient_baseline">Needs more history</option>
+            <option value="not_checked">Not assessed</option>
+          </select>
+          {(search || month || statusFilter || amountReviewFilter) && (
+            <button className="btn small" type="button" onClick={() => { setSearch(""); setMonth(""); setStatusFilter(""); setAmountReviewFilter(""); }}>Clear filters</button>
+          )}
+        </div>
+        <div className="money-flow-review-summary" role="status" aria-label="Amount review summary">
+          <span className="money-flow-review-summary-count">
+            Showing <strong>{filtered.length}</strong> of <strong>{rows.length}</strong> bank rows · <strong>{matched}</strong> verified
+          </span>
+          <span className={`money-flow-review-chip${anomalyCount > 0 ? " money-flow-review-chip-flagged" : ""}`}>
+            <strong>{anomalyCount}</strong> flagged for review
+          </span>
+          <span className={`money-flow-review-chip${insufficientBaselineCount > 0 ? " money-flow-review-chip-history" : ""}`}>
+            <strong>{insufficientBaselineCount}</strong> need more history
+          </span>
+          {notCheckedCount > 0 && (
+            <span className="money-flow-review-chip">
+              <strong>{notCheckedCount}</strong> not assessed
             </span>
-            <span className={`money-flow-review-chip${anomalyCount > 0 ? " money-flow-review-chip-flagged" : ""}`}>
-              <strong>{anomalyCount}</strong> flagged for review
-            </span>
-            <span className={`money-flow-review-chip${insufficientBaselineCount > 0 ? " money-flow-review-chip-history" : ""}`}>
-              <strong>{insufficientBaselineCount}</strong> need more history
-            </span>
-            {notCheckedCount > 0 && (
-              <span className="money-flow-review-chip">
-                <strong>{notCheckedCount}</strong> not assessed
-              </span>
-            )}
-            {month && <span className="money-flow-review-summary-note">Month uses bank row date</span>}
-          </div>
+          )}
+          {month && <span className="money-flow-review-summary-note">Month uses bank row date</span>}
         </div>
         <DataTable
           rows={filtered}
           rowKey={(r) => r.id}
+          pageSizes={LIST_PAGE_SIZES}
+          className="money-lines"
           emptyMessage={rows.length
             ? "No bank transactions match these filters. Clear a filter to see more transactions."
             : "No bank transactions yet. Import a statement to see transactions here."}
           columns={[
-            { label: "Date", render: (r) => r.postedDate },
+            { label: "Date", className: "max-sm:hidden", sortValue: (r) => sortDate(r.postedDate), render: (r) => formatDate(r.postedDate) },
             {
-              label: "Bank description",
-              render: (r) => <strong>{r.description}</strong>,
+              label: "Description",
+              className: "money-desc",
+              sortValue: (r) => r.description,
+              render: (r) => <>
+                <strong>{r.description}</strong>
+                <small>{r.reference || "No reference"} · {r.bankAccountRef || "No bank account"}</small>
+                <small className="sm:hidden">{formatDate(r.postedDate)} · {r.status === "needs_review" ? BANK_MATCH_LABELS[bankMatchStatus(r)] : bankLineStatusLabel(r)}{r.anomaly?.status === "anomaly" ? " · Flagged for review" : ""}</small>
+              </>,
             },
-            { label: "Reference", render: (r) => r.reference || "—" },
-            { label: "Bank account", render: (r) => r.bankAccountRef || "—" },
             {
               label: "Amount",
+              align: "right",
+              sortValue: (r) => sortNumber(r.amount),
               render: (r) => <strong>{money(r.amount, r.currency)}</strong>,
             },
             {
-              label: "Verification",
+              label: "Status",
+              className: "max-sm:hidden",
               render: (r) => <>
                 <Badge>{r.status === "needs_review" ? BANK_MATCH_LABELS[bankMatchStatus(r)] : bankLineStatusLabel(r)}</Badge>
                 {r.paymentPosted && <> <Badge>Payment posted</Badge></>}
+                <small>{r.codingDecision ? "Coded" : "Uncoded"}</small>
               </>,
             },
             {
               label: "Amount review",
+              className: "max-sm:hidden",
               render: (r) => (
                 <span title={r.anomaly?.reason || "No amount assessment is available for this row."}>
                   <Badge>{amountReviewLabel(r.anomaly?.status)}</Badge>
@@ -603,29 +451,19 @@ export function MoneyFlowPage({
               ),
             },
             {
-              label: "Accounting",
-              render: (r) => <Badge>{r.codingDecision ? "Coded" : "Uncoded"}</Badge>,
-            },
-            {
-              label: "Related record",
-              render: (r) => r.relatedRecordId
-                ? <Link href={`${base}/records/${r.relatedRecordId}`}>{r.relatedRecordCode || "Record"}</Link>
-                : r.relatedRecordCode || "—",
-            },
-            {
-              label: "Original document",
-              render: (r) => <BankLineDocumentLink line={r} base={base} />,
+              label: "Record · document",
+              className: "max-sm:hidden",
+              render: (r) => <>
+                {r.relatedRecordId
+                  ? <Link href={`${base}/records/${r.relatedRecordId}`}>{r.relatedRecordCode || "Record"}</Link>
+                  : r.relatedRecordCode || "—"}
+                <small><BankLineDocumentLink line={r} base={base} /></small>
+              </>,
             },
             {
               label: "Action",
               render: (r) => (
-                <button
-                  className="btn small"
-                  type="button"
-                  onClick={() => void openDetail(r.id)}
-                >
-                  Review
-                </button>
+                <button className="btn small" type="button" onClick={() => void openDetail(r.id)}>Review</button>
               ),
             },
           ]}
