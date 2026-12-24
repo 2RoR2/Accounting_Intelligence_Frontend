@@ -32,6 +32,7 @@ export function ChartReadout({ label, items }: { label: string; items: ReadoutIt
 
 function Swatch({ series }: { series: ChartSeries }) {
   const color = chartColor(series.slot);
+  if (series.kind === "band") return <i aria-hidden="true" className="inline-block h-3 w-5.5 rounded-[3px] opacity-30" style={{ background: color }} />;
   if (series.kind === "bar") {
     const hatch = `repeating-linear-gradient(135deg, ${color} 0 2px, transparent 2px 4px)`;
     return (
@@ -50,8 +51,8 @@ function Swatch({ series }: { series: ChartSeries }) {
   );
 }
 
-/** The key: the same marks as the plot, so a series is never told by colour alone. `markers` names the diamonds. */
-export function ChartKey({ series, markers }: { series: ChartSeries[]; markers?: string }) {
+/** The key: the same marks as the plot, so a series is never told by colour alone. `markers` names the diamonds, `limit` the dashed line across. */
+export function ChartKey({ series, markers, limit }: { series: ChartSeries[]; markers?: string; limit?: string }) {
   return (
     <ul aria-label="Chart key" className="m-0 mt-2.5 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-xs text-ink-muted">
       {series.map((item) => (
@@ -60,6 +61,14 @@ export function ChartKey({ series, markers }: { series: ChartSeries[]; markers?:
           {item.label}
         </li>
       ))}
+      {limit && (
+        <li className="inline-flex items-center gap-1.5">
+          <svg aria-hidden="true" width="22" height="10" viewBox="0 0 22 10">
+            <line x1="0" x2="22" y1="5" y2="5" stroke="var(--color-ink-muted)" strokeWidth="1.5" strokeDasharray="5 3" />
+          </svg>
+          {limit}
+        </li>
+      )}
       {markers && (
         <li className="inline-flex items-center gap-1.5">
           <i aria-hidden="true" className="inline-block size-2.5 rotate-45 rounded-[2px] bg-(--chart-flag,var(--color-warn))" />

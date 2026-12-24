@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ChartKey, type ChartSeries } from "../src/components/common/charts";
 import { getForecast, normalizeForecast, type WeeklyForecast, type WeeklyView } from "../src/features/common/insights/insights-api";
 import {
   firstLowWeek, fromSen, hasChanges, NO_CHANGES, readMinimum, toSen, weekIndex, weeklyBasis, weeklyIsEmpty, weeklyParties, weeklyPicture,
@@ -214,4 +218,28 @@ test("the request is one GET with nothing the person tried in it", async (t) => 
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0], "GET");
   assert.match(calls[0][1], /\/api\/agents\/forecast$/);
+});
+
+(globalThis as { React?: typeof React }).React = React;
+
+test("the chart key shows a band and a dashed limit only when they are asked for", () => {
+  const line: ChartSeries = { key: "closing", label: "Closing balance", kind: "line", slot: 3 };
+  const plain = renderToStaticMarkup(createElement(ChartKey, { series: [line] }));
+  assert.equal((plain.match(/<li /g) ?? []).length, 1);
+  assert.doesNotMatch(plain, /opacity-30|ink-muted\)"/);
+  const full = renderToStaticMarkup(createElement(ChartKey, {
+    series: [{ key: "range", label: "Usual range", kind: "band", slot: 3 }, line], limit: "Minimum balance", markers: "Below the minimum",
+  }));
+  assert.match(full, /opacity-30" style="background:var\(--color-chart-3\)"><\/i>Usual range/);
+  assert.match(full, /stroke="var\(--color-ink-muted\)"[^>]*stroke-dasharray="5 3"><\/line><\/svg>Minimum balance/);
+  assert.match(full, /Below the minimum/);
+});
+
+test("the band, the limit and picking are extras: a chart that does not ask for them has none of their parts", () => {
+  const plots = readFileSync("src/components/common/charts/plots.tsx", "utf8");
+  assert.match(plots, /limit\?: number;/);
+  assert.match(plots, /onPick\?: \(index: number\) => void;/);
+  assert.match(plots, /\{limit !== undefined && \(/);
+  assert.match(plots, /\{onPick && <Picks /);
+  assert.match(plots, /const pickByKey = onPick && /);
 });

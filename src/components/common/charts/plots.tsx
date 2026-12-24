@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import {
   Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, useActiveTooltipLabel,
   usePlotArea, XAxis, YAxis,
@@ -51,6 +51,10 @@ export type SeriesPlotProps = {
   label: string;
   /** Leaves out column names that would run into each other, keeping the first and last. The read-out and the table have all. */
   thinLabels?: boolean;
+  /** A dashed line across the chart at this figure, such as a minimum balance (FE-07). */
+  limit?: number;
+  /** Makes the columns pickable: a click, a tap, or Enter or Space on the column the arrows have reached (FE-07). */
+  onPick?: (index: number) => void;
 };
 
 /** Tells the page which column the pointer, a tap or an arrow key has reached. Leaving the chart reports nothing. */
@@ -101,12 +105,27 @@ function Markers({ markers, columns }: { markers: ChartMarker[]; columns: number
   ));
 }
 
-export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick, markers = [], active, onActive, label, thinLabels }: SeriesPlotProps) {
+/**
+ * One clear target over each column, marker included. Not the chart's own click: Recharts works out the column under
+ * the pointer a frame late, so a quick click or a tap would have none.
+ */
+function Picks({ columns, onPick }: { columns: number; onPick: (index: number) => void }) {
+  const plot = usePlotArea();
+  if (!plot) return null;
+  const width = plot.width / columns;
+  return Array.from({ length: columns }, (_, index) => (
+    <rect key={index} className="chart-pick cursor-pointer" x={plot.x + width * index} y={0} width={width} height={plot.y + plot.height}
+      fill="transparent" onClick={() => onPick(index)} />
+  ));
+}
+
+export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick, markers = [], active, onActive, label, thinLabels, limit, onPick }: SeriesPlotProps) {
   const patternId = `hatch${useId().replace(/[^\w-]/g, "")}`;
   const intro = useIntro();
   const labels = data.map((row) => String(row[xKey]));
   const bars = series.filter((item) => item.kind === "bar");
-  const lines = series.filter((item) => item.kind !== "bar");
+  const bands = series.filter((item) => item.kind === "band");
+  const lines = series.filter((item) => item.kind === "line" || item.kind === "area");
 
   const dot = (item: ChartSeries) => function Dot({ cx, cy, index, value }: { cx?: number; cy?: number; index?: number; value?: unknown }) {
     const at = Array.isArray(value) ? value[1] : value;
@@ -117,8 +136,16 @@ export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick,
     );
   };
 
+  // Recharts would take Enter as "stop reading this column", so a pick is caught before it gets there.
+  const pickByKey = onPick && ((event: KeyboardEvent) => {
+    if ((event.key !== "Enter" && event.key !== " ") || active < 0 || active >= data.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onPick(active);
+  });
+
   return (
-    <ChartContainer className="aspect-auto size-full" initialDimension={UNMEASURED}>
+    <ChartContainer className="aspect-auto size-full" initialDimension={UNMEASURED} onKeyDownCapture={pickByKey}>
       <ComposedChart data={data} margin={{ top: markers.length ? 26 : 14, right: 10, bottom: 0, left: 0 }} barGap={2} accessibilityLayer aria-label={label}>
         <defs>
           {bars.filter((item) => item.mark === "hatch").map((item) => (
@@ -135,6 +162,10 @@ export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick,
         <XAxis dataKey={xKey} interval={thinLabels ? "preserveStartEnd" : 0} tickLine={false} axisLine={false} tickMargin={8} />
         <MoneyAxis domain={domain} ticks={ticks} formatTick={formatTick} />
         <ReferenceLine y={0} stroke="var(--color-chart-axis)" strokeOpacity={0.7} />
+        {bands.map((item) => (
+          <Area key={item.key} className="chart-band" type="linear" dataKey={item.key} name={item.label} stroke="none" fill={chartColor(item.slot)} fillOpacity={0.18}
+            dot={false} activeDot={false} {...intro} />
+        ))}
         <Bars series={bars} columns={data.length} patternId={patternId} intro={intro} />
         {lines.map((item) =>
           item.kind === "area" ? (
@@ -145,7 +176,11 @@ export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick,
               strokeDasharray={item.mark === "dash" ? "6 4" : undefined} dot={dot(item)} activeDot={false} {...intro} />
           ),
         )}
+        {limit !== undefined && (
+          <ReferenceLine className="chart-limit" y={limit} stroke="var(--color-ink-muted)" strokeWidth={1.5} strokeDasharray="6 4" ifOverflow="hidden" />
+        )}
         <Markers markers={markers} columns={data.length} />
+        {onPick && <Picks columns={data.length} onPick={onPick} />}
         <ActiveColumn labels={labels} onActive={onActive} />
       </ComposedChart>
     </ChartContainer>
