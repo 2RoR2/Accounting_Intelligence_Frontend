@@ -2,15 +2,18 @@
 
     python chain-walk.fixture.py serve    reset the demo company, prepare the day before, then serve the API
     python chain-walk.fixture.py email    file the walk's email and run the Bills agent's hourly scan once
+    python chain-walk.fixture.py tomorrow DOCUMENT BANK_LINE    prepare tomorrow's batch; say who did the walk's own actions
 
 Run it with the backend's own interpreter; chain-walk.config.ts does. docs/CHAIN_WALK.md says what each part stands for.
 
-It refuses any database that is not on this machine or whose name does not contain "chain_walk", and a backend folder with
-a .env file. Keys and passwords are removed from its environment first, so nothing here can reach a hosted service.
+It refuses any database that is not on 127.0.0.1 or whose name does not contain "chain_walk", and a backend folder with a
+.env file, before any shortcut below can run. chain-walk.spec.ts tests the refusals. Keys and passwords are removed from its environment first, so nothing here can reach a hosted service.
 
 What is not the product (docs/CHAIN_WALK.md lists these for the reader too):
 - the text model is a script that answers with the demo documents' labels. The reader around it is the real one;
-- lanes go live without their evidence, through the backend tests' ``proven()``, and without a fresh sign-in code;
+- lanes go live without their evidence, through the backend tests' ``proven()``, and without a fresh sign-in code. Each lane
+  is first tried without it, and must be refused;
+- tomorrow's batch is prepared by the real route with its date moved on one day;
 - the agent's log is dated yesterday for the one prior-day payment, as the backend's AG-17 tests do;
 - the emailed document gets an id that the 1-in-20 spot check does not pick;
 - sessions are issued here: reserved addresses are sent no sign-in code.
@@ -31,7 +34,6 @@ from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
-from urllib.parse import urlsplit
 
 BACKEND = Path(os.environ["CHAIN_WALK_BACKEND"]).resolve()
 WORK = Path(os.environ["CHAIN_WALK_WORK"]).resolve()
@@ -53,9 +55,9 @@ def refuse(why: str):
 
 def environment() -> None:
     url = os.environ.get("CHAIN_WALK_DATABASE_URL", "")
-    parts = urlsplit(url)
-    if parts.hostname not in {"127.0.0.1", "localhost", "::1"} or "chain_walk" not in parts.path:
-        refuse('CHAIN_WALK_DATABASE_URL must be a database on this machine with "chain_walk" in its name: it is wiped.')
+    # The whole address, not its parsed host: a list of hosts or ?host=... could name another machine.
+    if not re.fullmatch(r"postgresql://([^@/?#,]*@)?127\.0\.0\.1(:\d+)?/\w*chain_walk\w*", url):
+        refuse('CHAIN_WALK_DATABASE_URL must be a database on 127.0.0.1 with "chain_walk" in its name: it is wiped.')
     if (BACKEND / ".env").exists():
         refuse("The backend folder has a .env file. Use a clean checkout, so no real setting can be read.")
     for name in list(os.environ):
@@ -179,12 +181,25 @@ class Company:
         from services.agents import dispatcher
         dispatcher.drain(dispatcher.handlers())
 
-    def go_live(self, lane: str) -> None:
+    def go_live(self, lane: str) -> str:
+        """Switch a lane on, after checking that the product refuses it without evidence. Returns that refusal."""
         from services.agents import lanes, policy, policy_store
         from tests.integration.lane_evidence import proven
-        with proven(), self.connect() as db:
-            figures = policy.lane_figures(lanes.registry()[lane], policy_store.snapshot(db, self.tenant)["settings"])
-            policy_store.set_lane(db, self.users[ADMIN], self.tenant, lane, "live", figures, "SAMPLE: local chain walk")
+
+        def switch():
+            with self.connect() as db:
+                figures = policy.lane_figures(lanes.registry()[lane], policy_store.snapshot(db, self.tenant)["settings"])
+                policy_store.set_lane(db, self.users[ADMIN], self.tenant, lane, "live", figures, "SAMPLE: local chain walk")
+
+        try:
+            switch()
+        except policy_store.PolicyRefusal as refusal:
+            refused = f"{refusal.status} {refusal.code}"
+        else:
+            raise SystemExit(f"The lane {lane} went live with no evidence: the go-live gate is not there.")
+        with proven():
+            switch()
+        return refused
 
 
 def statement(bill: dict, reference: str) -> str:
@@ -192,8 +207,9 @@ def statement(bill: dict, reference: str) -> str:
             f"{bill['paid']},SAMPLE DUITNOW TRANSFER TO {bill['payee']},{reference},{bill['total']},\r\n")
 
 
-def the_day_before(company: Company, tokens: dict, account: str) -> str:
-    """One bill the Bank agent paid by itself yesterday, and its review batch. Returns the batch's id."""
+def the_day_before(company: Company, tokens: dict, account: str) -> tuple[str, dict]:
+    """One bill the Bank agent paid by itself yesterday, and its review batch. Returns the batch's id and each lane's
+    refusal before it was switched on."""
     import main
     from fastapi.testclient import TestClient
     from services.admin.demo_company import Api
@@ -202,7 +218,7 @@ def the_day_before(company: Company, tokens: dict, account: str) -> str:
 
     api = Api(TestClient(main.app, base_url="http://127.0.0.1"), tokens)
     document = company.email(PRIOR)
-    company.go_live("bill.prepare")  # after a first read: the lane is confirmed for the readers in use
+    gate = {"bill.prepare": company.go_live("bill.prepare")}  # after a first read: the lane is confirmed for the readers in use
     company.scan()
     ask = company.one("""SELECT id FROM agent_actions WHERE tenant_id=%s AND action='document.approve_and_post'
         AND subject_id=%s""", company.tenant, document)
@@ -215,7 +231,7 @@ def the_day_before(company: Company, tokens: dict, account: str) -> str:
                              "default_currency": "MYR"}).json()
     api.call(ACCOUNTANT, "POST", f"/api/bank-imports/{preview['importId']}/confirm")
     company.run_jobs()
-    company.go_live("bank.payment")
+    gate["bank.payment"] = company.go_live("bank.payment")
     match = company.one("""SELECT c.id FROM reconciliation_candidates c JOIN bank_transactions t
         ON t.id=c.bank_transaction_id WHERE t.import_id=%s""", preview["importId"])
     api.call(ACCOUNTANT, "POST", f"/api/bank/reconciliation/candidates/{match['id']}/decision", json={
@@ -229,7 +245,7 @@ def the_day_before(company: Company, tokens: dict, account: str) -> str:
     prepared = api.call(ACCOUNTANT, "POST", "/api/agents/batches/prepare", json={}).json()["prepared"]
     if len(prepared) != 1:
         raise SystemExit(f"Expected one prior-day batch, got {len(prepared)}: the Bank agent did not pay the bill.")
-    return prepared[0]["id"]
+    return prepared[0]["id"], gate
 
 
 def seed(*arguments: str) -> None:
@@ -261,12 +277,12 @@ def serve() -> None:
     tokens = {name: create_access_token(str(company.users[name]["id"]), found[0]) for name, found in sessions.items()}
     _world, book, chosen = world_seed.build("demo", codes=["co1"])
     opening = world_seed.history_statements(book, chosen[0])[-1]
-    batch = the_day_before(company, tokens, opening.account_ref)
+    batch, gate = the_day_before(company, tokens, opening.account_ref)
     reference = f"{WALK['number']}X" if BREAK == "statement" else WALK["number"]
     (WORK / "july-SAMPLE.csv").write_text(statement(WALK, reference), encoding="utf-8", newline="")
     STATE.write_text(json.dumps({
         "month": MONTH, "account": opening.account_ref, "openingBalance": str(opening.closing), "prior": PRIOR, "walk": WALK,
-        "batchId": batch, "statement": str(WORK / "july-SAMPLE.csv"),
+        "batchId": batch, "gate": gate, "statement": str(WORK / "july-SAMPLE.csv"),
         "cookies": {role: {main.ACCESS: tokens[name], main.REFRESH: sessions[name][1]}
                     for role, name in (("admin", ADMIN), ("accountant", ACCOUNTANT))}}), encoding="utf-8")
     say(f"ready ({time.monotonic() - started:.0f} s)")
@@ -281,7 +297,35 @@ def email() -> None:
     print(json.dumps({"documentId": document}))
 
 
+def tomorrow(document: str, line: str) -> None:
+    """Prepare the batch that would hold today's work, through the real route, as if it were tomorrow."""
+    import main
+    from fastapi.testclient import TestClient
+    from services.admin.demo_company import Api
+    from services.agents import batches
+
+    company = Company()
+    token = json.loads(STATE.read_text(encoding="utf-8"))["cookies"]["accountant"][main.ACCESS]
+    real = batches._today
+    batches._today = lambda db, at=None: real(db, datetime.now(UTC) + timedelta(days=1))
+    try:
+        api = Api(TestClient(main.app, base_url="http://127.0.0.1"), {ACCOUNTANT: token})
+        prepared = api.call(ACCOUNTANT, "POST", "/api/agents/batches/prepare", json={}).json()["prepared"]
+    finally:
+        batches._today = real
+    with company.connect() as db:
+        done = db.execute("""SELECT a.action, a.tier, e.actor_role AS "by" FROM agent_action_events e
+            JOIN agent_actions a ON a.id=e.action_id AND a.tenant_id=e.tenant_id
+            WHERE e.tenant_id=%s AND e.event_type='executed' AND a.subject_id::text=ANY(%s) ORDER BY e.created_at""",
+                          (company.tenant, [document, line])).fetchall()
+        posted = db.execute("""SELECT u.role AS "by" FROM journal_headers j JOIN users u ON u.id=j.posted_by
+            WHERE j.tenant_id=%s AND (j.source_type='document' AND j.source_id::text=%s OR j.source_type='settlement'
+              AND j.source_id IN (SELECT id FROM settlements WHERE source_id::text=%s))""",
+                            (company.tenant, document, line)).fetchall()
+    print(json.dumps({"prepared": prepared, "actions": [dict(row) for row in done], "postedBy": [row["by"] for row in posted]}))
+
+
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     environment()
-    {"serve": serve, "email": email}[sys.argv[1]]()
+    {"serve": serve, "email": email, "tomorrow": tomorrow}[sys.argv[1]](*sys.argv[2:])

@@ -4,7 +4,34 @@ One story through the whole product, in about ten minutes by hand or half a minu
 email, an agent prepares it, a person approves it, the bank statement pays it, a person checks what the agents did
 yesterday, and the month's bank reconciliation is packed as evidence and signed.
 
-The company is the made-up demo company `co1` (Teduhan Senja Kopitiam Sdn. Bhd., DATA-08). Every document says SAMPLE.
+## What the walk does not prove
+
+The set-up replaces these parts, only in a throwaway database on 127.0.0.1. Do not call the walk "end to end" without this
+list.
+
+- **How well a bill is read.** A scripted local model answers with the demo bills' known values. The email checks, the reader
+  around the model and the check of each value against the page are the real ones.
+- **Signing in.** The set-up issues both sessions. Reserved test addresses are never sent a sign-in code.
+- **The go-live gate.** The set-up checks that the product refuses both lanes (`bill.prepare`, `bank.payment`) without
+  evidence, with 409 `AGENT_POLICY_EVIDENCE`. It then switches them on by skipping that check and the fresh code. So the gate
+  is there, and nothing here shows that 50 decided cases would pass it.
+- **The hourly scan's timing.** The Bills agent's scan is run at once instead of on the hour.
+- **The 1-in-20 spot check.** One emailed bill in twenty goes to a person instead of the agent. The set-up gives the bill an
+  id that is not picked, so the walk does not fail one time in twenty.
+- **Staging or the live system.** The walk runs on one machine only.
+- **Email arriving.** The bill is a made-up `.eml` file given to the real intake checks. No mailbox is read.
+- **The walk's own bill in a daily batch.** It is in none, as the story explains under the table.
+
+### The evidence pack does not tie
+
+The pack shows a difference of RM 18,000.00, and its step can still be signed. That equals the demo books' opening balance on 1 June, which the pack lists as not on the statement. The July
+reconciliation completes because it uses the balances the person typed, with a RM 272.25 adjustment for a June card purchase
+that is on the statement and not in the books. The walk checks that the screen shows the difference, and prints it.
+Do not present this pack as a reconciliation that agrees.
+
+## The company
+
+It is the made-up demo company `co1` (Teduhan Senja Kopitiam Sdn. Bhd., DATA-08). Every document says SAMPLE.
 
 ## The story, step by step
 
@@ -18,12 +45,18 @@ The company is the made-up demo company `co1` (Teduhan Senja Kopitiam Sdn. Bhd.,
 | 4 | Accountant | Bank, Reconciliation | "Upload bank statement", "Preview rows", "Confirm import" | One row imported and one exact match to review | The bank line, with this bill as its only suggested match |
 | 5 | Admin | the bank line, "Open review" | "Confirm and post payment" | The payment journal | The bank account in the ledger falls by RM 757.71 |
 | 6 | Accountant | Agents page, Daily batch | Open the payment the Bank agent made yesterday, "Fine", then "Mark batch reviewed" | "Batch reviewed." | The batch is closed, with this person's verdict |
-| 7 | Accountant | Bank, Reconciliation, Period reconciliation | Enter July's balances, "Create period", "Complete reconciliation" | "Reconciliation completed." | The period: no statement difference, nothing unexplained |
-| 8 | Accountant | Month-end | "Build pack", open it, download both files | The pack's figures, marked Reviewed | The files' hashes equal the stored ones |
-| 9 | Accountant | Month-end | "Sign" the step "Bank reconciliation completed" | Done | The step is done, by this person |
+| 7 | nobody | behind the screen | Tomorrow's batch is asked for | Nothing on the screen | No batch: a person posted the walk's bill and its payment |
+| 8 | Accountant | Bank, Reconciliation, Period reconciliation | Enter July's balances, "Create period", "Complete reconciliation" | "Reconciliation completed." | The period: no statement difference, nothing unexplained |
+| 9 | Accountant | Month-end | "Build pack", open it, download both files | The pack's figures, marked Reviewed | The files' hashes equal the stored ones |
+| 10 | Accountant | Month-end | "Sign" the step "Bank reconciliation completed" | Done | The step is done, by this person |
 
-Step 6 looks at a different bill from the rest: PL-05871, RM 225.27. An agent's work is checked the day after, so the
-walk's own bill cannot be in yesterday's batch. The set-up makes that payment and dates it yesterday.
+**Step 6 looks at a different bill from the rest**: PL-05871, RM 225.27. The set-up loads that bill separately, lets the Bank
+agent pay it by itself, and dates the payment yesterday.
+
+**The walk's own bill never reaches a batch, today or tomorrow.** A batch holds only what an agent posted by itself, so that
+a person looks at it afterwards. In this story a person posted both: the admin approved the bill in step 3 and confirmed the
+payment in step 5. The walk checks this (step 7 of the test): it asks the same route for tomorrow's batch, finds none, and
+checks that the admin posted both entries.
 
 ## Run it
 
@@ -47,29 +80,9 @@ model on 8121, builds the frontend, serves it on 3120 and walks. It prints the t
 
 A failed walk starts with `BROKEN JOINT`, the step's number and its name. The steps after it do not run.
 
-The set-up refuses a database on another machine, a database name without `chain_walk`, and a backend folder with a `.env`
-file. It removes keys and passwords from its environment, sends no email and calls no paid model.
-
-## What the walk does not prove
-
-The set-up replaces these parts, only in the throwaway database:
-
-- **How well a bill is read.** The text model is a script that answers with the demo bills' known values. The email checks,
-  the reader around the model and the check of each value against the page are the real ones.
-- **Email arriving.** The bill is a made-up `.eml` file given to the real intake checks. No mailbox is read.
-- **Switching an agent on.** The two lanes used (`bill.prepare`, `bank.payment`) are switched on without the 50 decided
-  cases and the fresh sign-in code the product asks for.
-- **Signing in.** The set-up issues both sessions. Reserved test addresses are never sent a sign-in code.
-- **The spot check.** One emailed bill in twenty goes to a person instead of the agent. The set-up gives the bill an id
-  that is not picked, so the walk does not fail one time in twenty.
-- **The hourly timer.** The Bills agent's scan is run at once instead of on the hour.
-- **Staging or the live system.** The walk runs on one machine only.
-
-**The evidence pack does not tie, and nothing stops the step from being signed.** The pack shows a difference of
-RM 18,000.00. That equals the demo books' opening balance on 1 June, which the pack lists as not on the statement. The July
-reconciliation completes because it uses the balances the person typed, with a RM 272.25 adjustment for a June card purchase
-that is on the statement and not in the books. The walk checks that the screen shows the difference, and prints it.
-Do not present this pack as a reconciliation that agrees.
+The set-up refuses any database address that is not exactly one database on 127.0.0.1 with `chain_walk` in its name, and a
+backend folder with a `.env` file. The test checks each refusal first. It cannot see through a tunnel: do not forward a remote
+database to 127.0.0.1. It removes keys and passwords from its environment, sends no email and calls no paid model.
 
 ## Recommended defaults, for the owner to confirm
 

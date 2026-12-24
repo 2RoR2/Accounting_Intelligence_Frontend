@@ -7,7 +7,7 @@
  */
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { test, expect, type Browser, type Page } from "@playwright/test";
@@ -17,7 +17,7 @@ test.skip(!process.env.CHAIN_WALK_OWN_CONFIG, "run with: npm run test:chain (doc
 type Role = "admin" | "accountant";
 type Bill = { number: string; total: string };
 type State = {
-  month: string; account: string; openingBalance: string; prior: Bill; walk: Bill; batchId: string; statement: string;
+  month: string; account: string; openingBalance: string; prior: Bill; walk: Bill; batchId: string; statement: string; gate: Record<string, string>;
   cookies: Record<Role, Record<string, string>>;
 };
 type Action = {
@@ -26,9 +26,10 @@ type Action = {
 };
 type Journal = { lines: { debit?: string | null; credit?: string | null }[] };
 type BankLine = {
-  id: string; reference: string; matchStatus: string; paymentPosted?: boolean; paymentJournalId?: string | null;
+  id: string; reference: string; matchStatus: string;
   candidates: { recordId: string; documentId: string; status: string }[];
 };
+type Tomorrow = { prepared: unknown[]; actions: { action: string; tier: string; by: string }[]; postedBy: string[] };
 type Step = { key: string; title: string; status: string; canSign: boolean; doneBy: { kind: string; name: string } | null; check: { status: string } | null };
 
 const cents = (value: string | number) => Math.round(Number(value) * 100);
@@ -59,6 +60,31 @@ const saved = async (page: Page, button: string) => {
 };
 const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
+const fixture = async (command: string[], env: Record<string, string> = {}) => {
+  const run = promisify(execFile)(process.env.CHAIN_WALK_PYTHON!, [resolve("tests/browser/chain-walk.fixture.py"), ...command], { timeout: 120_000, env: { ...process.env, ...env } });
+  return (await run).stdout.trim().split("\n").at(-1)!;
+};
+
+test("the set-up refuses anything but a throwaway database on 127.0.0.1", async () => {
+  const folder = join(process.env.CHAIN_WALK_WORK!, "with-env");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, ".env"), "");
+  const url = (value: string) => ({ CHAIN_WALK_DATABASE_URL: value, CHAIN_WALK_WORK: folder });
+  // Nothing answers at any of these addresses, so even a missing guard could reach no database.
+  const refused: [string, Record<string, string>, string][] = [
+    ["another machine", url("postgresql://u@db.example.test:1/chain_walk"), "must be a database on 127.0.0.1"],
+    ["another machine in the query", url("postgresql://u@127.0.0.1:1/chain_walk?host=db.example.test"), "must be a database on 127.0.0.1"],
+    ["two machines", url("postgresql://u@127.0.0.1:1,db.example.test:1/chain_walk"), "must be a database on 127.0.0.1"],
+    ["another database name", url("postgresql://u@127.0.0.1:1/accounting"), "must be a database on 127.0.0.1"],
+    ["a backend folder with a .env file", { ...url("postgresql://u@127.0.0.1:1/chain_walk"), CHAIN_WALK_BACKEND: folder }, "has a .env file"],
+  ];
+  for (const command of [["serve"], ["email"], ["tomorrow", "x", "x"]]) await Promise.all(refused.map(async ([what, env, why]) => {
+    const error = await fixture(command, env).then(() => null, (found: { stderr: string }) => found);
+    expect(error?.stderr, `${command[0]} with ${what}`).toContain("chain-walk: refused.");
+    expect(error?.stderr, `${command[0]} with ${what}`).toContain(why);
+  }));
+});
+
 test("an emailed bill reaches the month-end evidence", async ({ browser }) => {
   const state = JSON.parse(readFileSync(join(process.env.CHAIN_WALK_WORK!, "state.json"), "utf8")) as State;
   const bill = state.walk, problems: string[] = [], times: string[] = [], began = Date.now();
@@ -88,8 +114,7 @@ test("an emailed bill reaches the month-end evidence", async ({ browser }) => {
   const closeStep = async () => (await accountant.record<{ steps: Step[] }>(`/api/agents/close-board?${month}`)).steps.find((step) => step.key === "reconciliation_done")!;
 
   await joint("The email becomes a read document", async () => {
-    const { stdout } = await promisify(execFile)(process.env.CHAIN_WALK_PYTHON!, [resolve("tests/browser/chain-walk.fixture.py"), "email"], { timeout: 120_000 });
-    documentId = JSON.parse(stdout.trim().split("\n").at(-1)!).documentId;
+    documentId = JSON.parse(await fixture(["email"])).documentId;
     expect(documentId, "the intake checks filed no document from the email").toBeTruthy();
     const document = await accountant.record<{ kind: string; category: string; contentRevision: number }>(`/api/documents/${documentId}`);
     expect(document).toMatchObject({ kind: "INVOICE", category: "ACCOUNTS_PAYABLE" });
@@ -99,6 +124,8 @@ test("an emailed bill reaches the month-end evidence", async ({ browser }) => {
   });
 
   await joint("The Bills agent asks for approval", async () => {
+    // The set-up first tried each lane with no evidence behind it. The gate is there; nothing here shows it can be passed.
+    expect(state.gate, "no lane goes live without evidence").toEqual({ "bill.prepare": "409 AGENT_POLICY_EVIDENCE", "bank.payment": "409 AGENT_POLICY_EVIDENCE" });
     const waiting = (await admin.record<{ items: Action[] }>("/api/agents/actions?status=pending")).items
       .filter((item) => item.action === "document.approve_and_post" && item.subject.id === documentId);
     expect(waiting, "one proposal for the emailed bill").toHaveLength(1);
@@ -164,6 +191,16 @@ test("an emailed bill reaches the month-end evidence", async ({ browser }) => {
     const batch = await accountant.record<{ status: string; closedBy: string | null; picked: { verdict: string; reviewedBy: string }[] }>(path);
     expect(batch.status).toBe("closed");
     expect(batch.picked).toMatchObject([{ verdict: "fine", reviewedBy: accountant.id }]);
+  });
+
+  // That batch held a bill loaded separately. The walk's own bill and payment belong in no batch: a person posted both, and a
+  // batch holds what an agent posted by itself. The same route that found yesterday's payment is asked for tomorrow's batch.
+  await joint("The walk's own bill and payment belong in no batch", async () => {
+    const found = JSON.parse(await fixture(["tomorrow", documentId, line])) as Tomorrow;
+    expect(found.actions.map((item) => item.action), "what was done to the walk's own bill").toContain("document.approve_and_post");
+    expect(found.postedBy, "a person posted the bill and the payment").toEqual(["local_admin", "local_admin"]);
+    expect(found.actions.filter((item) => item.tier === "tier2"), "no agent acted on them by itself").toEqual([]);
+    expect(found.prepared, "so tomorrow has no batch to review").toEqual([]);
   });
 
   // The statement ends where it opened, less the month's two payments. The books are ahead by June's card purchase, which the
