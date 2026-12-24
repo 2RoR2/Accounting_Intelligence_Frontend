@@ -21,6 +21,15 @@ async function signIn(page: Page, email: string) {
   }
   await expect(dashboard).toBeVisible();
 }
+// Needs a running backend with seeded accounts (docs/DEVELOPER_GUIDE.md): without one it skips, as tests/workflows.test.ts does.
+test.beforeEach(async ({ request }) => {
+  const up = await request.get("/api/health").then((response) => response.ok(), () => false);
+  const how = "needs a backend with seeded accounts: start it (docs/DEVELOPER_GUIDE.md), then npx playwright test layout.spec";
+  // The list reporter shows a skip but not its reason, so say it in the output too.
+  if (!up) console.warn(`layout.spec.ts skipped, it ${how}`);
+  test.skip(!up, how);
+});
+
 test("desktop and mobile layouts, navigation, and tenant isolation", async ({
   page,
 }, testInfo) => {

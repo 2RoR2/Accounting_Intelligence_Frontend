@@ -14,7 +14,8 @@ import { readFileSync } from "node:fs";
 import { DEFAULT_ORDER } from "../../src/lib/dashboard-layout";
 import { answer, USERS } from "./ui-baseline.fixtures";
 
-const BASE_URL = process.env.DASH_BASE_URL ?? "http://127.0.0.1:3091";
+// The default config's own server is enough, since the backend is faked; dashboard-layout.config.ts names port 3091.
+const BASE_URL = process.env.DASH_BASE_URL ?? process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3001";
 const COOKIES = process.env.DASH_COOKIES;
 const SHOTS = process.env.DASH_SHOTS;
 const IGNORABLE = [/Download the React DevTools/i, /favicon\.ico/i, /\[Fast Refresh\]/i, /\[HMR\]/i];
