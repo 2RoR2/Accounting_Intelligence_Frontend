@@ -226,12 +226,12 @@ test("the chart key shows a band and a dashed limit only when they are asked for
   const line: ChartSeries = { key: "closing", label: "Closing balance", kind: "line", slot: 3 };
   const plain = renderToStaticMarkup(createElement(ChartKey, { series: [line] }));
   assert.equal((plain.match(/<li /g) ?? []).length, 1);
-  assert.doesNotMatch(plain, /opacity-30|ink-muted\)"/);
+  assert.doesNotMatch(plain, /opacity-30|color-warn\)" strokeWidth/);
   const full = renderToStaticMarkup(createElement(ChartKey, {
     series: [{ key: "range", label: "Usual range", kind: "band", slot: 3 }, line], limit: "Minimum balance", markers: "Below the minimum",
   }));
   assert.match(full, /opacity-30" style="background:var\(--color-chart-3\)"><\/i>Usual range/);
-  assert.match(full, /stroke="var\(--color-ink-muted\)"[^>]*stroke-dasharray="5 3"><\/line><\/svg>Minimum balance/);
+  assert.match(full, /stroke="var\(--color-warn\)"[^>]*stroke-dasharray="5 3"><\/line><\/svg>Minimum balance/);
   assert.match(full, /Below the minimum/);
 });
 

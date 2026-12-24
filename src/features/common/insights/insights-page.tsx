@@ -8,6 +8,7 @@ import { AnomalyList, BucketTable, CategoryDonut, ForecastChart, KpiRow, Supplie
 import { CommentarySection } from "./commentary-card";
 import { getInsightsCommentary, getInsightsOverview, HORIZONS, type Horizon, type InsightsOverview } from "./insights-api";
 import { currentPeriod, isPeriod, periodLabel, shiftPeriod } from "./insights-data";
+import { WeeklyForecastPanel } from "./weekly-forecast";
 import { openAssistant, useAssistantAvailable } from "@/features/common/assistant";
 import "./insights.css";
 
@@ -29,15 +30,15 @@ function NoDueDate({ overview }: { overview: InsightsOverview }) {
 }
 
 function Skeleton() {
-  return <div aria-busy="true" role="status" aria-label="Loading insights">
-    <div className="ins-kpis">{[0, 1, 2, 3].map((i) => <div className="ins-kpi" key={i}><div className="ins-skeleton" /><div className="ins-skeleton wide" /></div>)}</div>
-    <div className="panel ins-panel"><div className="ins-skeleton tall" /></div>
+  return <div className="ins-kpis" aria-busy="true" role="status" aria-label="Loading insights">
+    {[0, 1, 2, 3].map((i) => <div className="ins-kpi" key={i}><div className="ins-skeleton" /><div className="ins-skeleton wide" /></div>)}
   </div>;
 }
 
 const withTotal = (period: string, total: string | null) => (total === null ? periodLabel(period) : `${periodLabel(period)} · total ${money(total)}`);
 
-function InsightsBody({ period, base }: { period: string; base: string }) {
+/** `weekly`: the thirteen-week forecast always starts today, so only the current month has it (FE-07). */
+function InsightsBody({ period, base, weekly }: { period: string; base: string; weekly: boolean }) {
   const [days, setDays] = useState<Horizon>(30);
   const overview = useResource(() => getInsightsOverview(period), `insights:${period}`);
   const commentary = useResource(() => getInsightsCommentary(period), `insights-commentary:${period}`);
@@ -45,9 +46,9 @@ function InsightsBody({ period, base }: { period: string; base: string }) {
   const canExplain = useAssistantAvailable();
 
   return <>
-    {data ? <>
-      <KpiRow overview={data} />
-      <Panel className="ins-panel" title="Cash forecast" subtitle="Projection from recorded due dates" action={<HorizonToggle days={days} onChange={setDays} />}>
+    {data ? <KpiRow overview={data} /> : overview.loading ? <Skeleton />
+      : <ErrorState message={overview.error || "The insights could not be loaded."} retry={overview.refresh} />}
+    {weekly ? <WeeklyForecastPanel /> : data && <Panel className="ins-panel" title="Cash forecast" subtitle="Projection from recorded due dates" action={<HorizonToggle days={days} onChange={setDays} />}>
         <div className="ins-panel-body">
           <ForecastChart forecast={data.forecast} days={days} />
           <NoDueDate overview={data} />
@@ -57,7 +58,8 @@ function InsightsBody({ period, base }: { period: string; base: string }) {
             <BucketTable forecast={data.forecast} />
           </details>
         </div>
-      </Panel>
+      </Panel>}
+    {data ? <>
       <div className="ins-two">
         <Panel className="ins-panel" title="Spend by supplier" subtitle={withTotal(period, data.spendBySupplier.total)}>
           <div className="ins-panel-body"><SupplierBars section={data.spendBySupplier} period={period} /></div>
@@ -73,7 +75,7 @@ function InsightsBody({ period, base }: { period: string; base: string }) {
           {data.anomalyMethod && <details className="ins-how"><summary>How items are flagged</summary><p>{data.anomalyMethod}</p></details>}
         </div>
       </Panel>
-    </> : overview.loading ? <Skeleton /> : <ErrorState message={overview.error || "The insights could not be loaded."} retry={overview.refresh} />}
+    </> : overview.loading && <div className="panel ins-panel" aria-hidden="true"><div className="ins-skeleton tall" /></div>}
     <CommentarySection result={commentary.data} loading={commentary.loading} error={commentary.error} retry={commentary.refresh} base={base} canExplain={canExplain}
       onExplain={() => openAssistant({
         context: { page: "insights", period, label: `Insights, ${periodLabel(period)}` },
@@ -99,6 +101,6 @@ export function InsightsPage({ base }: { base: string }) {
           <button type="button" className="btn icon-btn" aria-label="Next month" disabled={period >= latest} onClick={() => choose(shiftPeriod(period, 1))}><ChevronRight size={16} /></button>
         </div>
       </div>} />
-    <InsightsBody key={period} period={period} base={base} />
+    <InsightsBody key={period} period={period} base={base} weekly={period === latest} />
   </div>;
 }

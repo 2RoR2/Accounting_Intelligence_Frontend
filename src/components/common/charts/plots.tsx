@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import {
   Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, Pie, PieChart, ReferenceArea, ReferenceLine, useActiveTooltipLabel,
-  usePlotArea, XAxis, YAxis,
+  usePlotArea, XAxis, YAxis, ZIndexLayer,
 } from "recharts";
 import { ChartContainer } from "@/components/ui/chart";
 import { chartColor, rowColor, MUTED_COLOR, type ChartDatum, type ChartMarker, type ChartRow, type ChartSeries } from "./types";
@@ -107,16 +107,21 @@ function Markers({ markers, columns }: { markers: ChartMarker[]; columns: number
 
 /**
  * One clear target over each column, marker included. Not the chart's own click: Recharts works out the column under
- * the pointer a frame late, so a quick click or a tap would have none.
+ * the pointer a frame late, so a quick click or a tap would have none. The targets lie over every mark (Recharts puts
+ * its labels highest, at 2000), so a click on a bar, a dot or the line counts too.
  */
 function Picks({ columns, onPick }: { columns: number; onPick: (index: number) => void }) {
   const plot = usePlotArea();
   if (!plot) return null;
   const width = plot.width / columns;
-  return Array.from({ length: columns }, (_, index) => (
-    <rect key={index} className="chart-pick cursor-pointer" x={plot.x + width * index} y={0} width={width} height={plot.y + plot.height}
-      fill="transparent" onClick={() => onPick(index)} />
-  ));
+  return (
+    <ZIndexLayer zIndex={3000}>
+      {Array.from({ length: columns }, (_, index) => (
+        <rect key={index} className="chart-pick cursor-pointer" x={plot.x + width * index} y={0} width={width} height={plot.y + plot.height}
+          fill="transparent" onClick={() => onPick(index)} />
+      ))}
+    </ZIndexLayer>
+  );
 }
 
 export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick, markers = [], active, onActive, label, thinLabels, limit, onPick }: SeriesPlotProps) {
@@ -177,7 +182,7 @@ export function SeriesPlotInner({ data, series, xKey, domain, ticks, formatTick,
           ),
         )}
         {limit !== undefined && (
-          <ReferenceLine className="chart-limit" y={limit} stroke="var(--color-ink-muted)" strokeWidth={1.5} strokeDasharray="6 4" ifOverflow="hidden" />
+          <ReferenceLine className="chart-limit" y={limit} stroke="var(--color-warn)" strokeWidth={1.5} strokeDasharray="6 4" ifOverflow="hidden" />
         )}
         <Markers markers={markers} columns={data.length} />
         {onPick && <Picks columns={data.length} onPick={onPick} />}

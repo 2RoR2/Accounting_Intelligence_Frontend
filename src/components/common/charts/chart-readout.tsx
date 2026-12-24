@@ -64,7 +64,7 @@ export function ChartKey({ series, markers, limit }: { series: ChartSeries[]; ma
       {limit && (
         <li className="inline-flex items-center gap-1.5">
           <svg aria-hidden="true" width="22" height="10" viewBox="0 0 22 10">
-            <line x1="0" x2="22" y1="5" y2="5" stroke="var(--color-ink-muted)" strokeWidth="1.5" strokeDasharray="5 3" />
+            <line x1="0" x2="22" y1="5" y2="5" stroke="var(--color-warn)" strokeWidth="1.5" strokeDasharray="5 3" />
           </svg>
           {limit}
         </li>

@@ -181,6 +181,39 @@
 .ins-two .ins-panel { display: flex; flex-direction: column; }
 .ins-two .ins-panel-body { flex: 1; }
 
+/* FE-07: the weekly forecast. The shared parts outside its chart read tokens too, so they get the panel's surfaces. */
+.ins-weekly { --color-surface: var(--ins-surface); --color-surface-inset: var(--ins-soft); --color-line: var(--ins-line); --color-line-strong: var(--ins-line); }
+.ins-weekly .ins-panel-body { padding-top: 14px; }
+.ins-weekly .ins-toggle button.active { background: var(--color-brand); color: var(--color-on-brand); }
+.ins-weekly .ins-nodue { margin: 0 0 12px; }
+.ins-weekly select { appearance: auto; }
+.ins-tries { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+.ins-tries .field { flex: 0 1 250px; min-width: 0; margin: 0; }
+.ins-tries .field:first-child { flex-basis: 150px; }
+.ins-tries .field label { color: var(--ins-muted); }
+.ins-changes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; color: var(--ins-muted); font-size: var(--text-sm); }
+.ins-changes:focus { outline: none; }
+.ins-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; max-width: 100%; padding: 4px 10px; border: 1px solid var(--ins-line); border-radius: var(--radius-full); background: var(--ins-soft); color: var(--ins-ink); font-size: var(--text-sm); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.ins-chip svg { flex: none; }
+.ins-chip:hover { border-color: var(--color-0); }
+.ins-chip:focus-visible { outline: 2px solid var(--color-0); outline-offset: 2px; }
+.ins-week { margin-top: 18px; }
+.ins-week-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.ins-week h3 { margin: 0; font-size: var(--text-base); font-weight: var(--font-weight-semibold); color: var(--ins-ink); }
+.ins-week h4 { margin: 14px 0 4px; font-size: var(--text-sm); font-weight: var(--font-weight-medium); color: var(--ins-muted); }
+.ins-week-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.ins-week ul { list-style: none; margin: 0; padding: 0; }
+.ins-week li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--ins-line); color: var(--ins-ink); font-size: var(--text-sm); }
+.ins-week li strong { display: block; font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+.ins-week li small { display: block; color: var(--ins-muted); font-size: var(--text-xs); }
+.ins-week-amount { font-weight: var(--font-weight-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ins-week .is-out strong, .ins-week .is-out .ins-week-amount { color: var(--ins-muted); text-decoration: line-through; }
+.ins-basis { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--ins-line); color: var(--ins-muted); font-size: var(--text-xs); line-height: 1.6; }
+.ins-basis strong { color: var(--ins-ink); }
+.ins-basis p { margin: 2px 0 0; }
+@media (max-width: 900px) { .ins-week-lists { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .ins-tries .field, .ins-tries .field:first-child { flex-basis: 100%; } }
+
 /* Audit 29 Nov (#7): the primary owed figures sit above the 30-day slices, with their basis in small print. */
 .ins-kpis-owed { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 8px; }
 .ins-kpis-owed .ins-kpi small { line-height: 1.45; }

@@ -6,6 +6,8 @@
  * The browser clock is fixed at 15 December 2026, so the data runs from January to 15 December 2026.
  * Money is kept as two-decimal strings and summed in whole sen, so every total agrees with its parts.
  */
+import { mockForecast } from "../../src/features/common/insights/insights-mock";
+
 export type ApiRequest = { method: string; path: string; query: URLSearchParams; body: unknown };
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
@@ -496,6 +498,7 @@ export function handle(request: ApiRequest): unknown {
     return [];
   }
   if (path === "/api/bank/reconciliation/periods") return RECONCILIATION_PERIODS;
+  if (path === "/api/agents/forecast") return mockForecast(AS_OF, sen(OPENING_BALANCE));
   if (path === "/api/insights/overview") return insightsOverview(query.get("period") ?? "2026-12");
   if (path === "/api/insights/commentary") return commentary(query.get("period") ?? "2026-12");
   if (path === "/api/notifications") return NOTIFICATIONS;

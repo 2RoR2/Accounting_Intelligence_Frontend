@@ -19,9 +19,9 @@ const SIZES = [
 ];
 const THEMES = ["light", "dark"] as const;
 
-type Options = { theme?: (typeof THEMES)[number]; overview?: (body: Record<string, unknown>) => unknown };
+type Options = { theme?: (typeof THEMES)[number]; overview?: (body: Record<string, unknown>) => unknown; weekly?: boolean };
 
-async function open(page: Page, { theme = "light", overview }: Options = {}) {
+async function open(page: Page, { theme = "light", overview, weekly = true }: Options = {}) {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
@@ -34,6 +34,7 @@ async function open(page: Page, { theme = "light", overview }: Options = {}) {
     const url = new URL(request.url());
     const path = url.pathname.replace(/\/$/, "");
     if (path === "/api/auth/me") return route.fulfill({ json: USERS.ACCOUNTANT });
+    if (path === "/api/agents/forecast" && !weekly) return route.fulfill({ status: 503, json: { detail: "Not in this test." } });
     const reply = answer({ method: request.method(), path, query: url.searchParams, body: null, role: "ACCOUNTANT" });
     if (path === "/api/insights/overview" && overview) return route.fulfill({ json: overview(reply as Record<string, unknown>) });
     return route.fulfill({ json: reply ?? (request.method() === "GET" ? [] : {}) });
@@ -148,7 +149,8 @@ for (const reduced of [true, false]) {
   test(reduced ? "with reduced motion every mark is in its place from the first frame" : "without it the marks draw in (the control)", async ({ page }) => {
     if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
     await drawings(page);
-    await open(page);
+    // The bar below is per mark, set for the page before FE-07: the control leaves the weekly chart out.
+    await open(page, { weekly: reduced });
     await page.waitForFunction(() => "marks" in window);
     const { seen, last } = await page.evaluate(() => (window as unknown as { marks: { seen: number; last: number } }).marks);
     expect(last).toBeGreaterThan(10);
@@ -206,6 +208,7 @@ test("a balance below zero is marked, in the drawing and in the strip", async ({
       return body;
     },
   });
+  await page.getByRole("button", { name: "Previous month" }).click(); // the current month has the weekly forecast (FE-07)
   const chart = panel(page, "Cash forecast");
   await expect(chart.locator('.chart-dot[stroke="var(--color-danger)"]')).toHaveCount(1);
   await expect(strip(page, "Cash forecast").locator(".text-danger")).toHaveText(/-RM\s1,234\.50/);
