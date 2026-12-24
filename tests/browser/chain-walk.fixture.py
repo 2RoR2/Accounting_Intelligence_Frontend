@@ -1,6 +1,7 @@
 """UAT-02: the local backend that chain-walk.spec.ts walks. Test-only; synthetic data; one throwaway database.
 
     python chain-walk.fixture.py serve    reset the demo company, prepare the day before, then serve the API
+    python chain-walk.fixture.py serve screens    the same, with the people and papers layout.spec.ts and columns.spec.ts need
     python chain-walk.fixture.py email    file the walk's email and run the Bills agent's hourly scan once
     python chain-walk.fixture.py tomorrow DOCUMENT BANK_LINE    prepare tomorrow's batch; say who did the walk's own actions
 
@@ -255,10 +256,47 @@ def seed(*arguments: str) -> None:
         raise SystemExit(f"{arguments[0]} failed:\n{(done.stdout + done.stderr)[-3000:]}")
 
 
-def serve() -> None:
+def screens(company: Company, tokens: dict) -> dict:
+    """For layout.spec.ts and columns.spec.ts: a Super Admin with a session, one who signs in with a password, a second
+    company with one accountant, a company request that waits, and an emailed bill that waits for a person."""
+    import main
+    from fastapi.testclient import TestClient
+    from security.authentication import create_access_token, hash_password
+    from services.admin.demo_company import Api
+
+    password = f"Aa1!{secrets.token_urlsafe(24)}"
+    add = """INSERT INTO users(tenant_id,name,email,role,status,password_hash) VALUES (%s,%s,%s,%s,'active',%s) RETURNING *"""
+    with company.connect() as db:
+        platform = db.execute(add, (None, "SAMPLE Platform Admin", "platform@world.test", "super_admin", None)).fetchone()
+        db.execute(add, (None, "SAMPLE Sign-in Admin", "sign-in@world.test", "super_admin", hash_password(password)))
+        session = main.issue_session(db, platform)
+    api = Api(TestClient(main.app, base_url="http://127.0.0.1"),
+              {**tokens, "platform": create_access_token(str(platform["id"]), session[0])})
+    asked = [{"company": name, "registration": number, "contact": contact, "email": email, "accounts": 3}
+             for name, number, contact, email in (
+                 ("SAMPLE Other Company", "SAMPLE-REG-001", "Olive Sample", "olive@world.test"),
+                 ("SAMPLE Waiting Company", "SAMPLE-REG-002", "Wendy Sample", "wendy@world.test"))]
+    other, _waiting = [api.call("platform", "POST", "/api/company-requests", json=body).json() for body in asked]
+    made = api.call("platform", "POST", f"/api/company-requests/{other['id']}/approve", json={"limit": 3}).json()
+    with company.connect() as db:
+        outsider = db.execute(add, (made["tenantId"], "SAMPLE Outsider", "outsider@world.test", "accountant", None)).fetchone()
+        theirs = main.issue_session(db, outsider)
+    return {"documentId": company.email(WALK), "tenantId": str(company.tenant), "waiting": asked[1],
+            "signIn": {"email": "sign-in@world.test", "password": password},
+            "cookies": {"platform": {main.ACCESS: api.tokens["platform"], main.REFRESH: session[1]},
+                        "outsider": {main.ACCESS: create_access_token(str(outsider["id"]), theirs[0]), main.REFRESH: theirs[1]}}}
+
+
+def serve(kind: str = "walk") -> None:
     started = time.monotonic()
     shutil.rmtree(WORK / "storage", ignore_errors=True)
     STATE.unlink(missing_ok=True)
+    import psycopg
+
+    # The seeder's own reset clears one company; screens() also leaves people and a company of its own.
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as db:  # guarded above: one chain_walk database here
+        db.execute("DROP SCHEMA public CASCADE")
+        db.execute("CREATE SCHEMA public")
     seed("migrate")
     seed("seed-world", "--size", "demo", "--company", "co1", "--out", str(WORK / "world"), "--reset", "--apply")
     say(f"the demo company is at its start ({time.monotonic() - started:.0f} s)")
@@ -275,16 +313,20 @@ def serve() -> None:
         ensure_agent_users(db, company.tenant)
         sessions = {name: main.issue_session(db, company.users[name]) for name in (ADMIN, ACCOUNTANT)}
     tokens = {name: create_access_token(str(company.users[name]["id"]), found[0]) for name, found in sessions.items()}
-    _world, book, chosen = world_seed.build("demo", codes=["co1"])
-    opening = world_seed.history_statements(book, chosen[0])[-1]
-    batch, gate = the_day_before(company, tokens, opening.account_ref)
-    reference = f"{WALK['number']}X" if BREAK == "statement" else WALK["number"]
-    (WORK / "july-SAMPLE.csv").write_text(statement(WALK, reference), encoding="utf-8", newline="")
-    STATE.write_text(json.dumps({
-        "month": MONTH, "account": opening.account_ref, "openingBalance": str(opening.closing), "prior": PRIOR, "walk": WALK,
-        "batchId": batch, "gate": gate, "statement": str(WORK / "july-SAMPLE.csv"),
-        "cookies": {role: {main.ACCESS: tokens[name], main.REFRESH: sessions[name][1]}
-                    for role, name in (("admin", ADMIN), ("accountant", ACCOUNTANT))}}), encoding="utf-8")
+    cookies = {role: {main.ACCESS: tokens[name], main.REFRESH: sessions[name][1]}
+               for role, name in (("admin", ADMIN), ("accountant", ACCOUNTANT))}
+    if kind == "screens":
+        state = screens(company, tokens)
+        state["cookies"] = {**cookies, **state["cookies"]}
+    else:
+        _world, book, chosen = world_seed.build("demo", codes=["co1"])
+        opening = world_seed.history_statements(book, chosen[0])[-1]
+        batch, gate = the_day_before(company, tokens, opening.account_ref)
+        reference = f"{WALK['number']}X" if BREAK == "statement" else WALK["number"]
+        (WORK / "july-SAMPLE.csv").write_text(statement(WALK, reference), encoding="utf-8", newline="")
+        state = {"month": MONTH, "account": opening.account_ref, "openingBalance": str(opening.closing), "prior": PRIOR,
+                 "walk": WALK, "batchId": batch, "gate": gate, "statement": str(WORK / "july-SAMPLE.csv"), "cookies": cookies}
+    STATE.write_text(json.dumps(state), encoding="utf-8")
     say(f"ready ({time.monotonic() - started:.0f} s)")
     uvicorn.run(main.app, host="127.0.0.1", port=API_PORT, log_level="warning")
 
