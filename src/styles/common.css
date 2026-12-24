@@ -9565,6 +9565,10 @@ html,body { min-height:100%; background:linear-gradient(135deg,#f4f8fc 0%,#eaf3f
 .bank-transaction-filters{display:flex}.bank-transaction-filters button:first-child{border-top-left-radius: var(--radius-container); border-top-right-radius: 0; border-bottom-right-radius: 0; border-bottom-left-radius: var(--radius-container)}.bank-transaction-filters button:last-child{border-top-left-radius: 0; border-top-right-radius: var(--radius-container); border-bottom-right-radius: var(--radius-container); border-bottom-left-radius: 0}.bank-transaction-count{margin-left:auto;color:var(--color-ink-muted);font-size: var(--text-xs);white-space:nowrap}
 .bank-transaction-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:16px}
 .bank-transaction-list{min-width:0}
+/* UI-11: bank entry lists (document-list, bank entries only). */
+.bank-entry-list table{min-width:0}
+.bank-entry-list :is(th,td){height:var(--row-height);padding:0 12px}
+.bank-entry-list td small{color:var(--color-ink-muted)}
 /* UI-11: one line per bank line, at the row token. The description's button covers its whole row. */
 .bank-lines table{min-width:0}
 .bank-lines thead th,.bank-lines tbody td{height:var(--row-height);padding:0 12px}
