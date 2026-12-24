@@ -1,8 +1,9 @@
 import type { ChartTable } from "@/components/common/charts/types";
-import { fixed, formatMoney, formatMonthLong, formatMonthShort, formatNumber, formatPercent, isoMonth, NOT_AVAILABLE } from "@/lib/format";
+import { fixed, formatDate, formatDayMonth, formatMoney, formatMonthLong, formatMonthShort, formatNumber, formatPercent, isoMonth, NOT_AVAILABLE } from "@/lib/format";
 import { WORKSPACE_PAGES } from "@/lib/constants/routes";
 import type {
   CommentaryFact, ForecastHorizon, Horizon, InsightAnomaly, InsightsForecast, SpendRow, SpendSection, TrendPoint,
+  WeeklyForecast, WeeklyItem, WeeklyView,
 } from "./insights-api";
 
 /** Pure helpers behind the Insights charts: periods, windows, scales and geometry. No figure is invented here. */
@@ -170,6 +171,213 @@ export function forecastTable(columns: ForecastColumn[], days: Horizon): ChartTa
       column.balance === null ? "Counted in the 30-day figure" : formatMoney(column.balance),
     ]),
   };
+}
+
+/* ---------- the thirteen-week forecast and its what-ifs (FE-07) ---------- */
+
+/** Whole sen, so nothing here adds up in floating point. */
+export type Sen = bigint;
+export function toSen(value: string): Sen {
+  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value);
+  if (!match) throw new Error("Not an amount.");
+  const size = BigInt(match[2]) * 100n + BigInt((match[3] ?? "").padEnd(2, "0"));
+  return match[1] ? -size : size;
+}
+export function fromSen(value: Sen): string {
+  const size = value < 0n ? -value : value;
+  return `${value < 0n ? "-" : ""}${size / 100n}.${String(size % 100n).padStart(2, "0")}`;
+}
+export const senMoney = (value: Sen) => formatMoney(fromSen(value));
+/** For placing a mark only. */
+export const senNumber = (value: Sen) => Number(fromSen(value));
+
+export const CUSTOMER_DELAY = 30;
+export const SUPPLIER_DELAY = 14;
+/** What the person is trying. It lives in the page's memory and is never sent or stored. */
+export type Scenario = { lateCustomers: readonly string[]; laterSuppliers: readonly string[]; leftOut: readonly string[] };
+export const NO_CHANGES: Scenario = { lateCustomers: [], laterSuppliers: [], leftOut: [] };
+export const hasChanges = (scenario: Scenario) => scenario.lateCustomers.length + scenario.laterSuppliers.length + scenario.leftOut.length > 0;
+
+const DAY_MS = 86_400_000;
+const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10);
+
+/** Index 0 to 12 of the week a date falls in: a past date counts in the first, and one after the last is null (FC-01). */
+export function weekIndex(asOf: string, date: string, weeks: number): number | null {
+  const index = Math.floor((Date.parse(date) - Date.parse(asOf)) / DAY_MS / 7);
+  return index < 0 ? 0 : index < weeks ? index : null;
+}
+
+type Dates = { on: string | null; early: string | null; late: string | null };
+
+function recordedDates(item: WeeklyItem, view: WeeklyView): Dates {
+  return view === "committed" ? { on: item.dueDate, early: null, late: null } : { on: item.expectedDate, early: item.earlyDate, late: item.lateDate };
+}
+
+/**
+ * The dates with the person's changes, or null when the item is left out. A delay counts from the recorded due date in
+ * both views, so it replaces the usual lateness instead of adding to it. A regular bill not yet billed has no due date;
+ * its delay counts from its usual bill day, and only the payment-history view has it.
+ */
+function changedDates(item: WeeklyItem, view: WeeklyView, scenario: Scenario): Dates | null {
+  if (scenario.leftOut.includes(item.id)) return null;
+  const dates = recordedDates(item, view);
+  const chosen = item.direction === "in" ? scenario.lateCustomers : scenario.laterSuppliers;
+  if (dates.on === null || item.partyKey === null || !chosen.includes(item.partyKey)) return dates;
+  const on = addDays(item.dueDate ?? dates.on, item.direction === "in" ? CUSTOMER_DELAY : SUPPLIER_DELAY);
+  return { on, early: on, late: on };
+}
+
+export type WeekItem = { item: WeeklyItem; date: string; leftOut: boolean; moved: boolean };
+export type WeekColumn = {
+  week: number; from: string; to: string;
+  /** "05 Jan", the first day: the axis label, different for every week. */
+  label: string;
+  /** "05 Jan to 11 Jan 2027". */
+  title: string;
+  moneyIn: Sen; moneyOut: Sen; closing: Sen; low: Sen | null; high: Sen | null;
+  /** The closing balance without the person's changes: the backend's own figure. */
+  recorded: Sen;
+  items: WeekItem[];
+};
+export type WeeklyPicture = { view: WeeklyView; columns: WeekColumn[]; later: { moneyIn: Sen; moneyOut: Sen; count: number } };
+
+/**
+ * One view of the forecast with the person's changes. Every figure starts as the backend's own and only the changed
+ * items are taken off one week and put on another, so with no changes the page shows exactly what the backend sent.
+ */
+export function weeklyPicture(forecast: WeeklyForecast, view: WeeklyView, scenario: Scenario): WeeklyPicture {
+  const line = forecast.lines[view];
+  const weeks = line.buckets.length;
+  const at = (date: string | null) => (date === null ? null : weekIndex(forecast.asOf, date, weeks));
+  const later = { moneyIn: toSen(line.later.moneyIn), moneyOut: toSen(line.later.moneyOut), count: line.later.count };
+  const flows = line.buckets.map((bucket) => ({ moneyIn: toSen(bucket.moneyIn), moneyOut: toSen(bucket.moneyOut), low: 0n, high: 0n, items: [] as WeekItem[] }));
+
+  for (const item of forecast.items) {
+    const before = recordedDates(item, view);
+    if (before.on === null) continue; // on neither the weeks nor "later"
+    const after = changedDates(item, view, scenario);
+    const amount = toSen(item.amount);
+    const incoming = item.direction === "in";
+    const flow = incoming ? "moneyIn" : "moneyOut";
+    const moved = after !== null && after.on !== before.on;
+    const shown = at(after ? after.on : before.on);
+    if (shown !== null) flows[shown].items.push({ item, date: (after ?? before).on!, leftOut: after === null, moved });
+    if (after !== null && !moved && after.early === before.early && after.late === before.late) continue;
+
+    const place = (dates: Dates, sign: bigint) => {
+      const week = at(dates.on);
+      const target = week === null ? later : flows[week];
+      target[flow] += sign * amount;
+      if (week === null) later.count += Number(sign);
+      // Least cash: customers late and bills early. Most: the other way round (FC-01).
+      const signed = incoming ? sign * amount : -sign * amount;
+      const low = at(incoming ? dates.late : dates.early);
+      const high = at(incoming ? dates.early : dates.late);
+      if (low !== null) flows[low].low += signed;
+      if (high !== null) flows[high].high += signed;
+    };
+    place(before, -1n);
+    if (after !== null) place(after, 1n);
+  }
+
+  let closing = toSen(forecast.openingBalance);
+  let lowShift = 0n;
+  let highShift = 0n;
+  return {
+    view, later,
+    columns: line.buckets.map((bucket, index) => {
+      const flow = flows[index];
+      closing += flow.moneyIn - flow.moneyOut;
+      lowShift += flow.low;
+      highShift += flow.high;
+      return {
+        week: bucket.week, from: bucket.from, to: bucket.to, label: formatDayMonth(bucket.from),
+        title: `${formatDayMonth(bucket.from)} to ${formatDate(bucket.to)}`,
+        moneyIn: flow.moneyIn, moneyOut: flow.moneyOut, closing,
+        low: bucket.closingLow === null ? null : toSen(bucket.closingLow) + lowShift,
+        high: bucket.closingHigh === null ? null : toSen(bucket.closingHigh) + highShift,
+        recorded: toSen(bucket.closingBalance),
+        items: flow.items.sort((a, b) => {
+          const size = toSen(b.item.amount) - toSen(a.item.amount);
+          return size > 0n ? 1 : size < 0n ? -1 : a.item.id.localeCompare(b.item.id);
+        }),
+      };
+    }),
+  };
+}
+
+export type LowWeek = { index: number; shortfall: Sen; openingBelow: boolean };
+/** The first week that closes strictly under the minimum: the backend's rule, on the figures shown. */
+export function firstLowWeek(picture: WeeklyPicture, opening: string, minimum: Sen | null): LowWeek | null {
+  if (minimum === null) return null;
+  const index = picture.columns.findIndex((column) => column.closing < minimum);
+  return index < 0 ? null : { index, shortfall: minimum - picture.columns[index].closing, openingBelow: toSen(opening) < minimum };
+}
+
+/** A typed minimum: null when empty, "invalid" for anything but zero or more ringgit with at most two decimals. */
+export function readMinimum(typed: string): Sen | null | "invalid" {
+  const plain = typed.replace(/^\s*RM/i, "").replace(/\s/g, "");
+  if (!plain) return null;
+  return /^(\d{1,12}|\d{1,3}(,\d{3}){1,3})(\.\d{1,2})?$/.test(plain) ? toSen(plain.replace(/,/g, "")) : "invalid";
+}
+
+export type Party = { key: string; name: string };
+/** The customers or suppliers with an item in this view, by name. */
+export function weeklyParties(forecast: WeeklyForecast, direction: "in" | "out", view: WeeklyView): Party[] {
+  const names = new Map<string, string>();
+  for (const item of forecast.items) {
+    if (item.direction === direction && item.partyKey && recordedDates(item, view).on && !names.has(item.partyKey)) {
+      names.set(item.partyKey, item.party ?? "No name recorded");
+    }
+  }
+  return [...names].map(([key, name]) => ({ key, name })).sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+}
+
+export const weeklyIsEmpty = (picture: WeeklyPicture) => picture.columns.every((column) => column.items.length === 0);
+
+export function weeklySummary(forecast: WeeklyForecast, picture: WeeklyPicture, low: LowWeek | null, minimum: Sen | null): string {
+  const basis = picture.view === "committed" ? "On recorded due dates" : "On payment history";
+  const end = picture.columns[picture.columns.length - 1];
+  const start = `${basis}, the bank and cash balance goes from ${formatMoney(forecast.openingBalance)} on ${formatDate(forecast.asOf)} to a projected ${senMoney(end.closing)} on ${formatDate(forecast.lastDay)}.`;
+  if (minimum === null) return start;
+  return low ? `${start} It first closes under your minimum in the week of ${formatDate(picture.columns[low.index].from)}.` : `${start} No week closes under your minimum.`;
+}
+
+export function weeklyTable(picture: WeeklyPicture, changed: boolean, low: LowWeek | null): ChartTable {
+  const banded = picture.view === "expected";
+  return {
+    caption: `Cash forecast by week, ${banded ? "on payment history" : "on recorded due dates"}${changed ? ", with your changes" : ""}`,
+    columns: [
+      { label: "Week" }, { label: "Money in", numeric: true }, { label: "Money out", numeric: true }, { label: "Closing balance", numeric: true },
+      ...(banded ? [{ label: "Usual range, low", numeric: true }, { label: "Usual range, high", numeric: true }] : []),
+      ...(changed ? [{ label: "Without your changes", numeric: true }] : []),
+    ],
+    rows: picture.columns.map((column, index) => [
+      `${column.title}${low?.index === index ? " (first under your minimum)" : ""}`,
+      senMoney(column.moneyIn), senMoney(column.moneyOut), senMoney(column.closing),
+      ...(banded ? [column.low, column.high].map((value) => (value === null ? NOT_AVAILABLE : senMoney(value))) : []),
+      ...(changed ? [senMoney(column.recorded)] : []),
+    ]),
+  };
+}
+
+const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+
+/** What the figures rest on, as sentences under the chart. The two rules in the middle are FC-01's own limits. */
+export function weeklyBasis(forecast: WeeklyForecast, picture: WeeklyPicture): string[] {
+  const { basis, noDueDate } = forecast;
+  const parties = (rule: WeeklyForecast["basis"]["customers"], one: string) => {
+    const all = rule.own + rule.blend + rule.company + rule.none;
+    return `${rule.company + rule.none} of ${counted(all, one)}`;
+  };
+  const left = (totals: { moneyIn: Sen; moneyOut: Sen }) => `${senMoney(totals.moneyIn)} in and ${senMoney(totals.moneyOut)} out`;
+  return [
+    `Bank and cash today, ${counted(basis.openInvoices, "open invoice")} and ${counted(basis.openBills, "open bill")}. Items already past due count in the first week.`,
+    `Payment history rests on ${counted(basis.settledInvoices, "settled invoice")} and ${counted(basis.settledBills, "settled bill")}, and adds ${counted(basis.regularBillsNotBilled, "regular bill")} not yet billed. ${parties(basis.customers, "customer")} and ${parties(basis.suppliers, "supplier")} have no history of their own, so the company-wide figure is used.`,
+    "A regular bill counts as cash out on its usual bill day, not its usual payment day. Lateness uses the day a payment was entered, not the day it was paid.",
+    ...(noDueDate.count ? [`Not on the chart, because no due date is recorded: ${left({ moneyIn: toSen(noDueDate.moneyIn), moneyOut: toSen(noDueDate.moneyOut) })}.`] : []),
+    ...(picture.later.count ? [`Not on the chart, because it falls after ${formatDate(forecast.lastDay)}: ${left(picture.later)}.`] : []),
+  ];
 }
 
 /* ---------- spend ---------- */

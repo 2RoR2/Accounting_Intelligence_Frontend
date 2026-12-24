@@ -252,6 +252,112 @@ export function commentaryIsOff(error: unknown): boolean {
   return error instanceof ApiError && [404, 501, 503].includes(error.status ?? 0);
 }
 
+/* ---------- the thirteen-week forecast (FE-07; backend `GET /api/agents/forecast`, docs/specs/FC-01.md) ---------- */
+
+export const FORECAST_WEEKS = 13;
+export type WeeklyView = "committed" | "expected";
+export type WeeklyBucket = {
+  week: number; from: string; to: string; moneyIn: Money; moneyOut: Money; closingBalance: Money;
+  /** The balance between the quartiles of days late. Only the expected line has them. */
+  closingLow: Money | null; closingHigh: Money | null;
+};
+export type WeeklyTotals = { moneyIn: Money; moneyOut: Money; count: number };
+export type WeeklyLine = {
+  buckets: WeeklyBucket[];
+  /** Items dated after the last week. */
+  later: WeeklyTotals;
+  /** The backend's own reason for not showing this line first, such as "Not yet checked against actuals." */
+  hiddenReason: string | null;
+};
+export type WeeklyItem = {
+  id: string; source: string; direction: "in" | "out"; party: string | null; partyKey: string | null; documentNumber: string | null;
+  amount: Money; dueDate: string | null; expectedDate: string | null; earlyDate: string | null; lateDate: string | null; note: string | null;
+};
+/** How many of the parties with open items rest on each rule: their own history, a blend, everyone's, or nothing. */
+export type HabitBasis = { own: number; blend: number; company: number; none: number };
+export type WeeklyForecast = {
+  asOf: string; lastDay: string; openingBalance: Money; shownLine: WeeklyView; lines: Record<WeeklyView, WeeklyLine>;
+  noDueDate: WeeklyTotals; items: WeeklyItem[];
+  basis: {
+    text: string | null; openInvoices: number; openBills: number; regularBillsNotBilled: number; settledInvoices: number; settledBills: number;
+    customers: HabitBasis; suppliers: HabitBasis;
+  };
+};
+
+export const FORECAST_PATH = "/api/agents/forecast";
+
+/** Thrown inside `normalizeForecast` only: one unreadable field refuses the whole response. */
+class Unreadable extends Error {}
+const need = <T>(value: T | null): T => {
+  if (value === null) throw new Unreadable();
+  return value;
+};
+const sum2 = (value: unknown): Money => need(typeof value === "string" && /^-?\d+\.\d{2}$/.test(value) ? value : null);
+const whole = (value: unknown): number => need(Number.isInteger(value) && (value as number) >= 0 ? (value as number) : null);
+const day = (value: unknown): string => need(typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null);
+const maybeDay = (value: unknown): string | null => (value === null || value === undefined ? null : day(value));
+const record = (value: unknown): Raw => need(isRecord(value) ? value : null);
+
+function weeklyLine(value: unknown, banded: boolean): WeeklyLine {
+  const raw = record(value);
+  const later = record(raw.later);
+  const buckets = list(raw.buckets).map((entry, index): WeeklyBucket => {
+    const bucket = record(entry);
+    if (bucket.week !== index + 1) throw new Unreadable();
+    return {
+      week: index + 1, from: day(bucket.from), to: day(bucket.to),
+      moneyIn: sum2(bucket.moneyIn), moneyOut: sum2(bucket.moneyOut), closingBalance: sum2(bucket.closingBalance),
+      closingLow: banded ? sum2(bucket.closingLow) : null, closingHigh: banded ? sum2(bucket.closingHigh) : null,
+    };
+  });
+  if (buckets.length !== FORECAST_WEEKS) throw new Unreadable();
+  return { buckets, later: { moneyIn: sum2(later.moneyIn), moneyOut: sum2(later.moneyOut), count: whole(later.count) }, hiddenReason: text(raw.hiddenReason) };
+}
+
+function weeklyItem(value: unknown): WeeklyItem {
+  const raw = record(value);
+  return {
+    id: need(text(raw.id)), source: need(text(raw.source)), direction: need(raw.direction === "in" || raw.direction === "out" ? raw.direction : null),
+    party: text(raw.party), partyKey: text(raw.partyKey), documentNumber: text(raw.documentNumber), amount: sum2(raw.amount),
+    dueDate: maybeDay(raw.dueDate), expectedDate: maybeDay(raw.expectedDate), earlyDate: maybeDay(raw.earlyDate), lateDate: maybeDay(raw.lateDate),
+    note: text(raw.note),
+  };
+}
+
+const habitBasis = (value: unknown): HabitBasis => {
+  const raw = record(value);
+  return { own: whole(raw.own), blend: whole(raw.blend), company: whole(raw.company), none: whole(raw.none) };
+};
+
+/**
+ * Unlike the overview, one unreadable figure, date or item refuses the whole forecast: a balance that quietly leaves an
+ * item out would look right and be wrong.
+ */
+export function normalizeForecast(value: unknown): WeeklyForecast | null {
+  try {
+    const raw = record(value);
+    const lines = record(raw.lines);
+    const undated = record(raw.noDueDate);
+    const basis = record(raw.basis);
+    if (raw.kind !== "projection" || !Array.isArray(raw.items)) return null;
+    return {
+      asOf: day(raw.asOf), lastDay: day(raw.lastDay), openingBalance: sum2(raw.openingBalance),
+      shownLine: raw.shownLine === "expected" ? "expected" : "committed",
+      lines: { committed: weeklyLine(lines.committed, false), expected: weeklyLine(lines.expected, true) },
+      noDueDate: { moneyIn: sum2(undated.moneyIn), moneyOut: sum2(undated.moneyOut), count: whole(undated.count) },
+      items: raw.items.map(weeklyItem),
+      basis: {
+        text: text(basis.text), openInvoices: whole(basis.openInvoices), openBills: whole(basis.openBills),
+        regularBillsNotBilled: whole(basis.regularBillsNotBilled), settledInvoices: whole(basis.settledInvoices), settledBills: whole(basis.settledBills),
+        customers: habitBasis(basis.customers), suppliers: habitBasis(basis.suppliers),
+      },
+    };
+  } catch (error) {
+    if (error instanceof Unreadable) return null;
+    throw error;
+  }
+}
+
 async function mockModule() {
   return import("./insights-mock");
 }
@@ -276,4 +382,12 @@ export async function getInsightsCommentary(period: string): Promise<CommentaryR
     if (commentaryIsOff(error)) return { status: "off" };
     throw error;
   }
+}
+
+/** A read. The minimum and the what-ifs are worked out in the browser, so nothing a person tries is sent. */
+export async function getForecast(): Promise<WeeklyForecast> {
+  const raw = mockEnabled() ? (await mockModule()).mockForecast() : await get<unknown>(FORECAST_PATH);
+  const forecast = normalizeForecast(raw);
+  if (!forecast) throw new Error("The forecast response was not in the expected shape.");
+  return forecast;
 }
