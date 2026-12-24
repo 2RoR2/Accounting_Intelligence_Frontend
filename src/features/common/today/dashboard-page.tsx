@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BarChart3, Plus } from "lucide-react";
 import { DashboardWidgets } from "./dashboard-widgets";
 import { DayBanner, preloadDayPhoto } from "./day-banner";
+import { BooksBalance } from "@/features/common/close/books-balance";
 import { useDashboardLayout } from "./use-dashboard-layout";
 import { AttentionList, AttentionRow, FigureRow, Section, SectionNote, SURFACE, type Figure } from "./dashboard-parts";
 import { AgingSection, MonthlyLedger, RecentDocuments, ReviewDocuments } from "./dashboard-tables";
@@ -162,6 +163,11 @@ export function DashboardPage({ user }: { user: User }) {
           <Link className="btn" href={`${base}/reports?view=business-summary`}><BarChart3 size={15} aria-hidden /> Business summary</Link>
           <Link className="btn primary" href={`${base}/upload`}><Plus size={15} aria-hidden /> Upload documents</Link>
         </>} />
+
+      {/* FE-14: fixed under the banner, not one of the panels "Edit layout" moves. The month is the one the close card names. */}
+      <BooksBalance user={user} signal={summary.data} closeHref={closeLine.href}
+        period={summary.data.close?.available ? summary.data.close.period : null}
+        unavailable={summary.data.close && !summary.data.close.available ? summary.data.close.reason : undefined} />
 
       <DashboardWidgets editing={editing} order={layout.order} onOrderChange={layout.update} widgets={{
         attention: (

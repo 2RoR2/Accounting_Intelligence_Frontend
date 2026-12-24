@@ -16,6 +16,7 @@ import {
   type CloseCheck, type CloseState, type MissingDocument, type RequestList,
 } from "./close-contract";
 import { openStepsNote, type BoardState } from "./board-contract";
+import { BooksBalance } from "./books-balance";
 import { CloseBoard } from "./close-board";
 import { emitMonthClosed } from "./close-events";
 import { EvidenceList, pageHref } from "./close-parts";
@@ -166,12 +167,14 @@ export interface CloseViewProps {
   board?: ReactNode; checksOpen?: boolean;
   /** Said beside the sign-off button when the checks pass and steps are still open. It does not block. */
   stepsNote?: string | null;
+  /** FE-14: whether the books agree for this month, above the close steps. */
+  strip?: ReactNode;
   /** Dialogs, inside the page's own colours. */
   children?: ReactNode;
 }
 
 /** The page without its data source, so every state can be rendered and tested. */
-export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRefresh, onPeriod, onSignOff, board, checksOpen = !board, stepsNote, children }: CloseViewProps) {
+export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRefresh, onPeriod, onSignOff, board, checksOpen = !board, stepsNote, strip, children }: CloseViewProps) {
   const closed = state.period.status === "closed";
   const button = signOffButton(state, isLocalAdmin);
   const failing = state.checks.filter((check) => check.status === "fail");
@@ -189,6 +192,8 @@ export function CloseView({ state, prefix, isLocalAdmin, closedNow = false, onRe
         </label>
         <button type="button" className="btn" onClick={onRefresh}><RefreshCw size={14} aria-hidden="true" /> Refresh</button>
       </div>} />
+
+    {strip && <div className="mb-4">{strip}</div>}
 
     {board}
 
@@ -307,6 +312,7 @@ function CloseMonth({ user, period, pack }: { user: User; period: string | undef
   return <CloseView state={state} prefix={prefix} isLocalAdmin={user.role === "LOCAL_ADMIN"} closedNow={closedNow}
     onRefresh={() => void refresh()} onSignOff={() => { setError(""); setDialog(true); }}
     onPeriod={(code) => router.push(`/${prefix}/close?period=${encodeURIComponent(code)}`)}
+    strip={<BooksBalance user={user} period={state.period} signal={state} />}
     stepsNote={stepsNote} checksOpen={board === "failed" || loaded?.steps.length === 0}
     board={<CloseBoard key={state.period.code} user={user} period={state.period.code} prefix={prefix} refreshes={refreshes} packId={packId} onPack={showPack} onBoard={setBoard} />}>
     {dialog && <SignOffDialog state={state} stepsNote={stepsNote} busy={busy} error={error} onConfirm={(note) => void confirm(note)} onCancel={() => setDialog(false)} />}
