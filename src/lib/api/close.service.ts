@@ -1,4 +1,5 @@
 import { download, get, openInNewTab, post } from "./client";
+import { normaliseBooks, type BooksCheck } from "@/features/common/close/books-balance-contract";
 import { normaliseClose, type CloseState } from "@/features/common/close/close-contract";
 import {
   normaliseBoard, normalisePack, normalisePacks, packFileName, type BoardState, type EvidencePack,
@@ -11,6 +12,10 @@ import { normaliseFigures, type PackFigures } from "@/features/common/close/pack
  */
 export const getClose = async (period?: string): Promise<CloseState> =>
   normaliseClose(await get<unknown>(period ? `/api/close/${encodeURIComponent(period)}` : "/api/close"));
+
+/** FE-14: the five books-balance checks for a month (backend docs/specs/LED-02.md). Reads only. */
+export const getBooksBalance = async (period: string): Promise<BooksCheck[]> =>
+  normaliseBooks(await get<unknown>(`/api/close/${encodeURIComponent(period)}/books-balance`));
 
 export interface SignOffResult { period: { code: string; status: string }; signedOffBy: string; signedOffAt: string; score: { label: string } }
 

@@ -480,10 +480,34 @@ const PLATFORM_HOLDS = [
   { id: id(902), scope: "all", tenantId: null, companyName: null, reason: "Synthetic maintenance window.", placedBy: "22222222-2222-4222-8222-222222222203", placedByName: "Platform Admin", placedAt: "2026-11-02 03:00:00+00:00", inForce: false, liftedBy: "22222222-2222-4222-8222-222222222203", liftedByName: "Platform Admin", liftedAt: "2026-11-02 05:00:00+00:00", liftReason: "Done." },
 ];
 
+/** FE-14: the books of November agree on all five checks (LED-02's shape). */
+export function booksBalance() {
+  const pair = (left: string, right: string, amount: number) => [{ label: left, amount }, { label: right, amount }];
+  const agreed = { state: "balances", difference: 0, reason: null, hint: null, note: null };
+  const account = { bankAccountRef: MAIN_ACCOUNT, state: "balances", reason: null, hint: null };
+  return {
+    period: { code: "FY26-11", label: "November 2026", startsOn: "2026-11-01", endsOn: "2026-11-30" }, asOf: "2026-11-30", currency: CURRENCY,
+    checks: [
+      { ...agreed, key: "debits-equal-credits", title: "Debits equal credits", figures: pair("Debit balances", "Credit balances", 486210.45) },
+      { ...agreed, key: "payables-control", title: "Payables account equals the open supplier bills", figures: pair("Payables account in the ledger", "Open supplier bills", 37265.3) },
+      { ...agreed, key: "receivables-control", title: "Receivables account equals the open customer invoices", figures: pair("Receivables account in the ledger", "Open customer invoices", 41910) },
+      { ...agreed, key: "bank-balance", title: "Bank account in the ledger equals the statement", figures: pair("Bank balance in the ledger", "Statement balance with the unmatched lines", 52380.15),
+        lines: [{ ...account, label: "Current account …0001", figures: pair("Bank balance in the ledger", "Statement balance with the unmatched lines", 52380.15) }] },
+      { ...agreed, key: "opening-continuity", title: "The period opens where the last one closed", figures: pair("Where the last period closed", "Where this period opens", 98240),
+        note: "Compared for the bank accounts only: no closing figure of the other accounts is saved.",
+        lines: [
+          { ...account, label: "Current account …0001", figures: pair("Last statement closing balance", "This statement opening balance", 49120) },
+          { ...account, label: "Current account …0001", figures: pair("Book balance entered in that reconciliation", "Ledger balance on that day now", 49120) },
+        ] },
+    ],
+  };
+}
+
 export function handle(request: ApiRequest): unknown {
   const { method, path, query } = request;
   if (method !== "GET") return undefined;
   if (path === "/api/home/summary") return homeSummary();
+  if (/^\/api\/close\/[^/]+\/books-balance$/.test(path)) return booksBalance();
   if (path === "/api/ledger/profit-and-loss") return profitAndLoss(query);
   if (path === "/api/bank/transactions") {
     const direction = query.get("direction");
