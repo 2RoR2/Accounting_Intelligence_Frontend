@@ -71,6 +71,26 @@ test("the header and 22 bank lines take under 1,000 px", async ({ page }) => {
   expect(height).toBeLessThan(1000);
 });
 
+for (const width of [851, 1024, 1100, 1280, 1366, 1440]) {
+  test(`date, description, amount and status show without sideways scrolling at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "/workspace/reconciliation", ".bank-transaction-row", { mixed: true });
+    const rows = await page.locator(".bank-lines tbody tr").evaluateAll((items) => items.map((row) => {
+      const area = row.closest("table")!.parentElement!;
+      const box = area.getBoundingClientRect();
+      const cells = [...row.querySelectorAll("td")].map((cell) => cell.getBoundingClientRect());
+      return { cells: cells.length, scroll: area.scrollWidth - area.clientWidth, past: cells[cells.length - 1].right - box.right, description: cells[1]?.width ?? 0 };
+    }));
+    expect(rows.length).toBeGreaterThan(20);
+    for (const row of rows) {
+      expect(row.cells).toBe(4);
+      expect(row.scroll).toBeLessThanOrEqual(0);
+      expect(row.past).toBeLessThanOrEqual(0.5);
+      expect(row.description).toBeGreaterThanOrEqual(120);
+    }
+  });
+}
+
 test("a filter that hides the selected line also clears the selection", async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await open(page, "/workspace/reconciliation", ".bank-transaction-row");
