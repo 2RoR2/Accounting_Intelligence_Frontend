@@ -4,15 +4,19 @@ export type ChartSeries = {
   /** The field of `data` this series draws: a fixed name written in code, never a name from the data. */
   key: string;
   label: string;
-  kind: "bar" | "line" | "area";
+  /** A band is a low and a high for each column, drawn as a pale shape behind the lines (FE-07). */
+  kind: "bar" | "line" | "area" | "band";
   /** The colour, --color-chart-1 to -5: 1 for the first series, then in order. */
   slot: 1 | 2 | 3 | 4 | 5;
   /** The sign beside colour: a hatched bar, a dashed line. Lines also have a dot at each point. */
   mark?: "solid" | "hatch" | "dash";
 };
 
-/** One column of a plot: its label under `xKey`, and for each series a number, or null where there is none. */
-export type ChartDatum = Record<string, string | number | null>;
+/**
+ * One column of a plot: its label under `xKey`, and for each series a number, or null where there is none. A band
+ * takes a pair, the low and the high.
+ */
+export type ChartDatum = Record<string, string | number | null | [number, number]>;
 
 /** A diamond above one column, such as a flagged month. `text` is at most two characters. */
 export type ChartMarker = { index: number; text: string };

@@ -86,14 +86,6 @@
   "acc-insights dark": {
     "animationsRunning": 0,
     "axe": {
-      "aria-prohibited-attr": {
-        "impact": "serious",
-        "nodes": 6
-      },
-      "color-contrast": {
-        "impact": "serious",
-        "nodes": 1
-      },
       "label-content-name-mismatch": {
         "impact": "serious",
         "nodes": 14
@@ -103,14 +95,6 @@
   "acc-insights light": {
     "animationsRunning": 0,
     "axe": {
-      "aria-prohibited-attr": {
-        "impact": "serious",
-        "nodes": 6
-      },
-      "color-contrast": {
-        "impact": "serious",
-        "nodes": 1
-      },
       "label-content-name-mismatch": {
         "impact": "serious",
         "nodes": 14

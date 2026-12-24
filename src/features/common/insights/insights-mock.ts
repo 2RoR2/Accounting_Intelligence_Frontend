@@ -164,3 +164,93 @@ export function mockCommentary(period: string, options: { fallback?: boolean; re
     partialPeriod: true,
   };
 }
+
+// [party, number, amount in sen, days from today to the due date, days late: usual, first quartile, third quartile]
+type Open = [string, string, number, number | null, number, number, number];
+const OPEN_INVOICES: Open[] = [
+  ["Kedai Contoh Enterprise", "INV-0038", 315000, -9, 12, 6, 20],
+  ["Syarikat Pelanggan Contoh Sdn Bhd", "INV-0042", 845000, 4, 3, 0, 8],
+  ["Restoran Sampel Bersatu", "INV-0045", 420050, 12, 9, 4, 15],
+  ["Kedai Contoh Enterprise", "INV-0047", 390000, 24, 12, 6, 20],
+  ["Syarikat Pelanggan Contoh Sdn Bhd", "INV-0051", 980000, 33, 3, 0, 8],
+  ["Contoh Logistik Sdn Bhd", "INV-0053", 265000, 51, 8, 3, 16],
+  ["Restoran Sampel Bersatu", "INV-0056", 520000, 66, 9, 4, 15],
+  ["Contoh Logistik Sdn Bhd", "INV-0058", 240000, 96, 8, 3, 16],
+  ["Restoran Sampel Bersatu", "INV-0059", 125000, null, 9, 4, 15],
+];
+const OPEN_BILLS: Open[] = [
+  ["Contoh Hardware Trading", "PB-0131", 462050, -4, 2, 0, 5],
+  ["Contoh Hardware Trading", "PB-0139", 1435000, 10, 2, 0, 5],
+  ["Sampel Supplies Sdn Bhd", "PB-0142", 1274025, 18, 6, 1, 10],
+  ["Sampel Supplies Sdn Bhd", "PB-0146", 950000, 30, 6, 1, 10],
+  ["Contoh Hardware Trading", "PB-0148", 398000, 60, 2, 0, 5],
+  ["Pejabat Contoh Enterprise", "PB-0149", 86050, null, 4, 2, 7],
+];
+const REGULAR_BILLS: Array<[string, number, number[]]> = [["Contoh Realty Sdn Bhd", 280000, [17, 48, 76]]];
+
+/** The thirteen-week forecast, in the shape of docs/specs/FC-01.md: the same rules, in whole sen, from the lists above. */
+export function mockForecast(asOf = "2026-11-27", openingSen = 3825000) {
+  const date = (days: number) => new Date(Date.parse(asOf) + days * 86_400_000).toISOString().slice(0, 10);
+  const rm = (sen: number) => plainAmount(sen / 100);
+  const week = (days: number | null) => (days === null || days > 90 ? null : Math.max(0, Math.floor(days / 7)));
+  const open = (rows: Open[], direction: "in" | "out") => rows.map(([party, number, sen, due, usual, early, late]) => ({
+    id: `typed:${number}`, source: "typed", direction, party, number, sen, due,
+    expected: due === null ? null : due + usual, early: due === null ? null : due + early, late: due === null ? null : due + late,
+  }));
+  const regular = REGULAR_BILLS.flatMap(([party, sen, days]) => days.map((on) => ({
+    id: `recurring:${party}:${on}`, source: "recurring", direction: "out" as const, party, number: null, sen, due: null, expected: on, early: on, late: on,
+  })));
+  const rows = [...open(OPEN_INVOICES, "in"), ...open(OPEN_BILLS, "out"), ...regular];
+  type Field = "due" | "expected" | "early" | "late";
+  const flows = (inField: Field, outField: Field) => {
+    const weeks = Array.from({ length: 13 }, () => [0, 0]);
+    const later = [0, 0, 0];
+    for (const row of rows) {
+      const days = row[row.direction === "in" ? inField : outField];
+      if (days === null) continue;
+      const at = week(days);
+      const target = at === null ? later : weeks[at];
+      target[row.direction === "in" ? 0 : 1] += row.sen;
+      if (at === null) later[2] += 1;
+    }
+    let balance = openingSen;
+    return { weeks, later, closings: weeks.map(([moneyIn, moneyOut]) => (balance += moneyIn - moneyOut)) };
+  };
+  const line = (field: Field, band: boolean) => {
+    const { weeks, later, closings } = flows(field, field);
+    const least = flows("late", "early").closings;
+    const most = flows("early", "late").closings;
+    return {
+      buckets: weeks.map(([moneyIn, moneyOut], index) => ({
+        week: index + 1, from: date(index * 7), to: date(index * 7 + 6), moneyIn: rm(moneyIn), moneyOut: rm(moneyOut), net: rm(moneyIn - moneyOut),
+        closingBalance: rm(closings[index]), ...(band ? { closingLow: rm(least[index]), closingHigh: rm(most[index]) } : {}),
+      })),
+      later: { moneyIn: rm(later[0]), moneyOut: rm(later[1]), count: later[2] },
+      lowWeek: null,
+    };
+  };
+  const undated = rows.filter((row) => row.due === null && row.source !== "recurring");
+  const total = (direction: "in" | "out") => rm(undated.filter((row) => row.direction === direction).reduce((sum, row) => sum + row.sen, 0));
+  return {
+    kind: "projection", asOf, lastDay: date(90), weeks: 13, currency: "MYR", openingBalance: rm(openingSen), bankAccounts: [], minimumCash: null, shownLine: "committed",
+    lines: {
+      committed: { ...line("due", false), key: "committed", label: "By recorded due date", hiddenByDefault: false, hiddenReason: null },
+      expected: { ...line("expected", true), key: "expected", label: "By payment history", hiddenByDefault: true, hiddenReason: "Not yet checked against actuals." },
+    },
+    noDueDate: { moneyIn: total("in"), moneyOut: total("out"), count: undated.length },
+    basis: {
+      text: "A projection, not a prediction. The committed line is your bank and cash balance plus open customer invoices and minus open supplier bills, each on its recorded due date.",
+      openInvoices: OPEN_INVOICES.length, openBills: OPEN_BILLS.length, regularBillsNotBilled: regular.length, settledInvoices: 34, settledBills: 21,
+      customers: { own: 2, blend: 1, company: 1, none: 0 }, suppliers: { own: 1, blend: 1, company: 1, none: 0 },
+    },
+    items: rows.map((row) => ({
+      id: row.id, source: row.source, direction: row.direction, party: row.party, partyKey: `${row.direction}:name:${row.party.toLowerCase()}`,
+      documentNumber: row.number, documentDate: null, dueDate: row.due === null ? null : date(row.due), amount: rm(row.sen),
+      committedWeek: row.due === null || week(row.due) === null ? null : week(row.due)! + 1,
+      expectedDate: row.expected === null ? null : date(row.expected), expectedWeek: row.expected === null || week(row.expected) === null ? null : week(row.expected)! + 1,
+      earlyDate: row.early === null ? null : date(row.early), lateDate: row.late === null ? null : date(row.late),
+      note: row.source === "recurring" ? "Expected, not yet billed" : null,
+    })),
+    generatedAt: `${asOf}T02:30:00+00:00`,
+  };
+}
