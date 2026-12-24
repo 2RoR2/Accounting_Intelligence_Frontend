@@ -524,7 +524,7 @@
   color: #5e7384;
 }
 
-.auth-wash .field label { color: var(--color-0); font-size: 13px; }
+.auth-wash .field label { color: var(--color-brand); font-size: 13px; }
 
 .auth-wash .field input,
 .auth-wash .field select,
@@ -532,7 +532,7 @@
   border: 1px solid var(--color-2);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.88);
-  color: var(--color-0);
+  color: var(--color-brand);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 

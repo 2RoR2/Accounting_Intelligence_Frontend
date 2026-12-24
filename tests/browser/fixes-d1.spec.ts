@@ -15,12 +15,12 @@ const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 375, height: 812 };
 const COMPANY = "11111111-1111-4111-8111-111111111111";
 
-async function open(page: Page, url: string, role: Role | null, theme: "light" | "dark" = "light", now = "2026-12-15T01:30:00Z") {
+async function open(page: Page, url: string, role: Role | null, theme: "light" | "dark" = "light", now = "2026-12-15T01:30:00Z", me?: Record<string, unknown>) {
   await page.clock.setFixedTime(new Date(now));
   await page.addInitScript((value) => { if (window.top === window) window.localStorage.setItem("accordai-theme", value); }, theme);
   await page.route("**/api/**", async (route) => {
     const request = route.request(), target = new URL(request.url()), path = target.pathname.replace(/\/$/, "");
-    if (path === "/api/auth/me") return role ? route.fulfill({ json: USERS[role] }) : route.fulfill({ status: 401, json: { detail: "Not signed in." } });
+    if (path === "/api/auth/me") return role ? route.fulfill({ json: { ...USERS[role], ...me } }) : route.fulfill({ status: 401, json: { detail: "Not signed in." } });
     if (request.method() === "POST" && /^\/api\/tenants\/[^/]+\/users$/.test(path))
       return route.fulfill({ status: 409, json: { detail: { code: "COMPANY_REQUEST_REQUIRED", message: "An active admin of the company must ask for this first. A request is good once, for 24 hours." } } });
     const body = reply({ method: request.method(), path, query: target.searchParams, body: null, role: role ?? undefined }, true);
@@ -111,15 +111,14 @@ for (const theme of ["light", "dark"] as const) {
       for (const label of labels) expect.soft(label.ratio, label.text).toBeGreaterThanOrEqual(4.5);
     });
   }
-  const PAGES: [string, Role | null][] = [["/company/settings", "LOCAL_ADMIN"], ["/workspace/profile", "ACCOUNTANT"], ["/workspace/sales/quotation/new", "ACCOUNTANT"], ["/login", null], ["/request-access", null]];
+  const PAGES: [string, Role | null][] = [["/company/settings", "LOCAL_ADMIN"], ["/workspace/profile", "ACCOUNTANT"], ["/workspace/sales/quotation/new", "ACCOUNTANT"]];
   for (const [url, role] of PAGES) {
     test(`${url}: labels reach 4.5:1, ${theme}`, async ({ page }) => {
       await page.setViewportSize(DESKTOP);
       await open(page, url, role, theme);
       const labels = await labelContrast(page, ".field > label");
       console.log(`${url} ${theme}: ${labels.length ? `lowest ${Math.min(...labels.map((l) => l.ratio))} over ${labels.length} labels` : "no .field labels"}`);
-      // Signed out, landing.css sets its own label colour; that is not the shared label and is only reported.
-      if (role) for (const label of labels) expect.soft(label.ratio, label.text).toBeGreaterThanOrEqual(4.5);
+      for (const label of labels) expect.soft(label.ratio, label.text).toBeGreaterThanOrEqual(4.5);
     });
   }
 }
@@ -189,6 +188,25 @@ for (const [name, url] of [["money in", "/workspace/money-in"], ["money out", "/
   });
 }
 
+// Every page with .auth-wash: it sets its own colours for labels and typed text (landing.css).
+const AUTH: [string, Role | null, boolean?][] = [["/login", null], ["/request-access", null], ["/forgot-password", null], ["/reset-password?token=made-up", null],
+  ["/activate?token=made-up", null], ["/welcome", "ACCOUNTANT"], ["/help", null], ["/workspace/today", "ACCOUNTANT", true]];
+for (const theme of ["light", "dark"] as const) {
+  for (const [url, role, forced] of AUTH) {
+    test(`sign-in style ${forced ? "forced password change" : url.split("?")[0]}: labels and typed text reach 4.5:1, ${theme}`, async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await open(page, url, role, theme, undefined, forced ? { mustChangePassword: true } : undefined);
+      await expect(page.locator(".auth-wash").first()).toBeVisible();
+      await page.waitForTimeout(500);
+      const labels = await labelContrast(page, ".auth-wash .field > label");
+      const typed = await labelContrast(page, ".auth-wash .field :is(input, select, textarea)");
+      const low = (all: { ratio: number }[]) => (all.length ? `${Math.min(...all.map((one) => one.ratio))} over ${all.length}` : "none");
+      console.log(`${url} ${theme}: labels ${low(labels)}; typed text ${low(typed)}`);
+      for (const one of [...labels, ...typed]) expect.soft(one.ratio, one.text || "typed text").toBeGreaterThanOrEqual(4.5);
+    });
+  }
+}
+
 const SCREENS: [string, Role][] = [
   ["/workspace/today", "ACCOUNTANT"], ["/workspace/reconciliation", "ACCOUNTANT"], ["/workspace/records", "ACCOUNTANT"], ["/workspace/money-in", "ACCOUNTANT"],
   ["/workspace/contacts", "ACCOUNTANT"], ["/company/today", "LOCAL_ADMIN"], ["/company/users", "LOCAL_ADMIN"], ["/company/settings", "LOCAL_ADMIN"],
@@ -244,6 +262,27 @@ test("pictures", async ({ browser, baseURL }) => {
         await expect(page.locator(".money-lines tbody tr").first()).toBeVisible();
         await page.locator(".money-lines").scrollIntoViewIfNeeded();
       });
+    }
+  }
+});
+
+test("sign-in pictures", async ({ browser, baseURL }) => {
+  const folder = process.env.D1_SHOTS;
+  test.skip(!folder, "set D1_SHOTS to a folder");
+  const when = process.env.D1_WHEN ?? "after";
+  for (const size of [DESKTOP, PHONE]) {
+    for (const theme of ["light", "dark"] as const) {
+      for (const [name, url] of [["5-sign-in", "/login"], ["6-request-access", "/request-access"]]) {
+        const context = await browser.newContext({ viewport: size, baseURL });
+        const page = await context.newPage();
+        await open(page, url, null, theme);
+        // Typed text in the first field, so its colour is in the picture too.
+        await page.locator(".auth-wash .field input").first().fill(name === "5-sign-in" ? "aina@example.test" : "Synthetic Trading Sdn Bhd");
+        await page.locator("body").click({ position: { x: 2, y: 2 } });
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: `${folder}/${size.width}-${theme}-${name}-${when}.png`, fullPage: true, animations: "disabled" });
+        await context.close();
+      }
     }
   }
 });

@@ -34,6 +34,20 @@ Round 18 fixes D, items 1 to 4. Repairs to approved screens; Jonathan approves t
   other cells already make the rows about 89 px, so one line would add sideways scroll and save no height. At a
   1366 px window the statuses are on one line but the rows are still 89 to 107 px.
 
+## Sign-in style pages (added after review, its own commit)
+
+`landing.css` colours labels and typed text on every `.auth-wash` page. Both used `--color-0` and now use
+`--color-brand`, in those two rules only. `--color-0`, headings, borders, focus ring and the dark rules are unchanged.
+
+| Page | Labels and typed text, light | Dark (unchanged): labels / typed |
+| --- | --- | --- |
+| `/login`, `/request-access`, `/forgot-password` | 3.16 to 5.79 | 7.87 / 10.04 |
+| `/reset-password`, `/activate` | 3.16 to 5.79 | 8.39 / 10.04 |
+| Forced password change | 3.16 to 5.79 | 7.87 / 10.04 |
+| `/welcome`, `/help` | no `.field` on the page | no `.field` on the page |
+
+The two light `public-sign-in` reference pictures were retaken.
+
 ## Home's banner: measured, not changed
 
 Contrast of the text colour against the pixels behind it, text hidden, text shadow not counted. Figures are the
@@ -51,12 +65,14 @@ small line.
 
 ## Not changed
 
-- The sign-in and Request access pages set their own label colour (`landing.css`) and still measure 3.16:1 in light.
+- Seen in the pictures, the same before and after: on Request access in dark, the "Register your company" heading
+  cannot be read (dark on dark) inside a white outer card; at 375 pixels "Back to home" overlaps the small heading
+  above the form on sign-in and Request access.
 - Money tables at 1024 pixels already scroll sideways inside their box, as before.
 
 ## How it was checked
 
-- `npx playwright test -c tests/browser/fixes-d1.config.ts`: 30 passed (backend faked in the page).
+- `npx playwright test -c tests/browser/fixes-d1.config.ts`: 30 passed before the sign-in commit; its 16 sign-in style tests pass after it (backend faked in the page).
 - `npx playwright test -c tests/browser/ui11-bank-money.config.ts`: 20 passed, 1 skipped (its pictures).
 - `ui-baseline` for `acc-reconciliation`, `admin-settings`, `public-sign-in`: 18 passed after the two references were
   retaken. `admin-users` fails there as before this change; FIXES-18D2 retakes it.
