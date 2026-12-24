@@ -1,12 +1,14 @@
 "use client";
-import { formatDate, formatMoney, formatMonth, plainAmount } from "@/lib/format";
+import { formatDate, formatMoney, formatMonth } from "@/lib/format";
 import Link from "next/link";
 import { PAGE_PURPOSE, bankAccountLabel } from "@/lib/page-purpose";
-import { CheckCircle2, Landmark, Sparkles, UploadCloud } from "lucide-react";
+import { Landmark, UploadCloud } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { bankLineToMatch } from "@/lib/today";
-import { Badge, Modal, PageHeader, Panel, SearchInput } from "@/components/common/ui";
+import { Badge, DataTable, Modal, PageHeader, Panel, SearchInput, type Column } from "@/components/common/ui";
+import { sortDate, sortNumber } from "@/components/common/ui/data-table-model";
+import { bankTotals, newestFirst } from "./bank-totals";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
   confirmBankImport,
@@ -112,8 +114,7 @@ export function ReconciliationPage({ user }: { user: User }) {
   const [postedPayment, setPostedPayment] = useState<{ lineId: string; payment: BankPaymentPosting } | null>(null);
   // Show every confirmed bank row. Rows without an exact candidate still need
   // to be visible so the user can see what was imported and review it.
-  const rows = useMemo(() => (data ?? []).flat(), [data]);
-  const selectedRow = rows.find((row) => row.id === selectedRowId);
+  const rows = useMemo(() => newestFirst((data ?? []).flat()), [data]);
   // Opened from Today's "Bank lines to match" tile (?status=unmatched): rows not yet matched or ignored.
   const unmatchedOnly = searchParams.get("status") === "unmatched";
   // Opened from the Dashboard's "Bank payments to post" tile (?status=to-post): matched lines whose payment waits.
@@ -123,16 +124,11 @@ export function ReconciliationPage({ user }: { user: User }) {
     return (!transactionSearch || text.includes(transactionSearch.toLowerCase())) && (transactionView === "all" || row.direction === transactionView) && (!accountFilter || row.bankAccountRef === accountFilter) && (!periodFilter || (row.postedDate ? row.postedDate.startsWith(periodFilter) : false))
       && (!unmatchedOnly || bankLineToMatch(row)) && (!toPostOnly || bankPaymentNotPosted(row));
   }), [rows, transactionSearch, transactionView, accountFilter, periodFilter, unmatchedOnly, toPostOnly]);
-  const totals = useMemo(() => visibleRows.reduce((result, row) => {
-    const currency = row.currency ?? "MYR";
-    const bucket = result[currency] ?? { moneyIn: 0, moneyOut: 0 };
-    const amount = Number(row.amount ?? 0);
-    if (row.direction === "money_in") bucket.moneyIn += amount; else bucket.moneyOut += amount;
-    result[currency] = bucket;
-    return result;
-  }, {} as Record<string, { moneyIn: number; moneyOut: number }>), [visibleRows]);
-  const primaryCurrency = Object.keys(totals)[0] ?? "MYR";
-  const primaryTotals = totals[primaryCurrency] ?? { moneyIn: 0, moneyOut: 0 };
+  // Only a line the filters show can stay selected, so no action is ever offered for a hidden one.
+  const selectedRow = visibleRows.find((row) => row.id === selectedRowId);
+  if (data && selectedRowId && !selectedRow) setSelectedRowId(null);
+  const totals = useMemo(() => bankTotals(visibleRows), [visibleRows]);
+  const mixed = totals.length > 1;
   const reviewCandidates = reviewRow?.candidates ?? [];
 
   async function onImport(file: File | undefined) {
@@ -263,6 +259,38 @@ export function ReconciliationPage({ user }: { user: User }) {
     finally { setBusy(false); }
   }
 
+  type Line = (typeof rows)[number];
+  const signed = (row: Line) => (row.direction === "money_out" && row.amount ? `-${row.amount.replace(/^-/, "")}` : row.amount);
+  const columns: Column<Line>[] = [
+    { label: "Date", className: "max-sm:hidden", sortValue: (row) => sortDate(row.postedDate), render: (row) => formatDate(row.postedDate) },
+    { label: "Description", className: "bank-desc", sortValue: (row) => row.description, render: (row) => <>
+      <button type="button" className={`bank-transaction-row${bankLineNeedsAttention(row) ? " is-attention" : ""}`}
+        aria-pressed={selectedRowId === row.id} disabled={openingReview} onClick={() => setSelectedRowId(row.id)}>
+        {row.description || "Bank transaction"}
+      </button>
+      <small className="sm:hidden">{formatDate(row.postedDate)}</small>
+    </> },
+    { label: "Amount", align: "right", sortValue: (row) => sortNumber(signed(row)), render: (row) => <>
+      <span className={`bank-amount ${row.direction === "money_in" ? "in" : "out"}`}>{bankAmount(row)}</span>
+      <small className="sm:hidden">{bankLineStatusLabel(row)}</small>
+    </> },
+    { label: "Status", className: "max-sm:hidden", render: (row) => <Badge>{bankLineStatusLabel(row)}</Badge> },
+  ];
+  // The side panel on a wide screen, and the same content under the tapped line on a narrow one.
+  const lineDetail = (line: Line) => <>
+    <div className="bank-detail-heading"><h3>{line.description || "Bank transaction"}</h3><Badge>{line.direction === "money_in" ? "MONEY IN" : "MONEY OUT"}</Badge></div>
+    <p>{formatDate(line.postedDate)} · {line.reference || "No reference"}</p>
+    <div className="bank-detail-amount"><span>Amount</span><strong>{money(line.amount, line.currency)}</strong></div>
+    <div className="bank-detail-actions">
+      <button className="btn primary" type="button" disabled={openingReview} onClick={() => void openReview(line.id)}>
+        {openingReview ? "Opening review…" : "Open review"}
+      </button>
+      <span>{bankLineStatusLabel(line)}</span>
+      {line.paymentPosted && <Badge>Payment posted</Badge>}
+      {bankPaymentNotPosted(line) && <Badge>{admin ? "Ready to post" : PAYMENT_WAITING_FOR_ADMIN}</Badge>}
+    </div>
+  </>;
+
   return <div className="reconciliation-page">
     <PageHeader
       eyebrow="BANKING"
@@ -277,16 +305,12 @@ export function ReconciliationPage({ user }: { user: User }) {
         </>
       }
     />
-    <div className="bank-reconciliation-toolbar">
-      <label><span>Account</span><select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}><option value="">All bank accounts</option>{[...new Set(rows.map((row) => row.bankAccountRef).filter(Boolean))].map((account) => <option key={String(account)} value={String(account)} title={String(account)}>{bankAccountLabel(String(account))}</option>)}</select></label>
-      <label><span>Period</span><select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)}><option value="">All periods</option>{[...new Set(rows.map((row) => row.postedDate ? row.postedDate.slice(0, 7) : "").filter(Boolean))].map((period) => <option key={period} value={period}>{formatMonth(period, period)}</option>)}</select></label>
-    </div>
     <div className="bank-reconciliation-tabs"><button className={activeTab === "transactions" ? "active" : ""} onClick={() => setActiveTab("transactions")}>Transactions</button><button className={activeTab === "period" ? "active" : ""} onClick={() => setActiveTab("period")}>Period reconciliation</button></div>
-    {activeTab === "transactions" && <div className="bank-reconciliation-summary">
-      <div><span>Money In</span><strong>{money(plainAmount(primaryTotals.moneyIn), primaryCurrency)}</strong></div>
-      <div><span>Money Out</span><strong>{money(plainAmount(primaryTotals.moneyOut), primaryCurrency)}</strong></div>
-      <div><span>Net movement</span><strong>{money(plainAmount(primaryTotals.moneyIn - primaryTotals.moneyOut), primaryCurrency)}</strong></div>
-    </div>}
+    {activeTab === "transactions" && data && totals.map((total) => <div className="bank-reconciliation-summary" key={total.currency}>
+      <div><span>Money In</span><strong>{formatMoney(total.moneyIn, { currency: total.currency, mixed })}</strong></div>
+      <div><span>Money Out</span><strong>{formatMoney(total.moneyOut, { currency: total.currency, mixed })}</strong></div>
+      <div><span>Net movement</span><strong>{formatMoney(total.net, { currency: total.currency, mixed })}</strong></div>
+    </div>)}
     {notice && <div className="notice success" role="status">{notice}</div>}
     {actionError && !reviewRow && <p className="error-text" role="alert">{actionError}</p>}
     {activeTab === "period" && <Panel title="Period reconciliation" subtitle="Enter the statement balances for one bank account. The checks below determine whether sign-off is available.">
@@ -302,69 +326,28 @@ export function ReconciliationPage({ user }: { user: User }) {
       </div>
       {(periods ?? []).map((period) => <div key={period.id} className="reconciliation-card" style={{ marginTop:12 }}><div className="reconciliation-card-heading"><strong title={period.bankAccountRef}>{bankAccountLabel(period.bankAccountRef)} · {period.startsOn} to {period.endsOn}</strong><Badge>{period.status.toUpperCase()}</Badge></div><div className="reconciliation-card-grid"><div><span>Statement check</span><strong>{period.statementDifference} difference</strong></div><div><span>Adjusted balance check</span><strong>{period.unexplainedDifference} unexplained</strong></div><div><span>Unaccounted lines</span><strong>{period.unaccountedLines}</strong></div></div>{period.status === 'open' && <button className="btn primary" type="button" disabled={busy || period.statementDifference !== '0.00' || period.unexplainedDifference !== '0.00' || period.unaccountedLines !== 0} onClick={async () => { setBusy(true); try { await completeReconciliationPeriod(period.id); await refreshPeriods(); setNotice('Reconciliation completed.'); } catch (e) { setActionError(e instanceof Error ? e.message : 'Unable to complete reconciliation.'); } finally { setBusy(false); } }}>Complete reconciliation</button>}</div>)}
     </Panel>}
-    {activeTab === "transactions" && <Panel title="Transactions" subtitle="Imported from bank statements. Review and reconcile each transaction.">
+    {activeTab === "transactions" && <Panel className="bank-lines-panel">
       {unmatchedOnly && <p className="today-filter-note" role="status">Showing: <strong>bank lines not matched or classified yet</strong>. <Link href={`${base}/reconciliation`}>Show all bank lines</Link></p>}
       {toPostOnly && <p className="today-filter-note" role="status">Showing: <strong>matched bank lines whose payment is not posted yet</strong>. <Link href={`${base}/reconciliation`}>Show all bank lines</Link></p>}
-      <div className="bank-transaction-toolbar"><SearchInput value={transactionSearch} onChange={setTransactionSearch} placeholder="Search transactions" /><div className="bank-transaction-filters">{([['all','All'],['money_in','Money In'],['money_out','Money Out']] as const).map(([value,label]) => <button key={value} className={transactionView === value ? "active" : ""} onClick={() => setTransactionView(value)}>{label}</button>)}</div><span className="bank-transaction-count">{visibleRows.length} transactions</span></div>
-      <div className="bank-transaction-workspace">
-        <div className="bank-transaction-list">
-          {visibleRows.map((row) => <button className={`bank-transaction-row ${selectedRowId === row.id ? "selected" : ""}${bankLineNeedsAttention(row) ? " is-attention" : ""}`}
-            key={row.id} disabled={openingReview} onClick={() => setSelectedRowId(row.id)}>
-            <span>{formatDate(row.postedDate)}</span><strong>{row.description || "Bank transaction"}</strong>
-            <b className={row.direction === "money_in" ? "in" : "out"}>{bankAmount(row)}</b>
-            <Badge>{bankLineStatusLabel(row)}</Badge>
-          </button>)}
-        </div>
-        <aside className="bank-transaction-detail">{selectedRow ? <>
-          <div className="bank-detail-heading"><h3>{selectedRow.description || "Bank transaction"}</h3><Badge>{selectedRow.direction === "money_in" ? "MONEY IN" : "MONEY OUT"}</Badge></div>
-          <p>{formatDate(selectedRow.postedDate)} · {selectedRow.reference || "No reference"}</p>
-          <div className="bank-detail-amount"><span>Amount</span><strong>{money(selectedRow.amount, selectedRow.currency)}</strong></div>
-          <div className="bank-detail-actions">
-            <button className="btn primary" type="button" disabled={openingReview} onClick={() => void openReview(selectedRow.id)}>
-              {openingReview ? "Opening review…" : "Open review"}
-            </button>
-            <span>{bankLineStatusLabel(selectedRow)}</span>
-            {selectedRow.paymentPosted && <Badge>Payment posted</Badge>}
-            {bankPaymentNotPosted(selectedRow) && <Badge>{admin ? "Ready to post" : PAYMENT_WAITING_FOR_ADMIN}</Badge>}
-          </div>
-        </> : <div className="bank-detail-empty"><Landmark size={28} /><strong>Select a transaction</strong><span>Choose a bank line to review its amount, reference, and matching options.</span></div>}</aside>
+      <div className="bank-reconciliation-toolbar">
+        <select aria-label="Account" value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}><option value="">All bank accounts</option>{[...new Set(rows.map((row) => row.bankAccountRef).filter(Boolean))].map((account) => <option key={String(account)} value={String(account)} title={String(account)}>{bankAccountLabel(String(account))}</option>)}</select>
+        <select aria-label="Period" value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)}><option value="">All periods</option>{[...new Set(rows.map((row) => row.postedDate ? row.postedDate.slice(0, 7) : "").filter(Boolean))].map((period) => <option key={period} value={period}>{formatMonth(period, period)}</option>)}</select>
+        <SearchInput value={transactionSearch} onChange={setTransactionSearch} placeholder="Search transactions" />
+        <div className="bank-transaction-filters">{([['all','All'],['money_in','Money In'],['money_out','Money Out']] as const).map(([value,label]) => <button key={value} type="button" aria-pressed={transactionView === value} className={transactionView === value ? "active" : ""} onClick={() => setTransactionView(value)}>{label}</button>)}</div>
+        <span className="bank-transaction-count">{visibleRows.length} transactions</span>
       </div>
-    </Panel>}
-    {false && <>
-    <div className="reconciliation-stats">
-      <div><span>Needs review</span><strong>{rows.length}</strong><small>Proposed matches</small></div>
-      <div><span>Banking workflow</span><strong><CheckCircle2 size={22} /> Ready</strong><small>Confirm or reject each match</small></div>
-      <div><span>Next step</span><strong><Landmark size={22} /> Upload</strong><small>Bring in a bank statement</small></div>
-    </div>
-    <Panel title="Transactions to review" subtitle={user.role === "LOCAL_ADMIN" ? "All bank statement lines uploaded for this company." : "Review each bank line and confirm a match only when the bank row and record agree."}>
-      {loading && <p className="loading-state">Loading reconciliation candidates…</p>}
-      {error && <p className="error-text">{error}</p>}
-      {!loading && !error && rows.length === 0 && <div className="reconciliation-empty"><div className="reconciliation-empty-icon"><Sparkles size={24} /></div><h3>No matches need review yet</h3><p>Upload a bank statement to compare transactions against standardised records.</p></div>}
-      {!loading && rows.length > 0 && <div className="reconciliation-list">
-        {rows.map((row) => {
-          const candidates = (row.candidates ?? []).filter((candidate) => candidate.status === "proposed");
-          if (candidates.length === 0) return <div className={`reconciliation-card${row.status === "needs_review" ? " is-attention" : ""}`} key={row.id}>
-            <div className="reconciliation-card-heading"><div><strong>{row.description || "Bank transaction"}</strong><span>{formatDate(row.postedDate)} · {row.direction === "money_in" ? "Money In" : "Money Out"}</span></div><Badge>{row.status === "needs_review" ? "NEEDS REVIEW" : row.status === "matched" ? "MATCHED" : "UNRECONCILED"}</Badge></div>
-            <div className="reconciliation-card-grid"><div><span>Bank amount</span><strong>{formatMoney(row.amount, { currency: row.currency })}</strong></div><div><span>Reference</span><strong>{row.reference || "—"}</strong></div><div><span>Import status</span><strong>{row.status === "needs_review" ? "Needs review" : "Awaiting transaction decision"}</strong></div></div>
-          </div>;
-          return candidates.map((candidate) => <div className="reconciliation-card is-proposal" key={candidate.id}>
-          <div className="reconciliation-card-heading"><div><strong>{row.description || "Bank transaction"}</strong><span>{formatDate(row.postedDate)} · {row.direction === "money_in" ? "Money In" : "Money Out"}</span></div><Badge>PROPOSED</Badge></div>
-          <div className="reconciliation-card-grid">
-            <div><span>Bank amount</span><strong>{formatMoney(row.amount, { currency: row.currency })}</strong></div>
-            <div><span>Record</span><strong>{candidate.recordId ? <Link href={`${base}/records/${candidate.recordId}`}>{candidate.recordCode}</Link> : candidate.recordCode}</strong></div>
-            <div><span>Original document</span><strong>{candidate.documentId ? <Link href={`${base}/documents/${candidate.documentId}`}>{candidate.documentCode || "Open document"}</Link> : "—"}</strong></div>
-            <div><span>Candidate amount</span><strong>{formatMoney(candidate.amount, { currency: candidate.currency })}</strong></div>
-            <div><span>Reason</span><strong>{candidate.reasons.join(", ") || "Suggested match"}</strong></div>
-          </div>
-          <div className="reconciliation-actions">
-            <button className="btn primary" disabled={busyId === candidate.id} onClick={() => void decide(candidate, "confirm")}>Confirm match</button>
-            <button className="btn" disabled={busyId === candidate.id} onClick={() => void decide(candidate, "reject")}>Reject</button>
-          </div>
-        </div>);
-        })}
+      {loading && <p className="loading-state">Loading bank lines…</p>}
+      {error && <div className="notice danger" role="alert">{error} <button type="button" className="btn small" onClick={() => void refresh()}>Try again</button></div>}
+      {data && <div className="bank-transaction-workspace">
+        <div className="bank-transaction-list">
+          <DataTable columns={columns} rows={visibleRows} rowKey={(row) => row.id} pageSizes={[25, 50, 100]} className="bank-lines max-h-none"
+            emptyMessage={rows.length ? "No bank lines match these filters." : "No bank lines yet. Upload a bank statement to start."}
+            rowBelow={(row) => row.id === selectedRowId ? <div className="bank-row-detail">{lineDetail(row)}</div> : null} />
+        </div>
+        <aside className="bank-transaction-detail">{selectedRow ? lineDetail(selectedRow)
+          : <div className="bank-detail-empty"><Landmark size={28} /><strong>Select a transaction</strong><span>Choose a bank line to review its amount, reference, and matching options.</span></div>}</aside>
       </div>}
-    </Panel>
-    </>}
+    </Panel>}
 
     {reviewRow && (
       <Modal key={reviewRow.id} title="Review reconciliation match" onClose={() => setReviewRow(null)} closeDisabled={busy || !!busyId}>

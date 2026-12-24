@@ -106,16 +106,15 @@
 /* Figure blocks that were left-aligned in a right-hand column. */
 .app-shell .monthly-ledger-head > span:not(:first-child),
 .app-shell .monthly-ledger-row > :not(:first-child) { text-align: right; }
-.app-shell .bank-transaction-row > b { text-align: right; white-space: nowrap; }
 
 /* ------------------------------------------------------------------ 3. semantic colour */
 /* Signed figures: clay for negative / debit / variance, green for positive change. */
 .app-shell .content .negative-value,
 .app-shell .content .fin-negative,
-.app-shell .content .bank-transaction-row b.out { color: var(--fin-clay) !important; }
+.app-shell .content .bank-amount.out { color: var(--fin-clay) !important; }
 .app-shell .content .positive-value,
 .app-shell .content .fin-positive,
-.app-shell .content .bank-transaction-row b.in { color: var(--fin-success) !important; }
+.app-shell .content .bank-amount.in { color: var(--fin-success) !important; }
 .app-shell .content .fin-ai-text { color: var(--fin-ai) !important; }
 .app-shell.theme-dark .content :is(.monthly-ledger-row, .monthly-summary-grid) strong.negative-value { color: var(--fin-clay) !important; }
 .app-shell.theme-dark .content :is(.monthly-ledger-row, .monthly-summary-grid) strong.positive-value { color: var(--fin-success) !important; }
@@ -297,7 +296,6 @@
 /* Attention lists lead with a clay rule so they read as the first thing to do. */
 .app-shell .content .dash-card[aria-labelledby="dash-attention-title"] { border-left: 3px solid var(--fin-clay) !important; }
 .app-shell .content .ib-tile.is-needs .ib-tile-sub { color: var(--fin-clay) !important; }
-.app-shell .content .bank-transaction-row.is-attention { box-shadow: none !important; }
 .app-shell .content .reconciliation-card.is-attention { border-left: 3px solid var(--fin-clay) !important; }
 .app-shell .content .fin-overdue { color: var(--fin-clay) !important; }
 } /* end @layer legacy */
