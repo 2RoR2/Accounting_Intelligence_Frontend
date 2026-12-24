@@ -4,7 +4,7 @@
  * far, and the form that records one. Only the server lifts the hold; there is no way round it here.
  */
 import { useRef, useState, type FormEvent } from "react";
-import { PhoneCall, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Info, PhoneCall, ShieldAlert, ShieldCheck } from "lucide-react";
 import { ErrorState, Field, Modal } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { ApiError } from "@/lib/api/client";
@@ -17,6 +17,22 @@ const readCheck = (documentId: string) => getPayeeCheck(documentId).catch((error
   if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return null;
   throw error;
 });
+
+/** FIXES-18E: what the server says about an account it could not compare. Its words are shown as they come, as plain text. */
+function PayeeNote({ notice, heading: Heading }: { notice: NonNullable<PayeeCheck["notice"]>; heading: "h2" | "h3" }) {
+  return <section className="payee-hold is-note" aria-label={notice.title}>
+    <Heading><Info size={16} aria-hidden="true" /> {notice.title}</Heading>
+    <p>{notice.text}</p>
+  </section>;
+}
+
+/** The same line where an agent's proposal is approved. It informs: the decision's buttons do not wait for it. */
+export function ProposalPayeeNote({ documentId, revision }: { documentId: string; revision?: number }) {
+  const { data, error, refresh } = useResource(() => readCheck(documentId), `payee-note:${documentId}:${revision ?? ""}`);
+  if (error) return <p className="payee-hold is-note" role="status">The bank account check could not be loaded.{" "}
+    <button type="button" className="text-link" onClick={() => void refresh()}>Try again</button></p>;
+  return data?.notice ? <PayeeNote notice={data.notice} heading="h3" /> : null;
+}
 
 /** `version` reads it again when the page has a reason to, such as a refused approval. */
 export function PayeeHold({ documentId, revision, version, onStale }: {
@@ -31,7 +47,9 @@ export function PayeeHold({ documentId, revision, version, onStale }: {
       <button type="button" className="text-link" onClick={() => void refresh()}>Try again</button></p>;
   }
   const notice = payeeNotice(data);
-  if (!data || !notice) return null;
+  if (!data) return null;
+  const note = data.notice && <PayeeNote notice={data.notice} heading="h2" />;
+  if (!notice) return note;
   const Icon = notice.tone === "clear" ? ShieldCheck : ShieldAlert;
   const closed = async (result: { failed: boolean; text: string } | null, stale = false) => {
     setCalling(null);
@@ -41,6 +59,7 @@ export function PayeeHold({ documentId, revision, version, onStale }: {
   };
 
   return <>
+    {note}
     <section className={`payee-hold is-${notice.tone}`} aria-label="Bank account check">
       <h2><Icon size={16} aria-hidden="true" /> {notice.title}</h2>
       <p>{notice.text}</p>

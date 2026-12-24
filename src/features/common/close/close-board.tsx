@@ -142,19 +142,23 @@ export function StepDialog({ mode, step, busy, error, onConfirm, onCancel }: {
 }) {
   const [words, setWords] = useState("");
   const sign = mode === "sign", allowed = sign ? step.canSign : step.canReopen;
+  const needed = !sign || step.noteRequired, missing = needed && !words.trim();
+  // A refusal already says why, so the same sentence does not stand twice.
+  const why = sign && step.noteRequired && step.noteReason && !error.includes(step.noteReason) ? step.noteReason : "";
   return <Modal title={`${sign ? "Sign" : "Reopen"} "${step.title}"?`} onClose={onCancel} closeDisabled={busy}>
-    <form className="cl-dialog" onSubmit={(event) => { event.preventDefault(); if (allowed && !busy && (sign || words.trim())) onConfirm(words); }}>
+    <form className="cl-dialog" onSubmit={(event) => { event.preventDefault(); if (allowed && !busy && !missing) onConfirm(words); }}>
       <p>{sign ? "Your name and the time are recorded. This does not close the month or post anything."
         : step.owner.agentKey ? `The ${step.owner.name} will not tick it again; a person signs it.` : "The step goes back on the list, and a person signs it again."}</p>
       {sign && step.check?.detail && <p className="cl-muted">{step.check.detail}</p>}
-      <label className="cl-note">{sign ? "Note (optional)" : "Reason (needed)"}
-        <textarea value={words} maxLength={500} rows={3} required={!sign} onChange={(event) => setWords(event.target.value)}
-          placeholder={sign ? "For example: checked against the EPF statement" : "Why is this step not finished?"} />
+      {why && <div className="cl-dialog-warn" role="note"><AlertTriangle size={16} aria-hidden="true" /><span>{why}</span></div>}
+      <label className="cl-note">{sign ? `Note (${needed ? "needed" : "optional"})` : "Reason (needed)"}
+        <textarea value={words} maxLength={500} rows={3} required={needed} onChange={(event) => setWords(event.target.value)}
+          placeholder={sign ? (needed ? "Why do you sign this step?" : "For example: checked against the EPF statement") : "Why is this step not finished?"} />
       </label>
       {error && <p className="cl-error" role="alert">{error}</p>}
       <div className="cl-dialog-actions">
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>Cancel</button>
-        <button type="submit" className="btn primary" disabled={busy || !allowed || (!sign && !words.trim())}>
+        <button type="submit" className="btn primary" disabled={busy || !allowed || missing}>
           {busy ? "Saving…" : sign ? "Sign this step" : "Reopen step"}
         </button>
       </div>

@@ -32,12 +32,13 @@ class PayeeServer {
   checked = true;
   numbers: Json[] = NUMBERS;
   calls: Json[] = [EARLIER];
+  notice: { title: string; text: string } | null = null;
   posts: Json[] = [];
   approvals = 0;
   /** What to do with the next record: act and lose the answer, never arrive, or refuse. */
   next: "lose" | "drop" | { status: number; code: string; message: string } | null = null;
-  held = () => this.calls[0]?.result !== "confirmed";
-  state = (id: string) => ({ documentId: id, contentRevision: id === OPEN_BILL ? 1 : 4, checked: this.checked, accountChanged: this.checked, accountLast4: this.checked ? "7781" : null,
+  held = () => !this.notice && this.calls[0]?.result !== "confirmed";
+  state = (id: string) => ({ documentId: id, contentRevision: id === OPEN_BILL ? 1 : 4, checked: this.checked, notice: this.notice, accountChanged: this.checked, accountLast4: this.checked ? "7781" : null,
     flag: null, holdEnabled: true, held: this.held(), numbers: this.checked ? this.numbers : [], callBacks: this.calls });
 }
 
@@ -70,6 +71,9 @@ async function open(page: Page, role: Role, id: string, change: (server: PayeeSe
   await page.goto(`/${AREA[role]}/documents/${id}`);
   return server;
 }
+/** One of the server's own texts (backend services/insights/fraud.py, account_notice). A bill has this or a hold. */
+const NOTICE = { title: "Bank account not compared", text: "This bill asks for payment to an account ending 4417. No bank account is on record from this supplier's approved bills, so there is nothing to compare it with. Check it before you approve." };
+const noted = (server: PayeeServer) => { server.checked = false; server.calls = []; server.notice = NOTICE; };
 const panel = (page: Page) => page.getByRole("region", { name: "Bank account check" });
 const form = (page: Page) => page.getByRole("dialog", { name: "Record a call to the supplier" });
 async function fill(page: Page, result: RegExp, answeredBy?: string) {
@@ -154,6 +158,25 @@ test.describe("behaviour", () => {
     await expect(panel(page).getByRole("button")).toHaveCount(0);
   });
 
+  test("an account that was not compared is said in the server's words, as plain text, and asks for nothing", async ({ page }) => {
+    const server = await open(page, "LOCAL_ADMIN", SUBMITTED, noted);
+    await page.route(/\/api\/insights\/fraud(\?|\/)/, (route) => route.fulfill({ json: { documentId: SUBMITTED, flags: [], notes: [{ code: "PAYEE-NOT-KNOWN", ...NOTICE }], acknowledgements: [] } }));
+    const line = page.getByRole("region", { name: NOTICE.title });
+    await expect(line.getByRole("heading", { name: NOTICE.title })).toBeVisible({ timeout: 60_000 });
+    await expect(line.getByText(NOTICE.text, { exact: true })).toBeVisible();
+    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(panel(page)).toHaveCount(0);
+    // Another case, in words this page has never seen, and with a tag in them: shown as it comes, never drawn.
+    server.notice = { title: "Bank account in another name", text: "The account is in the name <b>SAMPLE</b> & Sons." };
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Bank account in another name" })).toContainText("The account is in the name <b>SAMPLE</b> & Sons.", { timeout: 60_000 });
+    await expect(page.locator(".payee-hold b")).toHaveCount(0);
+    // No reason is asked for, and approval is not blocked.
+    await page.getByRole("button", { name: "Approve document" }).click();
+    await expect.poll(() => server.approvals).toBe(1);
+    await expect(page.getByRole("dialog", { name: "Approve despite warnings?" })).toHaveCount(0);
+  });
+
   test("the approval of a held bill is still the server's to refuse", async ({ page }) => {
     const server = await open(page, "LOCAL_ADMIN", SUBMITTED);
     await expect(panel(page)).toBeVisible({ timeout: 60_000 });
@@ -185,6 +208,7 @@ const SHOTS: Array<{ name: string; change?: (server: PayeeServer) => void; dialo
   { name: "held-bill-no-number", change: (server) => { server.numbers = []; server.calls = []; } },
   { name: "held-bill-confirmed", change: (server) => { server.calls = [{ ...EARLIER, id: "c2", result: "confirmed", answeredBy: "Synthetic Clerk", calledAt: "2026-12-15T01:05:00Z" }, EARLIER]; } },
   { name: "held-bill-call", dialog: true },
+  { name: "not-compared", change: noted },
 ];
 
 test.describe("axe and width", () => {
@@ -193,7 +217,7 @@ test.describe("axe and width", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const shot of SHOTS) {
       await open(page, "ACCOUNTANT", OPEN_BILL, shot.change, theme);
-      await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator("section.payee-hold")).toBeVisible({ timeout: 60_000 });
       if (shot.dialog) { await fill(page, /They confirmed/); await record(page).click(); }
       await page.waitForLoadState("networkidle");
       const scan = await new AxeBuilder({ page }).include(shot.dialog ? "dialog" : ".payee-hold").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
@@ -211,7 +235,7 @@ test.describe("pictures", () => {
     for (const shot of when === "before" ? SHOTS.slice(0, 1) : SHOTS) {
       await page.setViewportSize(size);
       await open(page, "ACCOUNTANT", OPEN_BILL, shot.change, theme);
-      await expect(when === "before" ? page.locator(".review-pane-head") : panel(page)).toBeVisible({ timeout: 60_000 });
+      await expect(when === "before" ? page.locator(".review-pane-head") : page.locator("section.payee-hold")).toBeVisible({ timeout: 60_000 });
       if (shot.dialog) await fill(page, /They confirmed/, "Synthetic Clerk");
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(900);

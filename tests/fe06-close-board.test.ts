@@ -19,7 +19,7 @@ const rawStep = (key: string, over: Record<string, unknown> = {}) => ({
   owner: { role: "accountant", agentKey: null, name: "Accountant" }, dueOn: "2026-12-05", overdue: false, waitingFor: "check",
   exception: false, check: { status: "fail", detail: "3 left.", count: 3, fix: { label: "Fix", path: "documents" }, evidence: [] },
   packs: [], doneBy: null, doneAt: null, doneOn: null, revision: 2, reopenedCount: 0, reopenReason: null, changedSinceLastRun: null,
-  personOnly: false, canSign: false, canReopen: false, ...over,
+  personOnly: false, canSign: false, canReopen: false, noteRequired: false, noteReason: null, ...over,
 });
 const rawBoard = (steps: unknown[], over: Record<string, unknown> = {}) => ({
   asOf: "2026-12-08", live: true, steps, exceptions: [],
@@ -202,6 +202,20 @@ test("the pack's facts, and the two step dialogs", () => {
   assert.match(dialog("sign", { status: "ready", canSign: true }), /does not close the month[\s\S]*btn primary">Sign this step/);
   assert.match(dialog("sign", { status: "ready" }), /disabled="">Sign this step/);
   assert.match(dialog("reopen", { status: "done", canReopen: true }), /Reason \(needed\)[\s\S]*disabled="">Reopen step/);
+});
+
+test("FIXES-18F1: a needed note is asked for in the server's words, and an answer without the fields asks for none", () => {
+  const why = "The newest evidence pack for SYN-1 shows a difference of RM 12.00 <b>now</b>.";
+  const dialog = (over: Record<string, unknown>, error = "") => renderToStaticMarkup(createElement(StepDialog, { mode: "sign", busy: false, error, onConfirm: noop, onCancel: noop,
+    step: normaliseBoard(rawBoard([rawStep("a", { status: "ready", canSign: true, ...over })])).steps[0]! }));
+  const needed = dialog({ noteRequired: true, noteReason: why });
+  assert.ok(needed.includes("RM 12.00 &lt;b&gt;now&lt;/b&gt;."), "plain text, never HTML");
+  assert.match(needed, /Note \(needed\)[\s\S]*disabled="">Sign this step/);
+  assert.equal(dialog({ noteRequired: true, noteReason: why }, `${why} Write a note.`).split("RM 12.00").length, 2, "a refusal does not say it twice");
+  for (const over of [{}, { noteRequired: undefined, noteReason: undefined }, { noteRequired: "yes" }]) {
+    assert.match(dialog(over), /Note \(optional\)[\s\S]*btn primary">Sign this step/);
+    assert.doesNotMatch(dialog(over), /cl-dialog-warn/);
+  }
 });
 
 test("open steps are said at sign-off and do not block it; the check list folds under the board", () => {

@@ -134,6 +134,51 @@ test("a step that changed meanwhile is refused, read again, and can then be sign
   expect(writes(backend, "/sign").map((call) => call.body!.expectedRevision)).toEqual([1, 2]);
 });
 
+const DIFFERENCE = "The newest evidence pack for SYN-0001 shows a difference of RM 12.00.";
+/** The bank reconciliation waits for a person's signature. */
+function unsigned(noteReason?: string) {
+  const backend = new Backend("ACCOUNTANT");
+  Object.assign(backend.step("reconciliation_done"), { done: undefined, reopened: 1, reason: "A bank line was missing.", needsPerson: true, noteReason });
+  return backend;
+}
+
+test("over a pack that shows a difference, the box says why and waits for a real note", async ({ page }) => {
+  const { backend } = await open(page, { backend: unsigned(DIFFERENCE) });
+  await ready(page);
+  await step(page, "reconciliation_done").getByRole("button", { name: /^Sign / }).click();
+  await expect(dialog(page).getByRole("note")).toHaveText(DIFFERENCE);
+  const note = dialog(page).getByLabel("Note (needed)"), confirm = dialog(page).getByRole("button", { name: "Sign this step" });
+  await expect(confirm).toBeDisabled();
+  await note.fill("   ");
+  await expect(confirm).toBeDisabled();
+  await note.fill("The bank posted the fee in December.");
+  await confirm.click();
+  await expect(status(page, "reconciliation_done")).toHaveText("Done");
+  expect(writes(backend, "/sign").map((call) => call.body!.note)).toEqual(["The bank posted the fee in December."]);
+  // A step that needs none asks as before.
+  await step(page, "payroll").getByRole("button", { name: /^Sign / }).click();
+  await expect(dialog(page).getByLabel("Note (optional)")).toBeVisible();
+  await expect(dialog(page).getByRole("note")).toHaveCount(0);
+  await expect(confirm).toBeEnabled();
+});
+
+test("a pack that changed while the box was open: the refusal is shown, the note is kept and the board is read again", async ({ page }) => {
+  const { backend } = await open(page, { backend: unsigned() });
+  await ready(page);
+  await step(page, "reconciliation_done").getByRole("button", { name: /^Sign / }).click();
+  await dialog(page).getByLabel("Note (optional)").fill("  ");
+  backend.step("reconciliation_done").noteReason = DIFFERENCE;
+  await dialog(page).getByRole("button", { name: "Sign this step" }).click();
+  await expect(dialog(page).getByRole("alert")).toContainText(`${DIFFERENCE} Write a note that says why you sign this step.`);
+  const note = dialog(page).getByLabel("Note (needed)");
+  await expect(note, "what was typed is kept").toHaveValue("  ");
+  await expect(dialog(page).getByRole("button", { name: "Sign this step" })).toBeDisabled();
+  await note.fill("The bank posted the fee in December.");
+  await dialog(page).getByRole("button", { name: "Sign this step" }).click();
+  await expect(status(page, "reconciliation_done")).toHaveText("Done");
+  expect(writes(backend, "/sign")).toHaveLength(2);
+});
+
 test("a lost answer is not taken for a failure: the board is read again and shows the signature", async ({ page }) => {
   const backend = new Backend("ACCOUNTANT");
   await open(page, { backend, before: (call) => { if (call.path.endsWith("/payroll/sign")) { backend.handle(call); return "abort"; } } });
@@ -314,7 +359,9 @@ test("steps still open are said at sign-off and do not block it", async ({ page 
 
 for (const theme of ["light", "dark"] as const) {
   test(`nothing scrolls sideways and the text can be read in ${theme} theme`, async ({ page }) => {
-    await open(page, { theme });
+    const backend = new Backend("ACCOUNTANT");
+    backend.step("payroll").noteReason = DIFFERENCE;
+    await open(page, { theme, backend });
     await ready(page);
     for (const width of [1440, 1024, 768, 375]) {
       await page.setViewportSize({ width, height: 900 });

@@ -8,7 +8,7 @@ import { callBody, callErrors, callFailure, EMPTY_CALL, payeeNotice, type CallFo
 
 const number = { id: "n1", name: null, phone: "+60 3-5555 0142", onFileSince: "2025-03-04T02:00:00Z" };
 const call = (result: CallBack["result"], accountLast4 = "7781") => ({ id: result, accountLast4, result }) as CallBack;
-const check = (change: Partial<PayeeCheck> = {}): PayeeCheck => ({ documentId: "d1", contentRevision: 3, checked: true, accountChanged: true, accountLast4: "7781",
+const check = (change: Partial<PayeeCheck> = {}): PayeeCheck => ({ documentId: "d1", contentRevision: 3, checked: true, notice: null, accountChanged: true, accountLast4: "7781",
   holdEnabled: true, held: true, numbers: [number], callBacks: [], ...change });
 const now = Date.parse("2026-12-15T01:30:00Z");
 const complete: CallForm = { numberId: "n1", calledAt: "2026-12-15T09:05", result: "confirmed", answeredBy: " Synthetic Clerk " };
@@ -45,6 +45,14 @@ test("the form stays open only when it is certain that nothing was recorded", ()
   assert.equal(callFailure(new ApiError("No.", 422, { code: "PAYEE_CALL_TIME" })).stay, true);
   assert.equal(callFailure(new ApiError("No.", 409, { code: "PAYEE_DOCUMENT_CHANGED" })).stay, false);
   assert.deepEqual([callFailure(new Error("dropped")).stay, /not known/.test(callFailure(new Error("dropped")).message)], [false, true]);
+});
+
+test("FIXES-18E: the server's line is kept word for word, holds nothing, and an unusable one is no line", () => {
+  const notice = { title: "Bank account not compared", text: "Check <b>both</b> before you approve." };
+  const open = check({ checked: false, held: false, accountChanged: false, accountLast4: null, notice });
+  assert.deepEqual(normalisePayeeCheck(open)?.notice, notice);
+  assert.equal(payeeNotice(open), null, "not compared is not held");
+  for (const bad of [undefined, null, "text", {}, { title: "Only a title" }, { title: " ", text: "x" }, { title: 1, text: 2 }]) assert.equal(normalisePayeeCheck({ ...open, notice: bad })?.notice, null);
 });
 
 test("an answer that is not a payee check is no check, and the page offers no way round the hold", () => {
