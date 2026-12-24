@@ -50,12 +50,13 @@ test("an area with a gap and a negative point, and a dashed line, are drawn and 
   await expect(chart.locator('.chart-dot[stroke="var(--color-danger)"]')).toHaveCount(1);
   await expect(chart.locator('.recharts-line-curve[stroke-dasharray="6 4"]')).toHaveCount(1);
   await chart.focus();
-  const read = [];
-  for (let index = 0; index < 4; index += 1) {
-    read.push(await page.locator('[data-slot="chart-readout"]').innerText());
+  // Recharts moves on the next animation frame after the key, so each figure is waited for before the next key: an
+  // immediate read can see the old one, and a key pressed before that frame replaces the one still waiting.
+  const readout = page.locator('[data-slot="chart-readout"]');
+  for (const [label, sales] of [["Jan", "10"], ["Feb", "-4"], ["Mar", "None"], ["Apr", "15"]]) {
+    await expect(readout).toHaveText(new RegExp(`^${label}\\s*Sales\\s*${sales}$`));
     await page.keyboard.press("ArrowRight");
   }
-  expect(read.map((text) => text.replace(/\s+/g, " "))).toEqual(["Jan Sales 10", "Feb Sales -4", "Mar Sales None", "Apr Sales 15"]);
   expect(problems).toEqual([]);
 });
 

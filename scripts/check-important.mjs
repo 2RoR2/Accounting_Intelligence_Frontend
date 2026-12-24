@@ -11,7 +11,7 @@ import { extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The count on `features` at d2c4c47, 18 December 2026: 1,768 in the CSS files and 3 in one inline style string. */
-const CEILING = 1771;
+const CEILING = 1740;
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SOURCE = join(ROOT, "src");
