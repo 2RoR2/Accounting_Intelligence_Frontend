@@ -78,6 +78,9 @@ model on 8121, builds the frontend, serves it on 3120 and walks. It prints the t
 - `CHAIN_WALK_PORT`, `CHAIN_WALK_API_PORT` and `CHAIN_WALK_MODEL_PORT` move the ports.
 - The build rewrites `next-env.d.ts` and `tsconfig.json`. Restore both before you commit.
 
+`npm run test:screens` uses the same settings and wipes the same database. It opens every signed-in page as each role and
+checks what the backend refuses (`layout.spec.ts`), and does one real password sign-in (`columns.spec.ts`).
+
 A failed walk starts with `BROKEN JOINT`, the step's number and its name. The steps after it do not run.
 
 The set-up refuses any database address that is not exactly one database on 127.0.0.1 with `chain_walk` in its name, and a
