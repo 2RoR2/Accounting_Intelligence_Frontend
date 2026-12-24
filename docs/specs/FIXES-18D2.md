@@ -14,11 +14,13 @@ Round 18 fixes D, items 5 to 7.
 
 | Test | Cause | What was done |
 | --- | --- | --- |
-| `columns`: email sign-in and administrative columns | signs in to a real backend | skips when `/api/health` does not answer |
+| `columns`: email sign-in and administrative columns | signs in to a real backend | skips when `/api/health` does not answer, and prints how to run it |
 | `layout`: layouts, navigation and tenant isolation | signs in to a real backend | the same |
 | `dashboard-layout`, seven tests | wrong: the backend is faked, but port 3091 was written in | uses the run's own server; they pass with no backend |
 
-`dashboard-layout.config.ts` still defaults to port 3091.
+`dashboard-layout.config.ts` now builds and starts its own server (port 3091, folder `.next-dash`), as
+`ui09-dashboard.config.ts` does; `DASH_BASE_URL` names a server already running. A build into its own folder rewrites
+`next-env.d.ts` and `tsconfig.json`: do not commit those.
 
 ## "MYR"
 
@@ -49,8 +51,9 @@ cause, not on a reproduced failure.
 
 ## How it was checked
 
-- `npx playwright test columns dashboard-layout layout.spec`, no backend: 7 passed, 2 skipped.
-- `npx playwright test -c tests/browser/dashboard-layout.config.ts`, server on 3091: 7 passed.
+- `npx playwright test columns dashboard-layout layout.spec`, no backend: 7 passed, 2 skipped. After the review
+  changes `columns layout.spec` again: 2 skipped, each with its message.
+- `npx playwright test -c tests/browser/dashboard-layout.config.ts`, which starts its own server: 7 passed.
 - `acc-quotation-form` pictures repeated five times on three workers: 30 passed.
 - The whole `ui-baseline` before the retake: 92 passed, 4 failed (the four `admin-users` pictures). After it,
   `admin-users` and `acc-quotation-form`: 12 passed.

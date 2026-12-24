@@ -19,7 +19,10 @@ function totp(secret: string) {
 // Needs a running backend with seeded accounts (docs/DEVELOPER_GUIDE.md): without one it skips, as tests/workflows.test.ts does.
 test.beforeEach(async ({ request }) => {
   const up = await request.get("/api/health").then((response) => response.ok(), () => false);
-  test.skip(!up, "needs a running backend with seeded accounts");
+  const how = "needs a backend with seeded accounts: start it (docs/DEVELOPER_GUIDE.md), then npx playwright test columns";
+  // The list reporter shows a skip but not its reason, so say it in the output too.
+  if (!up) console.warn(`columns.spec.ts skipped, it ${how}`);
+  test.skip(!up, how);
 });
 
 test("email sign-in and distinct administrative columns", async ({ page }, testInfo) => {
