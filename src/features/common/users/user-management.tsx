@@ -1,6 +1,6 @@
 "use client";
-import { useState, type FormEvent } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { Pencil, Plus, UserPlus } from "lucide-react";
 import type { InvitedUser, User, UserStatus } from "@/types";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { getTenants, requestAccountLimit } from "@/lib/api/tenant.service";
@@ -9,10 +9,14 @@ import {
   changeUserStatus,
   getTenantUsers,
   inviteAccountant,
+  requestCompanyUser,
   resendInvitation,
   updateAccountantCredentials,
+  type CompanyUserRequest,
   type CompanyUserRole,
 } from "@/lib/api/user.service";
+import { useFreshCode } from "@/features/common/agents/step-up";
+import { formatDateTime } from "@/lib/format";
 import {
   InvitationLinkModal,
   invitationMessage,
@@ -36,6 +40,82 @@ import {
   formatDate,
 } from "@/components/common/ui";
 import { WorkflowControls } from "@/features/common/workflow/workflow-controls";
+const ROLE_NAMES: Record<CompanyUserRole, string> = { LOCAL_ADMIN: "Company Admin", ACCOUNTANT: "Accountant" };
+
+/**
+ * RBAC-05: the Company Admin asks the platform to add a person. The form stays mounted while the fresh-code prompt is
+ * open, so nothing typed is lost. The address and the reason live in this dialog only.
+ */
+function RequestPersonModal({ user, onClose }: { user: User; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [asked, setAsked] = useState<CompanyUserRequest>();
+  const sending = useRef(false);
+  const freshCode = useFreshCode();
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    setProblem("");
+    try {
+      setAsked(await freshCode.run(() =>
+        requestCompanyUser(user, String(f.get("email")), String(f.get("role")) as CompanyUserRole, String(f.get("reason")))));
+    } catch (error) {
+      setProblem((error as Error).message);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Modal title="Request a person" onClose={onClose} closeDisabled={busy}>
+        {asked ? (
+          <div className="panel-body">
+            <p role="status">
+              The platform admin can now add {asked.email} as {ROLE_NAMES[asked.role]}, until{" "}
+              <strong>{formatDateTime(asked.expiresAt)}</strong>. They must use the same email and role.
+            </p>
+            <div className="modal-actions">
+              <button type="button" className="btn primary" autoFocus onClick={onClose}>
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form className="panel-body" onSubmit={submit}>
+            <p>Ask AccordAI’s platform admin to add a person to your company.</p>
+            <Field label="Company email *">
+              <input name="email" type="email" required />
+            </Field>
+            <Field label="Role *" hint="An accountant can be invited directly with “Invite accountant”.">
+              <select name="role" required defaultValue="LOCAL_ADMIN">
+                <option value="LOCAL_ADMIN">{ROLE_NAMES.LOCAL_ADMIN}</option>
+                <option value="ACCOUNTANT">{ROLE_NAMES.ACCOUNTANT}</option>
+              </select>
+            </Field>
+            <Field label="Reason *" hint="Up to 2,000 characters. It is kept in the audit log.">
+              <textarea name="reason" required maxLength={2000} />
+            </Field>
+            {problem && <ErrorState message={problem} />}
+            <div className="modal-actions">
+              <button className="btn" type="button" disabled={busy} onClick={onClose}>
+                Cancel
+              </button>
+              <button className="btn primary" disabled={busy}>
+                {busy ? "Sending…" : "Send request"}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+      {freshCode.dialog}
+    </>
+  );
+}
+
 export function UserManagement({
   user,
   tenantId,
@@ -61,6 +141,7 @@ export function UserManagement({
   const [failure, setFailure] = useState("");
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   const [undelivered, setUndelivered] = useState<UndeliveredInvitation>();
   if (loading) return <LoadingState />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
@@ -150,6 +231,9 @@ export function UserManagement({
                 }}
               >
                 Request more accounts
+              </button>
+              <button className="btn" onClick={() => setRequesting(true)}>
+                <UserPlus size={16} /> Request a person
               </button>
               <button
                 className="btn primary"
@@ -344,6 +428,10 @@ export function UserManagement({
                     <option value="LOCAL_ADMIN">Company Admin</option>
                   </select>
                 </Field>
+                <p className="muted">
+                  The company’s admin must ask for this person first, with the same email and role. Only a company’s
+                  first Company Admin needs no request.
+                </p>
                 <div className="info-box">
                   <span>
                     A single-use activation link is emailed to the person. They choose their own password; Company
@@ -492,6 +580,7 @@ export function UserManagement({
           </div>
         </Modal>
       )}
+      {requesting && <RequestPersonModal user={user} onClose={() => setRequesting(false)} />}
       {undelivered && <InvitationLinkModal invitation={undelivered} onClose={() => setUndelivered(undefined)} />}
       <Toast message={toast} />
     </div>

@@ -87,6 +87,15 @@ export async function addCompanyUser(user: User, tenantId: string, name: string,
     body: JSON.stringify({ name: name.trim(), email: email.trim(), role: role.toLowerCase() }),
   });
 }
+export type CompanyUserRequest = { id: string; requestedAt: string; expiresAt: string; email: string; role: CompanyUserRole };
+/** A Company Admin asks the platform to add a person (RBAC-05). Good once, until `expiresAt`. */
+export async function requestCompanyUser(user: User, email: string, role: CompanyUserRole, reason: string) {
+  requireRole(user, ["LOCAL_ADMIN"]);
+  return api<CompanyUserRequest>("/api/users/add-requests", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim(), role: role.toLowerCase(), reason: reason.trim() }),
+  });
+}
 export async function changeUserStatus(
   user: User,
   userId: string,
