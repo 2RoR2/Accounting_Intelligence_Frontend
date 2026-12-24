@@ -280,11 +280,16 @@
 @media (max-width: 760px) {
   .app-shell .topbar { gap:8px; padding:0 10px; }
   .app-shell .topbar-left { flex:1 1 0; min-width:0; gap:6px; overflow:hidden; }
+  /* The two buttons keep their size, so their icons never touch; the room for the title comes from narrower boxes. */
+  .app-shell .topbar-left { gap:4px; }
+  .app-shell .topbar-left > button { flex:none; }
+  .app-shell .topbar-left > .back-button { width:24px; min-width:24px; }
+  .app-shell .topbar-right > button:not(.profile-button) { width:36px; min-width:36px; }
   .app-shell .topbar-left .breadcrumb-home,
   .app-shell .topbar-left .crumb-divider,
   .app-shell .topbar-left > span { display:none; }
   .app-shell .topbar-left strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size: var(--text-base); }
-  .app-shell .topbar-right { flex:0 0 auto; gap:6px; }
+  .app-shell .topbar-right { flex:0 0 auto; gap:4px; }
   .app-shell .topbar-right .profile-text { display:none; }
 }
 .dashboard-mini-chart:not(.pnl-chart) span { background:#34a56f; }
