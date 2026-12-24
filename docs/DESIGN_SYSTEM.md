@@ -245,7 +245,7 @@ ceiling in the same change.
 
 ### 6.1 The `!important` ceiling
 
-**Ceiling: 1,771**, today's count under `src/` on `features` at `d2c4c47`: 1,768 in 22 CSS files and 3 in the
+**Ceiling: 1,740**, lowered from 1,771 by FIXES-17B's removal of unused rules. At `d2c4c47` it was 1,768 in 22 CSS files and 3 in the
 inline style string of `src/components/common/ui/index.tsx`. The largest are `common.css` (868), `theme.css`
 (315), `dark-surfaces.css` (212), `finance.css` (109) and `latest-template.css` (76).
 
@@ -268,15 +268,15 @@ its ceiling in the script and in this table, in the same pull request. Nobody ra
 |---|---|---|
 | Different corner radii | 34 | 87 |
 | Different shadows | 58 | 342 |
-| Different font sizes | 89 | 131 |
+| Different font sizes | 88 | 131 |
 | Font sizes under 12 px (places) | 16 | 222 in the app |
 | Different font weights | 7 | 11 |
-| Different colours written out | 1,397 | 1,773 |
-| Colours written out (places) | 4,155 | 5,070 |
-| Dark-theme selectors that set a property | 1,383 | 1,432 |
+| Different colours written out | 1,337 | 1,773 |
+| Colours written out (places) | 3,929 | 5,070 |
+| Dark-theme selectors that set a property | 1,331 | 1,432 |
 | Different media-query widths | 28 | at least 12 |
 | Glass (`backdrop-filter`) | 56 | 90 |
-| Gradients | 324 | 289 |
+| Gradients | 305 | 289 |
 | Animations that loop for ever | 28 | 66 |
 | `transition: all` | 0 | 19 |
 | Different durations | 30 | 23 |
