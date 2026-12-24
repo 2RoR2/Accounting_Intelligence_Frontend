@@ -79,6 +79,10 @@ test("inside a support session Processing, Performance and Audit show that compa
   await expect(main).toContainText(`${first}: job health and processing metadata.`);
   await expect(main).not.toContainText("undefined");
   await expect(main.locator(".stat-card", { hasText: "Completed" })).toContainText("1"); // the emailed bill was read
+  await main.getByRole("button", { name: "View" }).click();
+  await expect(main.getByRole("heading", { name: /^Job / })).toBeVisible();
+  await main.getByRole("button", { name: "Worker status" }).click();
+  await expect(main.getByRole("heading", { name: "Background workers" })).toBeVisible();
   await menu("performance");
   await expect(page.getByRole("heading", { name: `How ${first} is doing` })).toBeVisible();
   await menu("audit");
