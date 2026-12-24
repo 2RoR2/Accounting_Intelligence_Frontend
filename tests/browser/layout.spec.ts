@@ -13,6 +13,8 @@ needsRealBackend();
 /** Super Admin pages that show one company's data: they ask for nothing until a support session names the company. */
 const COMPANY_PAGES = ["processing", "performance", "audit", "records"];
 const NEEDED = "Support session needed";
+/** Company work on the Users page. The backend has none for a Super Admin. */
+const PANELS = ["Saved filters", "Document tags", "Workload assignments"];
 
 const AREAS: [Person, string][] = [["admin", "company"], ["accountant", "workspace"], ["platform", "admin"]];
 for (const [person, area] of AREAS) {
@@ -130,6 +132,58 @@ test("a Super Admin's bell and Dashboard say nothing of what they did not read",
   await expect(bell).not.toContainText(/no new|nothing new/i);
   await expect(page.locator("main")).not.toContainText(/could not be loaded|Not available|Documents processed/);
   expect(asked.filter((path) => /^\/api\/(audit|ai-audit|documents|exceptions|processing\/.*)$/.test(path))).toEqual([]);
+  expect(refused).toEqual([]);
+});
+
+test("Users: the list only outside a support session, the dates inside one, and no panel that has no data", async ({ browser }) => {
+  const { page, problems, refused } = await signedIn(browser, "platform");
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  const main = page.locator("main");
+  const dates = ["Invited by", "Invitation date", "Last login"];
+  const headers = async (shown: boolean) => {
+    await expect(main.getByRole("columnheader", { name: "Company email" })).toBeVisible();
+    for (const name of dates) await expect(main.getByRole("columnheader", { name })).toHaveCount(shown ? 1 : 0);
+    await expect(main.getByText("Invitation and sign-in dates are shown")).toHaveCount(shown ? 0 : 1);
+    for (const name of PANELS) await expect(main.getByText(name, { exact: true })).toHaveCount(0);
+  };
+
+  await page.goto("/admin/users");
+  await headers(false);
+  await expect(main).toContainText("on a company’s page, inside a support session.");
+  // An account with no company, the Super Admin's own.
+  await main.getByPlaceholder("Search name or company email…").fill("SAMPLE Platform Admin");
+  const own = main.getByRole("row", { name: /SAMPLE Platform Admin/ });
+  await expect(own).toContainText("SUPER ADMIN");
+  await expect(own).toContainText("ACTIVE");
+  await expect(own).not.toContainText(/—|Never|undefined|null/);
+  await own.getByRole("button", { name: "View" }).click();
+  const view = page.getByRole("dialog", { name: "SAMPLE Platform Admin" });
+  await expect(view).toContainText("Company email");
+  await expect(view).not.toContainText("Invited");
+  await view.getByRole("button", { name: "Close dialog" }).click();
+
+  await page.goto(`/admin/tenants/${state().tenantId}`);
+  await page.getByRole("button", { name: "Users", exact: true }).click();
+  await headers(false);
+  await page.getByRole("button", { name: "Open support session" }).click();
+  const dialog = page.getByRole("dialog", { name: "Open a support session" });
+  await dialog.getByLabel("Reason").fill("SAMPLE: an invitation did not arrive");
+  await dialog.getByRole("button", { name: "Open session" }).click();
+  await headers(true);
+  await page.getByRole("button", { name: "End session", exact: true }).click();
+  await headers(false);
+  expect(asked.filter((path) => /workload|tags|filters/.test(path))).toEqual([]);
+  expect(refused).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test("a company admin's Users page keeps every column and panel", async ({ browser }) => {
+  const { page, refused } = await signedIn(browser, "admin");
+  await page.goto("/company/users");
+  for (const name of ["Invited by", "Invitation date", "Last login"]) await expect(page.getByRole("columnheader", { name })).toBeVisible();
+  for (const name of PANELS) await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByText("Invitation and sign-in dates are shown")).toHaveCount(0);
   expect(refused).toEqual([]);
 });
 
