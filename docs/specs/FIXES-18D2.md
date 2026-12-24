@@ -26,8 +26,13 @@ Neither of the two is among the nine. They are `ui07-formats` (its own config), 
 
     MYR 4,955.50 is 3.8 times this supplier's usual bill (median MYR 1,320.00 over the last 6 approved bills).
 
-The test is right and still fails. `review-extras.tsx` prints the backend's sentence without `readable()`, which UI-07
-added to show "RM". This package covers tests and documents, so the screen was not changed.
+The test was right: `review-extras.tsx` printed the backend's sentence without `readable()`, which UI-07 added to
+show "RM". After review it was fixed in its own commit, on both strings of the blocker line. The test is unchanged.
+
+- Before: MYR 4,955.50 is 3.8 times this supplier's usual bill (median MYR 1,320.00 over the last 6 approved bills).
+- After: RM 4,955.50 is 3.8 times this supplier's usual bill (median RM 1,320.00 over the last 6 approved bills).
+
+`npx playwright test -c tests/browser/ui07-formats.config.ts`: 32 passed (30 passed, 2 failed before).
 
 ## The quotation pictures
 

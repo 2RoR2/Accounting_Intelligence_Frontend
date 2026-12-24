@@ -7,6 +7,7 @@ import { reviewableFinding } from "@/lib/api/document-contract";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { contactTermDays } from "@/features/common/erp/line-defaults";
 import { listContacts } from "@/lib/api/erp.service";
+import { readable } from "@/lib/format";
 import { checkSentence, duplicateState, ruleCode, sentenceIsMessage } from "@/lib/glossary";
 import type { ValidationResult } from "@/types";
 import { ADDED_FIELD_LABELS, addedValueProblem, dueSuggestion } from "./key-fields";
@@ -44,7 +45,7 @@ export function BlockingChecksNotice({ reasons = [], items, labelFor, onOpenChec
       const own = sentenceIsMessage(item) || duplicateState(item) === "not-run";
       const field = item.field ? labelFor(item.field) : "";
       return <li key={`${item.rule}:${item.field ?? ""}:${index}`}>
-        <b>{checkSentence(item)}{!own && field ? ` (${field})` : ""}</b>{!own && item.message ? <span className="review-blocker-detail"> {item.message}</span> : null}{" "}
+        <b>{readable(checkSentence(item))}{!own && field ? ` (${field})` : ""}</b>{!own && item.message ? <span className="review-blocker-detail"> {readable(item.message)}</span> : null}{" "}
         {shortcut === "open-duplicate" && documentHref ? <Link className="text-link" href={documentHref(item.duplicate_of!)}>Open the other document</Link>
           : shortcut === "set-aside" && onSetAside ? <button type="button" className="text-link" onClick={onSetAside}>Set aside…</button>
           : <button type="button" className="text-link" aria-label={field ? `Fix ${field.toLowerCase()}` : "Fix: open the Checks tab"}
