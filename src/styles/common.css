@@ -404,8 +404,11 @@ hr {
 .field label {
   font-size: var(--text-xs);
   font-weight: var(--font-weight-semibold);
-  color: var(--color-0);
+  color: var(--color-brand);
 }
+
+/* FIXES-18D1: a dialog's opening line or error box stands clear of the first field. */
+dialog .panel-body > :is(p, .error-box) + .field { margin-top: 14px; }
 
 .field-required {
   color: #c62828;
@@ -4695,6 +4698,8 @@ dialog::backdrop {
 .modal-heading h2 {
   color: var(--ink);
   width: 100%;
+  /* Both sides, so the title stays centred and a long one wraps before the close button. */
+  padding-inline: 36px;
 }
 
 .modal-heading .icon-btn {
@@ -8933,6 +8938,9 @@ html,body { min-height:100%; background:linear-gradient(135deg,#f4f8fc 0%,#eaf3f
 .money-lines td.money-desc{width:100%;max-width:0}
 .money-lines td.money-desc :is(strong,small){display:block;overflow:hidden;text-overflow:ellipsis}
 .money-lines td small{color:var(--color-ink-muted)}
+/* FIXES-18D1: one line of statuses where the table has room for it; narrower, the wider column would only make it scroll. */
+.money-lines{container-type:inline-size}
+@container (min-width:1015px){.money-lines .money-status{white-space:nowrap}.money-lines .money-status small{display:block}}
 .money-lines :is(th,td){padding:6px 12px}
 .money-summary-table tbody tr:last-child>*{border-bottom:0}
 @media (max-width:600px){
@@ -9247,7 +9255,10 @@ html,body { min-height:100%; background:linear-gradient(135deg,#f4f8fc 0%,#eaf3f
 
 /* Reconciliation workspace: keep the accounting flow readable at desktop and mobile widths. */
 .reconciliation-page { max-width: 1240px; margin: 0 auto; }
-.reconciliation-page > .panel { margin-bottom: 24px; overflow: hidden; border: 1px solid #d8e5f3; border-radius: var(--radius-container); box-shadow: none; }
+/* FIXES-18D1: the side panel is sticky, so no ancestor may be a scroll container. "clip" cuts the same overflow
+   without being one; html and body are changed only where this screen is open (public-site.css does the same). */
+html:has(.reconciliation-page), html:has(.reconciliation-page) body, .app-main:has(.reconciliation-page) { overflow-x: clip; }
+.reconciliation-page > .panel { margin-bottom: 24px; overflow: clip; border: 1px solid #d8e5f3; border-radius: var(--radius-container); box-shadow: none; }
 .reconciliation-page > .panel > .panel-heading { padding: 28px 32px 20px; border-top-left-radius: var(--radius-container); border-top-right-radius: var(--radius-container); border-bottom-right-radius: 0; border-bottom-left-radius: 0; }
 .reconciliation-page > .panel > .panel-heading h2 { font-size: var(--text-lg); line-height: 1.25; }
 .reconciliation-page > .panel > .panel-heading p { max-width: 760px; line-height: 1.5; }

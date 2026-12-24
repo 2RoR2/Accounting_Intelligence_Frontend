@@ -434,7 +434,7 @@ export function MoneyFlowPage({
             },
             {
               label: "Status",
-              className: "max-sm:hidden",
+              className: "money-status max-sm:hidden",
               render: (r) => <>
                 <Badge>{r.status === "needs_review" ? BANK_MATCH_LABELS[bankMatchStatus(r)] : bankLineStatusLabel(r)}</Badge>
                 {r.paymentPosted && <> <Badge>Payment posted</Badge></>}
