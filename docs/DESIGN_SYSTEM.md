@@ -145,8 +145,12 @@ In `src/components/common/charts/`, imported from its `index.tsx` and never from
 | `RankedBars` | A ranked list with a bar under each name |
 | `DonutPlot` | Parts of a whole, with the list beside it. Five colours, then grey |
 | `ChartReadout` | The strip under a `SeriesPlot` with the picked column's figures. It is what a screen reader hears |
-| `ChartKey` | The key: the same marks as the plot |
+| `ChartKey` | The key: the same marks as the plot, and an entry for the diamonds and for the dashed limit |
 
+- `SeriesPlot` has three extras, each off until asked for (FE-07): a series of kind `band` (a low and a high for each
+  column, a pale shape behind the lines), `limit` (a dashed line across at one figure) and `onPick` (a click, a tap,
+  Enter or Space picks a column). Pointing and the arrows only read a column. Give the same picks as an ordinary
+  control too, such as a select, for anyone who does not use the drawing.
 - Only `plots.tsx` and `src/components/ui/chart.tsx` import `recharts`, and only `lazy.tsx` imports `plots.tsx`, on
   demand. A test holds this.
 - A plot places marks with numbers. Every figure a person reads is text you pass in, made with `formatMoney`.
