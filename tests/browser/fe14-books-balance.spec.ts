@@ -5,7 +5,7 @@
  *   npx playwright test -c tests/browser/fe14-books-balance.config.ts
  */
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { Backend, USERS as CLOSE_USERS } from "./fe06-close-board.fixtures";
 import { answer, USERS, type Role } from "./ui-baseline.fixtures";
@@ -185,6 +185,20 @@ test("a differing opening balance shows both comparisons and what may explain it
   await expect(opening).toContainText(/RM\s49,150\.00/);
 });
 
+test("at 1440 the account lines sit under the title, their figures in the same columns as the checks above", async ({ page }) => {
+  await open(page, "home", { width: 1440, books: () => ({ body: DIFFERS_OPENING() }) });
+  await toggle(page).click();
+  const left = async (target: Locator) => Math.round((await target.boundingBox())!.x);
+  const above = row(page, "debits-equal-credits");
+  const line = row(page, "opening-continuity").locator("[data-line]").first();
+  expect(await left(line)).toBe(await left(above.locator("b").first()));
+  for (const side of [0, 1]) {
+    const figure = (of: Locator, label: string) => of.getByText(label, { exact: true });
+    const [upper, lower] = [["Debit balances", "Credit balances"], ["Last statement closing balance", "This statement opening balance"]];
+    expect(await left(figure(line, lower[side]))).toBe(await left(figure(above, upper[side])));
+  }
+});
+
 test("the Close page's next month starts closed and never shows the last month's answer", async ({ page }) => {
   const { asked } = await open(page, "close", { books: (period) => (period === "2026-10" ? { body: BALANCED(), wait: 1_500 } : { body: PLANTED() }) });
   await toggle(page).click();
@@ -224,6 +238,7 @@ for (const width of [1440, 375]) {
         await open(page, screen, { width, theme, books: () => ({ body: DIFFERS_OPENING() }) });
         expect(await noSideScroll(page)).toBe(true);
         // A closed strip is a few lines, never a tall block: on a phone a width rule once became its height.
+        await expect(toggle(page)).toContainText("Books differ"); // the answer is in, not the loading line
         expect((await strip(page).boundingBox())!.height).toBeLessThanOrEqual(width === 375 ? 130 : 60);
         await toggle(page).click();
         await toggle(page).hover(); // the old dark theme repaints what is under the pointer

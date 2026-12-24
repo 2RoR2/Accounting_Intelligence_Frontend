@@ -85,7 +85,7 @@ function Row({ check, prefix, period }: { check: BooksCheck; prefix: string; per
       </div>)}
     </div>
     {lines.map((entry, index) => <div key={`${entry.label}-${index}`} data-line
-      className="col-start-2 grid gap-x-3 gap-y-1 border-0 border-t border-dashed border-line pt-2 min-[1101px]:col-span-3 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)]">
+      className="col-start-2 grid gap-x-3 gap-y-1 border-0 border-t border-dashed border-line pt-2 min-[1101px]:col-start-2 min-[1101px]:col-end-5 min-[1101px]:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)]">
       <div className="min-w-0 text-xs text-ink-muted">
         <StateTag state={entry.state} /> {entry.label}
         {entry.reason && <div className="mt-1 font-semibold text-warn">{entry.reason}</div>}
