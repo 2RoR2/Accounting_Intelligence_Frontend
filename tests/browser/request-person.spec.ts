@@ -252,6 +252,7 @@ test("pictures", async ({ browser }) => {
     await shot(page, "5-success");
     await form(page).getByRole("button", { name: "Done" }).click();
     await fill(page, "ACCOUNTANT");
+    await form(page).getByLabel("Reason").fill("   "); // blank once trimmed, which the backend refuses
     company.backend.refuseNext = REASON_REQUIRED;
     await send(page);
     await expect(form(page).getByText(REASON_REQUIRED[2])).toBeVisible();
