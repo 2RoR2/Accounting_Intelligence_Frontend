@@ -302,7 +302,7 @@
     "axe": {
       "color-contrast": {
         "impact": "serious",
-        "nodes": 5
+        "nodes": 3
       }
     }
   },
