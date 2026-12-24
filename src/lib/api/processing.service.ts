@@ -3,7 +3,7 @@ import { get } from "./client";
 
 export async function getProcessingJobs(user: User) {
   void user;
-  return get<Array<{ id: string; documentId: string; tenantId: string; status: string; attempts: number; createdAt: string; startedAt: string; seconds: number; completedAt: string }>>("/api/processing/jobs");
+  return get<Array<{ id: string; documentId: string; tenantId: string; status: string; attempts: number; createdAt: string; completedAt: string }>>("/api/processing/jobs");
 }
 
 export const getProcessingJob = (jobId: string) => get<{ id: string; documentId: string; tenantId: string; status: string; attempts: number; maxAttempts: number; lastError?: string | null; createdAt: string; finishedAt: string }>(`/api/processing/jobs/${jobId}`);

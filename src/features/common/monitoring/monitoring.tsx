@@ -29,12 +29,20 @@ import {
 } from "@/components/common/ui";
 import { PerformanceCards, TrendChart } from "@/components/common/dashboard/charts";
 import { MalaysiaDayNight } from "@/components/common/dashboard/malaysia-day-night";
+/** The cards' counts, by the backend's own job statuses. */
+const JOB_COUNTS: [string, string[]][] = [
+  ["Queued", ["PENDING", "DISPATCHED"]], ["Processing", ["PROCESSING"]], ["Completed", ["SUCCEEDED"]], ["Failed", ["FAILED"]],
+];
+
+/** `companyName`: a Super Admin's page inside a support session, which shows that one company and says so. */
 export function ProcessingPage({
   user,
   tenantId,
+  companyName,
 }: {
   user: User;
   tenantId?: string;
+  companyName?: string;
 }) {
   const { data, error, loading, refresh } = useResource(
     async () => ({
@@ -63,14 +71,14 @@ export function ProcessingPage({
     (j) =>
       (!tenant || j.tenantId === tenant) &&
       (!status || j.status === status) &&
-      (!date || j.startedAt.startsWith(date)),
+      (!date || formatDate(j.createdAt) === formatDate(date)),
   );
   return (
     <>
       <PageHeader
-        eyebrow="PLATFORM MONITORING"
+        eyebrow={companyName ? "COMPANY MONITORING" : "PLATFORM MONITORING"}
         title="AI processing"
-        description="Monitor job health and processing metadata across the platform."
+        description={companyName ? `${companyName}: job health and processing metadata.` : "Monitor job health and processing metadata across the platform."}
         actions={<><button type="button" className="btn small" onClick={refreshWorkers}><RefreshCw size={15} /> Worker status</button><Badge>MONITORING ONLY</Badge></>}
       />
       <div className="service-status">
@@ -86,12 +94,8 @@ export function ProcessingPage({
         </span>
       </div>
       <div className="stats-grid">
-        {["QUEUED", "PROCESSING", "COMPLETED", "FAILED"].map((s) => (
-          <StatCard
-            key={s}
-            label={s.charAt(0) + s.slice(1).toLowerCase()}
-            value={jobs.filter((j) => j.status === s).length}
-          />
+        {JOB_COUNTS.map(([label, statuses]) => (
+          <StatCard key={label} label={label} value={jobs.filter((j) => statuses.includes(j.status)).length} />
         ))}
       </div>
       <Panel title="Processing jobs">
@@ -138,11 +142,7 @@ export function ProcessingPage({
               render: (j) => data.docs.find((d) => d.id === j.documentId)?.name,
             },
             { label: "Status", render: (j) => <Badge>{j.status}</Badge> },
-            {
-              label: "Time",
-              render: (j) => (j.status === "FAILED" ? "—" : `${j.seconds} sec`),
-            },
-            { label: "Started", render: (j) => formatDate(j.startedAt) },
+            { label: "Added", render: (j) => formatDate(j.createdAt) },
             { label: "Completed", render: (j) => formatDate(j.completedAt) },
             { label: "Details", render: (j) => <button type="button" className="btn small" onClick={() => inspectJob(j.id)}><Eye size={14} /> View</button> },
           ]}
@@ -153,18 +153,16 @@ export function ProcessingPage({
     </>
   );
 }
-export function PerformancePage({ user }: { user: User }) {
+export function PerformancePage({ user, companyName }: { user: User; companyName?: string }) {
   const { data, error, loading, refresh } = useResource(
     async () => ({
       metrics: await getPerformanceMetrics(user),
-      tenants: await getTenants(user),
       docs: await getDocuments(user),
     }),
     user.id,
   );
   if (loading) return <LoadingState />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
-  const company = user.role !== "SUPER_ADMIN";
   const standardised = data.docs.filter((d) => ["COMPLETED", "VALIDATED", "STANDARDISED"].includes(d.status)).length;
   const exceptions = data.docs.filter((d) => d.status === "EXCEPTION").length;
   const inReview = data.docs.filter((d) => d.status === "IN_REVIEW").length;
@@ -175,12 +173,13 @@ export function PerformancePage({ user }: { user: User }) {
       <div className="workspace-dashboard-header dashboard-reference-header">
         <MalaysiaDayNight />
         <div>
-          <span className="workspace-dashboard-kicker">{company ? "COMPANY PERFORMANCE" : "PLATFORM PERFORMANCE"}</span>
-          <h1>{company ? "How the company is doing" : "Platform performance"}</h1>
+          <span className="workspace-dashboard-kicker">COMPANY PERFORMANCE</span>
+          <h1>{companyName ? `How ${companyName} is doing` : "How the company is doing"}</h1>
         </div>
         <div className="workspace-dashboard-actions">
           <button className="btn primary" onClick={() => downloadCsv("performance-report.csv", [
             ["Metric", "Value"],
+            ...(companyName ? [["Company", companyName]] : []),
             ["Documents", String(data.docs.length)],
             ["Standardised", String(standardised)],
             ["In review", String(inReview)],
@@ -235,9 +234,11 @@ export function PerformancePage({ user }: { user: User }) {
 export function AuditPage({
   user,
   tenantId,
+  companyName,
 }: {
   user: User;
   tenantId?: string;
+  companyName?: string;
 }) {
   const { data, error, loading, refresh } = useResource(
     () => getAuditLogs(user),
@@ -253,7 +254,7 @@ export function AuditPage({
       <PageHeader
         eyebrow="GOVERNANCE"
         title="Audit logs"
-        description="Trace decisions, corrections, and administrative changes."
+        description={companyName ? `${companyName}: decisions, corrections and administrative changes.` : "Trace decisions, corrections, and administrative changes."}
       />
       <Panel>
         <div className="filter-bar">

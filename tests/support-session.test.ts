@@ -208,7 +208,12 @@ test("the route decides which company's screen is on view", () => {
   assert.equal(supportScreenTenant(["admin", "records", COMPANY_A], COMPANY_B), COMPANY_A);
   assert.equal(supportScreenTenant(["admin", "records"], COMPANY_B), COMPANY_B);
   assert.equal(supportScreenTenant(["admin", "records"], null), null);
-  for (const page of ["dashboard", "tenants", "processing", "users", "audit", "performance"]) {
+  for (const page of ["processing", "performance", "reports", "audit"]) {
+    assert.equal(supportScreenTenant(["admin", page], COMPANY_A), COMPANY_A, page);
+    assert.equal(supportScreenTenant(["admin", page], null), null, page);
+    assert.equal(supportScreenTenant(["company", page], COMPANY_A), null, `company ${page}`);
+  }
+  for (const page of ["dashboard", "tenants", "users", "approvals", "platform-stop"]) {
     assert.equal(supportScreenTenant(["admin", page], COMPANY_A), null, page);
   }
   assert.equal(supportScreenTenant(["company", "records", COMPANY_A], COMPANY_A), null);

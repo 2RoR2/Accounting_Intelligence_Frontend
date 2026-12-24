@@ -2,7 +2,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { cashflowChart, incomeChart, profitChart, statusRows } from "../src/lib/dashboard-charts";
+import { cashflowChart, incomeChart, profitChart } from "../src/lib/dashboard-charts";
 import { formatMoney } from "../src/lib/format";
 import { closeLineView, type HomeSummary } from "../src/lib/today";
 
@@ -37,12 +37,6 @@ test("cashflow: money in less money out to the cent, by day with day labels that
   assert.deepEqual(chart.data.map((row) => row.label), ["01 Dec", "02 Dec"]);
   assert.deepEqual(chart.table.rows[0], ["01 Dec 2026", rm("100.10"), rm("100.30"), rm("-0.20")]);
   assert.deepEqual(chart.columns[0].items.map((item) => [item.label, item.tone]), [["Money in", undefined], ["Money out", undefined], ["Net", "danger"]]);
-});
-
-test("processing status: four counts that add up to the documents there are", () => {
-  const rows = statusRows(["QUEUED", "UPLOADED", "PROCESSING", "FAILED", "EXTRACTED", "COMPLETED"].map((status) => ({ status })));
-  assert.deepEqual(rows.map((row) => [row.label, row.value]), [["Queued", 2], ["Processing", 1], ["Extracted", 2], ["Failed", 1]]);
-  assert.equal(rows.reduce((sum, row) => sum + row.value, 0), 6);
 });
 
 test("the close block is told the month and how many checks block it", () => {
