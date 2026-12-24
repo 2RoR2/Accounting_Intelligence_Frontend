@@ -3,9 +3,9 @@ import { isoDate } from "@/lib/format";
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowDownToLine, CalendarClock, Check, Copy, FileText, HandCoins, MessageCircle, Send, Users, X,
+  AlertTriangle, ArrowDownToLine, Check, Copy, FileText, MessageCircle, Send, X,
 } from "lucide-react";
 import { EmptyState, ErrorState, PageHeader, Panel } from "@/components/common/ui";
 import { useResource } from "@/features/common/hooks/use-resource";
@@ -37,9 +37,9 @@ function AgeingBar({ row }: { row: Pick<CustomerRow, "buckets"> }) {
   </span>;
 }
 
-function Tile({ icon, label, value, detail, tone }: { icon: ReactNode; label: string; value: string; detail: string; tone?: "bad" | "good" }) {
+function Tile({ label, value, detail, tone }: { label: string; value: string; detail: string; tone?: "bad" | "good" }) {
   return <div className={`col-tile${tone ? ` is-${tone}` : ""}`}>
-    <div className="col-tile-top"><span>{label}</span><i aria-hidden="true">{icon}</i></div>
+    <span className="col-tile-label">{label}</span>
     <strong>{value}</strong>
     <small>{detail}</small>
   </div>;
@@ -48,13 +48,13 @@ function Tile({ icon, label, value, detail, tone }: { icon: ReactNode; label: st
 function Tiles({ data }: { data: Overview }) {
   const s = data.summary;
   return <div className="col-tiles">
-    <Tile icon={<HandCoins size={16} />} label="Total overdue" value={rm(s.totalOverdue)}
+    <Tile label="Total overdue" value={rm(s.totalOverdue)}
       detail={`After unapplied credits · as of ${day(data.asOf)}`} />
-    <Tile icon={<Users size={16} />} label="Customers overdue" value={String(s.customersOverdue)}
+    <Tile label="Customers overdue" value={String(s.customersOverdue)}
       detail={`${s.byStage.friendly} friendly · ${s.byStage.firm} firm · ${s.byStage.final} final`} />
-    <Tile icon={<CalendarClock size={16} />} label="Promised this week" value={rm(s.promisedThisWeek)}
+    <Tile label="Promised this week" value={rm(s.promisedThisWeek)}
       detail={s.promisesThisWeek ? plural(s.promisesThisWeek, "promise") : "No promises due"} tone={s.promisesThisWeek ? "good" : undefined} />
-    <Tile icon={<AlertTriangle size={16} />} label="Broken promises" value={String(s.brokenPromises)}
+    <Tile label="Broken promises" value={String(s.brokenPromises)}
       detail={s.brokenPromises ? "Date passed without the money" : "None"} tone={s.brokenPromises ? "bad" : undefined} />
   </div>;
 }
@@ -68,7 +68,11 @@ function Flags({ row }: { row: CustomerRow }) {
 
 function RankedList({ data, onOpen }: { data: Overview; onOpen: (id: string) => void }) {
   if (data.customers.length === 0) return <EmptyState message={`No customer has an overdue balance on ${day(data.asOf)}.`} />;
-  return <ol className="col-list" aria-label="Overdue customers, most urgent first">
+  return <>
+    {/* The rows' own names carry every figure, so this header is for the eye only. */}
+    <div className="col-head" aria-hidden="true"><span>#</span><span>Customer</span><span>Stage</span><span>Age of debt</span>
+      <span className="col-num">Overdue</span><span className="col-when">Last paid</span><span className="col-when">Last reminder</span></div>
+    <ol className="col-list" aria-label="Overdue customers, most urgent first">
     {data.customers.map((row, index) => <li key={row.customerId}>
       <button type="button" className="col-row" onClick={() => onOpen(row.customerId)}
         aria-label={`${index + 1}. ${row.name}: ${rm(row.netOverdue)} overdue, oldest ${plural(row.daysOverdue, "day")} late. Open details`}>
@@ -76,8 +80,9 @@ function RankedList({ data, onOpen }: { data: Overview; onOpen: (id: string) => 
         <span className="col-who">
           <strong>{row.name}</strong>
           <small>{row.oldest ? `Oldest ${row.oldest.number} · ${plural(row.daysOverdue, "day")} late` : ""}</small>
-          <span className="col-flags"><StagePill stage={row.stage} /><Flags row={row} /></span>
+          <span className="col-flags"><Flags row={row} /></span>
         </span>
+        <span className="col-stage-cell"><StagePill stage={row.stage} /></span>
         <span className="col-age"><AgeingBar row={row} /></span>
         <span className="col-num"><strong>{rm(row.netOverdue)}</strong>
           {Number(row.unappliedCredits) > 0 && <small>{rm(row.unappliedCredits)} credit netted</small>}</span>
@@ -85,7 +90,8 @@ function RankedList({ data, onOpen }: { data: Overview; onOpen: (id: string) => 
         <span className="col-when"><small>Last reminder</small><span>{ago(row.daysSinceReminder)}</span></span>
       </button>
     </li>)}
-  </ol>;
+    </ol>
+  </>;
 }
 
 function StatementsControl({ asOf }: { asOf: string }) {

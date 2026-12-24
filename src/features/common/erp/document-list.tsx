@@ -107,14 +107,18 @@ function DocumentResults({ base, group, type, canPost, filters, onPage }: Docume
     <button className="btn small" type="button" onClick={() => void refresh()}>Try again</button>
   </div>;
 
+  // UI-11: the bank entry lists have 40 px rows and, on a phone, only the number, amount and action columns.
+  const bank = group === "bank-entries";
+  const wide = bank ? "max-sm:hidden" : undefined;
   const columns: Column<ErpDocument>[] = [
     { label: "Number", render: (row) => <>
       <strong>{row.number}</strong>
       {row.source === "typed" && row.displayName && <div className="text-xs text-slate-500">{row.displayName}</div>}
+      {bank && <small className="sm:hidden">{formatDate(row.documentDate)} · {documentStatusLabel(row.status, type)} · {!row.posts ? "Record only" : row.posted ? "Posted" : "Not posted"}</small>}
     </> },
-    { label: "Date", render: (row) => formatDate(row.documentDate) },
-    { label: "Contact", render: (row) => row.contactName || "—" },
-    { label: "Source", render: (row) => <Badge>{row.source === "typed" ? "Typed" : "Scanned"}</Badge> },
+    { label: "Date", className: wide, render: (row) => formatDate(row.documentDate) },
+    { label: "Contact", className: wide, render: (row) => row.contactName || "—" },
+    { label: "Source", className: wide, render: (row) => <Badge>{row.source === "typed" ? "Typed" : "Scanned"}</Badge> },
     { label: "Amount", render: (row) => money(row.amount) },
   ];
   if (hasOutstanding(type)) columns.push(
@@ -122,11 +126,11 @@ function DocumentResults({ base, group, type, canPost, filters, onPage }: Docume
     { label: "Payment", render: (row) => row.source === "typed" && row.paymentStatus ? <StatusBadge status={row.paymentStatus} /> : "—" },
   );
   columns.push(
-    { label: "Status", render: (row) => <>
+    { label: "Status", className: wide, render: (row) => <>
       <StatusBadge status={documentStatusLabel(row.status, type)} />
       <ListNote row={row} type={type} />
     </> },
-    { label: "Ledger", render: (row) => !row.posts ? "Record only" : row.posted ? "Posted" : "Not posted" },
+    { label: "Ledger", className: wide, render: (row) => !row.posts ? "Record only" : row.posted ? "Posted" : "Not posted" },
     { label: "Action", render: (row) => row.source === "typed"
       ? <Link className="btn small" href={documentHref(base, group, type, row.id)}>View</Link>
       : <div className="row-actions">
@@ -136,14 +140,17 @@ function DocumentResults({ base, group, type, canPost, filters, onPage }: Docume
         </div> },
   );
 
+  const cellClass = (column: Column<ErpDocument>) =>
+    [numericColumn(column.label) ? "num" : undefined, column.className].filter(Boolean).join(" ") || undefined;
+
   // The API owns pagination here. DataTable also slices rows into pages of eight.
   return <>
     {actionError && <div className="notice danger error-state" role="alert">{actionError}</div>}
-    {data.items.length ? <div className="table-scroll" role="region" aria-label="Documents" tabIndex={0}>
+    {data.items.length ? <div className={bank ? "table-scroll bank-entry-list" : "table-scroll"} role="region" aria-label="Documents" tabIndex={0}>
       <table>
-        <thead><tr>{columns.map((column) => <th key={column.label} scope="col" className={numericColumn(column.label) ? "num" : undefined}>{column.label}</th>)}</tr></thead>
+        <thead><tr>{columns.map((column) => <th key={column.label} scope="col" className={cellClass(column)}>{column.label}</th>)}</tr></thead>
         <tbody>{data.items.map((row) => <tr key={`${row.source}:${row.id}`}>
-          {columns.map((column) => <td key={column.label} className={numericColumn(column.label) ? "num" : undefined}>{column.render(row)}</td>)}
+          {columns.map((column) => <td key={column.label} className={cellClass(column)}>{column.render(row)}</td>)}
         </tr>)}</tbody>
       </table>
     </div> : <EmptyState message={hasFilters(filters) ? "No documents match these filters. Clear a filter to see the rest." : emptyListHint(type)} />}
