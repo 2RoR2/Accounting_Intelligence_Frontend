@@ -98,27 +98,13 @@ test("desktop and mobile layouts, navigation, and tenant isolation", async ({
     fullPage: true,
   });
   await page.getByLabel("Total Amount", { exact: true }).fill("848.00");
+  // A wrong total fails the checks, so the main button saves and checks and the document stays with the accountant.
   await page
-    .getByRole("button", { name: "Save Total Amount", exact: true })
+    .getByRole("button", { name: /Save, check and submit|Save and check again/ })
     .click();
-  await expect(page.getByText(/Corrected: 848.00/)).toBeVisible();
-  await page
-    .getByRole("button", { name: "Save Reference / PO Number", exact: true })
-    .click();
-  await page
-    .getByLabel("Correction note *")
-    .fill("Verified total and PO against the source invoice.");
-  await page.getByRole("button", { name: "Save & revalidate" }).click();
-  await page.getByRole("button", { name: "Validation", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Create standardised record" })
-    .click();
-  await page
-    .getByRole("button", { name: "Standardised Record", exact: true })
-    .click();
-  await expect(
-    page.getByText("STANDARDISED ACCOUNTING RECORD", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Changed by you", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Saved record" }).click();
+  await expect(page.getByText("Not saved to records yet", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/workspace/dashboard");
   await expect(
