@@ -1,8 +1,8 @@
 "use client";
 import { LIST_PAGE_SIZES, sortDate } from "@/components/common/ui/data-table-model";
 import { formatTime } from "@/lib/format";
-import { useState } from "react";
-import { Activity, Download, ScanLine, Eye, RefreshCw, Files, FileCheck2, CircleAlert, ClipboardCheck, AlertCircle } from "lucide-react";
+import { useRef, useState } from "react";
+import { Download, Eye, RefreshCw, Files, FileCheck2, CircleAlert, ClipboardCheck, AlertCircle } from "lucide-react";
 import type { User } from "@/types";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
@@ -57,13 +57,37 @@ export function ProcessingPage({
   const [date, setDate] = useState("");
   const [selectedJob, setSelectedJob] = useState<string | null>(null);
   const [jobDetail, setJobDetail] = useState<Awaited<ReturnType<typeof getProcessingJob>> | null>(null);
-  const [workers, setWorkers] = useState<Awaited<ReturnType<typeof getProcessingWorkers>>>([]);
+  const [jobError, setJobError] = useState("");
+  /** Null until "Worker status" is asked for. */
+  const [workers, setWorkers] = useState<Awaited<ReturnType<typeof getProcessingWorkers>> | null>(null);
+  const [workersError, setWorkersError] = useState("");
+  const asked = useRef("");
   async function inspectJob(id: string) {
+    asked.current = id;
     setSelectedJob(id);
-    setJobDetail(await getProcessingJob(id));
+    setJobDetail(null);
+    setJobError("");
+    try {
+      const detail = await getProcessingJob(id);
+      if (asked.current === id) setJobDetail(detail);
+    } catch (failure) {
+      if (asked.current === id) setJobError(failure instanceof Error ? failure.message : "The job could not be loaded.");
+    }
+  }
+  function closeJob() {
+    asked.current = "";
+    setSelectedJob(null);
+    setJobDetail(null);
+    setJobError("");
   }
   async function refreshWorkers() {
-    setWorkers(await getProcessingWorkers());
+    setWorkersError("");
+    try {
+      setWorkers(await getProcessingWorkers());
+    } catch (failure) {
+      setWorkers(null); // an older answer would read as the state now
+      setWorkersError(failure instanceof Error ? failure.message : "The worker status could not be loaded.");
+    }
   }
   if (loading) return <LoadingState />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
@@ -81,18 +105,6 @@ export function ProcessingPage({
         description={companyName ? `${companyName}: job health and processing metadata.` : "Monitor job health and processing metadata across the platform."}
         actions={<><button type="button" className="btn small" onClick={refreshWorkers}><RefreshCw size={15} /> Worker status</button><Badge>MONITORING ONLY</Badge></>}
       />
-      <div className="service-status">
-        <span>
-          <ScanLine size={18} />
-          <strong>AI service</strong>
-          <Badge>SIMULATED</Badge>
-        </span>
-        <span>
-          <Activity size={18} />
-          <strong>Queue status</strong>
-          <Badge>HEALTHY</Badge>
-        </span>
-      </div>
       <div className="stats-grid">
         {JOB_COUNTS.map(([label, statuses]) => (
           <StatCard key={label} label={label} value={jobs.filter((j) => statuses.includes(j.status)).length} />
@@ -131,7 +143,7 @@ export function ProcessingPage({
           rows={jobs}
           rowKey={(j) => j.id}
           columns={[
-            { label: "Job ID", render: (j) => <strong>{j.id}</strong> },
+            { label: "Job ID", render: (j) => <strong title={j.id}>{j.id.slice(0, 8)}</strong> },
             {
               label: "Tenant",
               render: (j) =>
@@ -148,8 +160,24 @@ export function ProcessingPage({
           ]}
         />
       </Panel>
-      {workers.length > 0 && <Panel title="Background workers"><DataTable rows={workers} rowKey={(worker) => worker.name} columns={[{ label: "Worker", render: (worker) => worker.name }, { label: "Queue", render: (worker) => worker.queue }, { label: "Status", render: (worker) => <Badge>{worker.status}</Badge> }, { label: "Redis", render: (worker) => worker.redis }]} /></Panel>}
-      {selectedJob && jobDetail && <Panel title={`Job ${selectedJob}`}><div className="detail-grid"><span>Status<strong>{jobDetail.status}</strong></span><span>Attempts<strong>{jobDetail.attempts} / {jobDetail.maxAttempts}</strong></span><span>Last error<strong>{jobDetail.lastError || "None"}</strong></span><span>Created<strong>{formatDate(jobDetail.createdAt)}</strong></span></div><button type="button" className="btn" onClick={() => { setSelectedJob(null); setJobDetail(null); }}>Close</button></Panel>}
+      {workersError && <Panel title="Background workers"><div className="panel-body"><ErrorState message={workersError} retry={refreshWorkers} /></div></Panel>}
+      {workers && <Panel title="Background workers"><DataTable emptyMessage="No worker answered." rows={workers} rowKey={(worker) => worker.name} columns={[{ label: "Worker", render: (worker) => worker.name }, { label: "Queue", render: (worker) => worker.queue }, { label: "Status", render: (worker) => <Badge>{worker.status}</Badge> }, { label: "Redis", render: (worker) => worker.redis }]} /></Panel>}
+      {selectedJob && (jobError || jobDetail) && (
+        <Panel title={`Job ${selectedJob}`}>
+          <div className="panel-body flex flex-col items-start gap-4">
+            {jobError && <ErrorState message={jobError} retry={() => inspectJob(selectedJob)} />}
+            {jobDetail && (
+              <dl className="grid w-full grid-cols-2 gap-4 sm:grid-cols-4">
+                <div><dt>Status</dt><dd><strong>{jobDetail.status}</strong></dd></div>
+                <div><dt>Attempts</dt><dd><strong>{jobDetail.attempts} / {jobDetail.maxAttempts}</strong></dd></div>
+                <div><dt>Last error</dt><dd><strong>{jobDetail.lastError || "None"}</strong></dd></div>
+                <div><dt>Created</dt><dd><strong>{formatDate(jobDetail.createdAt)}</strong></dd></div>
+              </dl>
+            )}
+            <button type="button" className="btn" onClick={closeJob}>Close</button>
+          </div>
+        </Panel>
+      )}
     </>
   );
 }
@@ -331,14 +359,7 @@ export function AuditPage({
         />
       </Panel>
       {user.role !== "ACCOUNTANT" && (
-        <Panel>
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">AI GOVERNANCE</span>
-              <h2>AI call audit</h2>
-            </div>
-            <p>Metadata only: prompts, OCR text, and model payloads are never shown.</p>
-          </div>
+        <Panel title="AI call audit" subtitle="Metadata only: prompts, OCR text, and model payloads are never shown.">
           {aiAudit.loading ? <LoadingState /> : aiAudit.error ? <ErrorState message={aiAudit.error} retry={aiAudit.refresh} /> : (
             <DataTable
               pageSizes={LIST_PAGE_SIZES}

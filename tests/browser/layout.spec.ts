@@ -74,6 +74,7 @@ test("inside a support session Processing, Performance and Audit show that compa
   await page.clock.install();
   await page.goto("/admin/processing");
   await expect(page.getByRole("heading", { name: NEEDED })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Open a support session" })).toContainText("This screen shows one company's data, so it needs a support session.");
   expect(reads, "nothing is asked for before a session is open").toEqual([]);
 
   const first = await companyName(page, state().tenantId);
@@ -81,10 +82,28 @@ test("inside a support session Processing, Performance and Audit show that compa
   await expect(main).toContainText(`${first}: job health and processing metadata.`);
   await expect(main).not.toContainText("undefined");
   await expect(main.locator(".stat-card", { hasText: "Completed" })).toContainText("1"); // the emailed bill was read
-  await main.getByRole("button", { name: "View" }).click();
-  await expect(main.getByRole("heading", { name: /^Job / })).toBeVisible();
+  await expect(main).not.toContainText(/simulated|queue status/i); // nothing checks either
+  const view = main.getByRole("button", { name: "View" }), id = main.locator("td strong[title]");
+  const jobId = (await id.getAttribute("title"))!;
+  await expect(id).toHaveText(jobId.slice(0, 8));
+  const region = main.getByRole("region").filter({ has: page.getByRole("button", { name: "View" }) });
+  expect(await region.evaluate((box) => box.scrollWidth - box.clientWidth), "every column fits at 1440 pixels").toBeLessThanOrEqual(0);
+  // An answer that fails is said, not passed over; "Try again" asks once more.
+  const fails = (path: string) => page.route(path, (route) => route.fulfill({ status: 503, json: { detail: "SAMPLE: not available now." } }));
+  const says = (title: string | RegExp) => main.locator(".panel", { has: page.getByRole("heading", { name: title }) });
+  await fails("**/api/processing/jobs/*");
+  await view.click();
+  await expect(says(`Job ${jobId}`).getByRole("alert")).toBeVisible();
+  await fails("**/api/processing/workers");
   await main.getByRole("button", { name: "Worker status" }).click();
-  await expect(main.getByRole("heading", { name: "Background workers" })).toBeVisible();
+  await expect(says("Background workers").getByRole("alert")).toBeVisible();
+  await page.unrouteAll();
+  refused.length = 0;
+  await view.click();
+  await expect(says(`Job ${jobId}`)).toContainText("Attempts");
+  await main.getByRole("button", { name: "Worker status" }).click();
+  await expect(says("Background workers").getByRole("table")).toBeVisible();
+  await expect(main.getByRole("alert")).toHaveCount(0);
   await menu("performance");
   await expect(page.getByRole("heading", { name: `How ${first} is doing` })).toBeVisible();
   await menu("audit");

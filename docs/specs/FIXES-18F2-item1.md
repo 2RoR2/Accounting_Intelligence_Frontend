@@ -22,6 +22,19 @@ not use ("Completed 0" beside a job that succeeded). "Time" read "undefined sec"
 neither: "Time" is gone and "Added" shows when the job was made. The date filter failed on the missing start date.
 A company's own Processing tab uses the same table and gets the same repair.
 
+### Added after the planner's review
+
+- The strip "AI service: Simulated" and "Queue status: Healthy" is gone: it was fixed text that nothing checked. "Worker status"
+  stays, because it asks the backend.
+- "Worker status" and a job's "View" say so when the answer is refused or fails, with "Try again". An older worker answer is
+  not left standing. Before, a failure showed nothing.
+- The jobs table shows the first 8 characters of the job ID, so every column and "View" fit at 1440. The full ID is the
+  cell's title and the heading of the job's detail. The detail's own text ran together; it is now four spaced fields.
+- "AI call audit", for each role that sees it, has the same heading as other panels, with "Metadata only…" under it. The
+  "AI GOVERNANCE" pill is gone.
+- For a page with no company in its address the dialog says "This screen shows one company's data, so it needs a support
+  session.", as the page behind it does.
+
 ## Dashboard
 
 | Went | Stays |
@@ -59,18 +72,21 @@ processing time and the audit log's own rows differ, because each run makes its 
 
 ## How it was checked
 
-- `npm run test:screens`, backend `features` at `9240e67`: 12 passed. Every page opens as each role, and any refused request fails
+- `npm run test:screens`, backend `features` at `ec41691`: 12 passed. Every page opens as each role, and any refused request fails
   the test. New: Processing, Performance and Audit inside a session, after it ends and after it expires; the bell and Dashboard;
-  Users outside and inside a session; a company admin's Users page.
+  Users outside and inside a session; a company admin's Users page; the jobs table's width; a failed worker or job answer.
 - With a made-up backend: `request-person` 8, `support-session` 5, `ui09-dashboard` 39, `fix03-topbar` 13, `fixes-d1` 41,
   `fe01-agents` 13, `ui06-roles` with `ui06-shell` 21, `ui07-formats` 32, `ui03-scale` 64, all passed. Tests that expected the
   removed blocks or the bell's audit log were changed.
-- `ui-baseline`: the eight Super Admin pictures are renewed: the Dashboard, and the bell's count, now unread only. Two of
-  `acc-document-review` still differ: the reference says "MYR", the screen "RM". This change does not touch that screen.
+- After the review, run again with a made-up backend: `support-session` 5, `fix03-topbar` 13, `ui06-roles` with `ui06-shell` 21,
+  `ui07-formats` 32, and also `fe11-platform-stop` 11 and `ui10` 27, all passed. The others above ran before those changes.
+- `ui-baseline`: the eight Super Admin pictures are renewed: the Dashboard, and the bell's count, now unread only. So are two of
+  `acc-document-review`, at 1440: they still said "MYR 4,955.50 … MYR 1,320.00", and the screen says "RM" since pull request 118.
+  That text is the only difference, with one edge pixel of the assistant button in light. The other 94 passed, and
+  these two pass against their new pictures.
 - `npm run lint` (0 errors), `npm run typecheck`, the production build: passed. `npm test`: 899 tests, 896 passed, 3 skipped.
 - Not tested: staging, and the AI features, which the set-up leaves off.
 
 ## Follow-ups, not built
 
 - Platform-wide totals without company data: a new backend rule, so Jonathan's decision.
-- Processing shows "AI service: Simulated" and "Queue status: Healthy" as fixed text. Nothing checks either.

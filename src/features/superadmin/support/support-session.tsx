@@ -175,7 +175,10 @@ export function SupportSessionDialog({ user, request }: { user: User; request: S
       setBusy(false);
     }
   }
-  const cause = CAUSE_TEXT[request.cause];
+  // With no company in its address the page speaks of "one company's data", and so does this.
+  const cause = request.cause === "refused" && !request.tenantId
+    ? "This screen shows one company's data, so it needs a support session."
+    : CAUSE_TEXT[request.cause];
   return (
     <Modal title="Open a support session" onClose={close} closeDisabled={busy}>
       {companies.loading ? <LoadingState variant="form" /> : companies.error ? (
