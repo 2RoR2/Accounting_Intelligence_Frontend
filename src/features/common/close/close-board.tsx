@@ -24,6 +24,8 @@ import {
 } from "./board-contract";
 import { shortDate } from "./close-contract";
 import { EvidenceList, pageHref } from "./close-parts";
+import { PackFiguresView } from "./pack-figures";
+import type { User } from "@/types";
 
 const reason = (failure: unknown, fallback: string) => (failure instanceof Error && failure.message ? failure.message : fallback);
 /** The server may have done it all the same: a timeout, a dropped connection or a server error. */
@@ -179,7 +181,7 @@ export function PackFacts({ pack }: { pack: EvidencePack }) {
   </>;
 }
 
-export function PackDialog({ id, onClose }: { id: string; onClose: () => void }) {
+export function PackDialog({ id, user, onClose }: { id: string; user: User; onClose: () => void }) {
   const { data: pack, error, refresh } = useResource(() => getEvidencePack(id), `pack:${id}`);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
@@ -199,6 +201,7 @@ export function PackDialog({ id, onClose }: { id: string; onClose: () => void })
           <button type="button" className="btn" disabled={busy} onClick={() => void run(downloadPackPage)}>Download PDF</button>
           <button type="button" className="btn" disabled={busy} onClick={() => void run(downloadPackWorkbook)}>Download workbook</button>
         </div>
+        <PackFiguresView packId={pack.id} user={user} />
       </>}
     </div>
   </Modal>;
@@ -299,7 +302,8 @@ async function load(period: string): Promise<Loaded> {
 }
 
 /** Mount it with a key of the company and the month, so nothing of one shows under another. */
-export function CloseBoard({ period, prefix, refreshes, packId, onPack, onBoard }: {
+export function CloseBoard({ user, period, prefix, refreshes, packId, onPack, onBoard }: {
+  user: User;
   period: string; prefix: string;
   /** Goes up by one each time the page's Refresh is pressed. */
   refreshes: number;
@@ -371,6 +375,6 @@ export function CloseBoard({ period, prefix, refreshes, packId, onPack, onBoard 
         setData({ ...data, packs: [pack, ...(data.packs ?? []).filter((item) => item.id !== pack.id)] });
         setOpen(null); setNotice(words); void refresh();
       }} />}
-    {packId && <PackDialog key={packId} id={packId} onClose={() => onPack(null)} />}
+    {packId && <PackDialog key={packId} id={packId} user={user} onClose={() => onPack(null)} />}
   </>;
 }

@@ -3,6 +3,7 @@ import { normaliseClose, type CloseState } from "@/features/common/close/close-c
 import {
   normaliseBoard, normalisePack, normalisePacks, packFileName, type BoardState, type EvidencePack,
 } from "@/features/common/close/board-contract";
+import { normaliseFigures, type PackFigures } from "@/features/common/close/pack-figures-contract";
 
 /**
  * Month-end close assistant (backend docs/api/close-assistant.md). The page works with AI_ASSIST off: the two AI checks
@@ -40,3 +41,7 @@ export const buildEvidencePack = async (asOf: string, bankAccountRef?: string): 
 export const openPackPage = (pack: EvidencePack) => openInNewTab(packPath(pack.id, "/page"), packFileName(pack, "pdf"));
 export const downloadPackPage = (pack: EvidencePack) => download(packPath(pack.id, "/page"), packFileName(pack, "pdf"));
 export const downloadPackWorkbook = (pack: EvidencePack) => download(packPath(pack.id, "/workbook"), packFileName(pack, "xlsx"));
+
+/** FE-13: a pack's stored figures; with `figure`, one page of the entries that make it. */
+export const getPackFigures = async (id: string, figure?: string, offset = 0): Promise<PackFigures> =>
+  normaliseFigures(await get<unknown>(`${packPath(id, "/figures")}${figure ? `?figure=${encodeURIComponent(figure)}&offset=${offset}` : ""}`));

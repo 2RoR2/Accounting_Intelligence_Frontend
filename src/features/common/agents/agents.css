@@ -121,6 +121,9 @@
   }
   .app-shell .content .agents-fields button:hover, .app-shell .content .agents-fields button[aria-pressed="true"] { background: var(--color-surface-inset); }
 
+  /* Only where the page is above the list: see the stacked rule below. */
+  .app-shell .content .agents-back-to-field { display: none; }
+
   .agents-batch { padding: 0 22px 22px; }
   .agents-batch .agents-sum { margin: 0 0 8px; color: var(--color-ink); font-size: var(--text-base); }
   .agents-day { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); }
@@ -165,6 +168,7 @@
   @container (max-width: 899px) {
     .agents-split { grid-template-columns: minmax(0, 1fr); }
     .agents-source { height: 440px; }
+    .app-shell .content .agents-back-to-field { display: inline-flex; justify-self: start; }
   }
   @media (max-width: 640px) {
     .agents-page .agents-lane-actions { flex-wrap: wrap; }
