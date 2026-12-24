@@ -21,6 +21,12 @@ async function signIn(page: Page, email: string) {
   }
   await expect(dashboard).toBeVisible();
 }
+// Needs a running backend with seeded accounts (docs/DEVELOPER_GUIDE.md): without one it skips, as tests/workflows.test.ts does.
+test.beforeEach(async ({ request }) => {
+  const up = await request.get("/api/health").then((response) => response.ok(), () => false);
+  test.skip(!up, "needs a running backend with seeded accounts");
+});
+
 test("desktop and mobile layouts, navigation, and tenant isolation", async ({
   page,
 }, testInfo) => {

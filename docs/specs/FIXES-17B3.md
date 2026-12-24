@@ -1,7 +1,7 @@
 # Round 17 fixes B3: browser tests and unused CSS
 
-Branch from `features` bf4d1a9. The package's backend items are in the backend repository (`docs/specs/FIXES-17B.md`
-there, pull request 185).
+Branch from `features` bf4d1a9. The package's backend items are in the backend repository (`docs/specs/FIXES-17B2.md`
+there, pull request 187).
 
 ## Package
 

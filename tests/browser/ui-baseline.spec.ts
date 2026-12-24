@@ -23,10 +23,12 @@ import { answer, USERS, type Role } from "./ui-baseline.fixtures";
 /**
  * `heading`: a screen that first shows a loader for a fixed time (the landing page's opening scene, 1.45 s) settles
  * after the network does, so the test waits for its heading before it measures or takes a picture.
+ * `pdf`: a screen with a PDF preview waits, at the wide width, until Chrome's PDF viewer has drawn the page. The
+ *   viewer loads late, reads a `blob:` address (so "network idle" does not cover it) and says nothing when it is done.
  * `scrollTo`: a screen that scrolls itself on load (the review focuses its first field to check) lands a pixel apart
  * from run to run. Once it has settled, the test scrolls this element to the top so every run frames it alike.
  */
-type Screen = { name: string; url: string; role: Role | null; heading?: RegExp; mask?: string[]; scrollTo?: string };
+type Screen = { name: string; url: string; role: Role | null; heading?: RegExp; mask?: string[]; scrollTo?: string; pdf?: boolean };
 
 /** The reference screens (plan 7.1: "16 reference screens at two widths and both themes"). */
 const SCREENS: Screen[] = [
@@ -36,7 +38,7 @@ const SCREENS: Screen[] = [
   { name: "acc-documents", url: "/workspace/documents", role: "ACCOUNTANT" },
   { name: "acc-document-review", url: "/workspace/documents/33333333-3333-4333-8333-333333333301", role: "ACCOUNTANT" },
   { name: "acc-ai-inbox", url: "/workspace/ai-inbox", role: "ACCOUNTANT" },
-  { name: "acc-quotation-form", url: "/workspace/sales/new?type=quotation", role: "ACCOUNTANT" },
+  { name: "acc-quotation-form", url: "/workspace/sales/new?type=quotation", role: "ACCOUNTANT", pdf: true },
   { name: "acc-reconciliation", url: "/workspace/reconciliation", role: "ACCOUNTANT" },
   { name: "acc-records", url: "/workspace/records", role: "ACCOUNTANT" },
   { name: "acc-insights", url: "/workspace/insights", role: "ACCOUNTANT" },
@@ -55,6 +57,33 @@ const THEMES = ["light", "dark"] as const;
 const NOW = new Date("2026-12-15T01:30:00Z");
 const IGNORABLE = [/Download the React DevTools/i, /favicon\.ico/i];
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/** True once the preview frame shows a page: mostly white below the viewer's toolbar, with some dark text on it. */
+async function previewDrawn(page: Page) {
+  const box = await page.locator(".doc-preview-frame").boundingBox();
+  if (!box) return false;
+  // A clipped page picture, not an element picture: an element picture scrolls the page to it.
+  const shot = (await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: 300 } })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    // 80 to 300 px from the top: under the toolbar, where the heading and the lines of the document are.
+    const pixels = context.getImageData(0, 80, image.width, Math.min(220, image.height - 80)).data;
+    let white = 0, dark = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const level = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
+      if (level > 245) white += 1;
+      else if (level < 100) dark += 1;
+    }
+    return white / (pixels.length / 4) > 0.6 && dark > 200;
+  }, shot);
+}
 
 async function open(page: Page, screen: Screen, theme: (typeof THEMES)[number]) {
   const problems: string[] = [];
@@ -92,6 +121,9 @@ async function open(page: Page, screen: Screen, theme: (typeof THEMES)[number]) 
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expect(page.getByText("That request could not be completed.")).toHaveCount(0);
+  if (screen.pdf && (page.viewportSize()?.width ?? 0) > 375) {
+    await expect.poll(() => previewDrawn(page), { timeout: 30_000, intervals: [250, 500, 1_000] }).toBe(true);
+  }
   if (screen.scrollTo) {
     let last = -1;
     await expect.poll(async () => {

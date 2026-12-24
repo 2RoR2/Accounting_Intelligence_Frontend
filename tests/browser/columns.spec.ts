@@ -16,6 +16,12 @@ function totp(secret: string) {
   return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, "0");
 }
 
+// Needs a running backend with seeded accounts (docs/DEVELOPER_GUIDE.md): without one it skips, as tests/workflows.test.ts does.
+test.beforeEach(async ({ request }) => {
+  const up = await request.get("/api/health").then((response) => response.ok(), () => false);
+  test.skip(!up, "needs a running backend with seeded accounts");
+});
+
 test("email sign-in and distinct administrative columns", async ({ page }, testInfo) => {
   await page.goto("/login");
   await expect(page.getByLabel("Demo account", { exact: true })).toHaveCount(0);
