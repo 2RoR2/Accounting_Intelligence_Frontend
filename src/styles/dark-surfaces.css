@@ -116,11 +116,11 @@ html[data-theme="dark"] .loading-state, html[data-theme="dark"] .loading-state *
 html[data-theme="dark"] .home-wash.auth-wash { background: radial-gradient(circle at 50% 8%, #123f73, transparent 46%), linear-gradient(145deg, #071a36, #0b2d55 58%, #071a36) !important; color: #ecf5ff; }
 html[data-theme="dark"] .auth-wash .hp-header { background: rgba(7, 26, 54, 0.9) !important; border-color: rgba(157, 202, 255, 0.28) !important; }
 html[data-theme="dark"] .auth-wash .hp-header :is(a, span, strong, button) { color: #ecf5ff !important; }
-html[data-theme="dark"] .auth-wash .auth-hero { background: #0c2a52 !important; border: 1px solid rgba(157, 202, 255, 0.3) !important; box-shadow: none !important; color: #ecf5ff; }
+html[data-theme="dark"] .auth-wash :is(.auth-hero, .register-split) { background: #0c2a52 !important; border: 1px solid rgba(157, 202, 255, 0.3) !important; box-shadow: none !important; color: #ecf5ff; }
 html[data-theme="dark"] .auth-wash .auth-card { background: #102f57 !important; border-color: rgba(157, 202, 255, 0.34) !important; box-shadow: none !important; color: #ecf5ff; }
-html[data-theme="dark"] .auth-wash .auth-hero :is(h1, h2, h3) { color: #f5f9ff !important; }
+html[data-theme="dark"] .auth-wash :is(.auth-hero, .register-split) :is(h1, h2, h3) { color: #f5f9ff !important; }
 html[data-theme="dark"] .auth-wash .auth-hero > div > :is(h1, h1 span) { color: #f5f9ff !important; }
-html[data-theme="dark"] .auth-wash :is(.hp-lead, .hp-copy, .hp-quiet, .form-bottom, .auth-card > p:not(.hp-eyebrow), .welcome-state > p:not(.hp-eyebrow), .password-setup p, .password-checks-title) { color: #cfe3ff !important; }
+html[data-theme="dark"] .auth-wash :is(.hp-lead, .hp-copy, .hp-quiet, .form-bottom, .auth-card > p:not(.hp-eyebrow), .welcome-state > p:not(.hp-eyebrow), .password-setup p, .password-checks-title, .secure-note) { color: #cfe3ff !important; }
 html[data-theme="dark"] .auth-wash .hp-eyebrow { color: #9dcaff !important; }
 html[data-theme="dark"] .auth-wash .field label { color: #9dcaff !important; }
 html[data-theme="dark"] .auth-wash .field small { color: #b9d5f2 !important; }
