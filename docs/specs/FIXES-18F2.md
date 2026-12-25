@@ -3,6 +3,7 @@
 ## Package
 
 Round 18 fixes F, part F2 (frontend). This pull request holds items 2 and 3. Items 1 and 4 follow in their own.
+Item 1, which repairs the screens listed under item 3, is in `FIXES-18F2-item1.md`.
 
 1. A Super Admin cannot open Companies, a company's page or Users on a real backend. Waits for the backend's account list.
 2. `layout.spec.ts` and `columns.spec.ts` need accounts and documents that nothing makes. Rewrite them on the chain walk's

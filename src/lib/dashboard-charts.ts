@@ -3,7 +3,7 @@
  * a person reads is the API's own decimal through `formatMoney`. Nothing here draws.
  */
 import { niceScale, type Scale } from "@/features/common/insights/insights-data";
-import type { ChartDatum, ChartRow, ChartTable, ReadoutItem } from "@/components/common/charts/types";
+import type { ChartDatum, ChartTable, ReadoutItem } from "@/components/common/charts/types";
 import { formatDate, formatDayMonth, formatMoney, formatMonth, formatMonthAxis, plainAmount } from "./format";
 
 export type MoneyChart = {
@@ -68,14 +68,4 @@ export function cashflowChart(rows: CashRow[], options: Options): MoneyChart {
       return [{ label: "Money in", value: moneyIn }, { label: "Money out", value: moneyOut },
         { label: "Net", value: netText, ...(net[i].startsWith("-") ? { tone: "danger" as const } : {}) }];
     });
-}
-
-/** The Super Admin's processing status: how many documents are at each step. "Extracted" is every other one. */
-export function statusRows(documents: Array<{ status: string }>): ChartRow[] {
-  const count = (...statuses: string[]) => documents.filter((item) => statuses.includes(item.status)).length;
-  const queued = count("QUEUED", "UPLOADED");
-  const running = count("PROCESSING");
-  const failed = count("FAILED");
-  return ([["Queued", queued], ["Processing", running], ["Extracted", documents.length - queued - running - failed], ["Failed", failed]] as const)
-    .map(([label, value]) => ({ key: label, label, value, valueText: String(value) }));
 }

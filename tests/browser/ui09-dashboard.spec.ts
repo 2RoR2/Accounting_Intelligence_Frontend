@@ -60,7 +60,8 @@ for (const role of ROLES) {
 
   test(`${role}: no picture, background image, gradient or looping animation, and no box inside a box`, async ({ page }) => {
     await open(page, role);
-    await page.locator("[data-chart] svg").first().waitFor();
+    // The Super Admin's dashboard has no chart: its figures belonged to one company (FIXES-18F2).
+    await page.locator(role === "SUPER_ADMIN" ? "[data-slot='dashboard'] table" : "[data-chart] svg").first().waitFor();
     const found = await page.locator('[data-slot="dashboard"]').evaluate((root) => {
       const name = (element: Element) => `${element.tagName.toLowerCase()}.${element.getAttribute("class") ?? ""}`.slice(0, 80);
       const boxed = (element: Element) => {

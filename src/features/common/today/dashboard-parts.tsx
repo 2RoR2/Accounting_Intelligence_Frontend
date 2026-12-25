@@ -81,10 +81,12 @@ export function AttentionRow({ count, title, detail, href, mark }: { count: Reac
 
 export type Figure = { key: string; label: string; value: ReactNode; basis?: ReactNode; href?: string; title?: string };
 
-/** Figures side by side on one surface, divided by hairlines (a 1 px gap over the line colour, so no cell has a border). */
+/** Figures side by side on one surface, divided by hairlines (a 1 px gap over the line colour, so no cell has a border).
+ * Three figures share the row, because a missing fourth would show as a grey cell. */
 export function FigureRow({ label, figures }: { label: string; figures: Figure[] }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-1 gap-px overflow-hidden rounded-container bg-line min-[480px]:grid-cols-2 min-[1101px]:grid-cols-4">
+    <div role="group" aria-label={label} className={cn("grid grid-cols-1 gap-px overflow-hidden rounded-container bg-line",
+      figures.length === 3 ? "min-[480px]:grid-cols-3" : "min-[480px]:grid-cols-2 min-[1101px]:grid-cols-4")}>
       {figures.map((figure) => {
         const body = (
           <>

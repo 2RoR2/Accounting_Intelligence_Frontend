@@ -1,8 +1,8 @@
 "use client";
 import { LIST_PAGE_SIZES, sortDate } from "@/components/common/ui/data-table-model";
 import { formatTime } from "@/lib/format";
-import { useState } from "react";
-import { Activity, Download, ScanLine, Eye, RefreshCw, Files, FileCheck2, CircleAlert, ClipboardCheck, AlertCircle } from "lucide-react";
+import { useRef, useState } from "react";
+import { Download, Eye, RefreshCw, Files, FileCheck2, CircleAlert, ClipboardCheck, AlertCircle } from "lucide-react";
 import type { User } from "@/types";
 import { useResource } from "@/features/common/hooks/use-resource";
 import {
@@ -29,12 +29,20 @@ import {
 } from "@/components/common/ui";
 import { PerformanceCards, TrendChart } from "@/components/common/dashboard/charts";
 import { MalaysiaDayNight } from "@/components/common/dashboard/malaysia-day-night";
+/** The cards' counts, by the backend's own job statuses. */
+const JOB_COUNTS: [string, string[]][] = [
+  ["Queued", ["PENDING", "DISPATCHED"]], ["Processing", ["PROCESSING"]], ["Completed", ["SUCCEEDED"]], ["Failed", ["FAILED"]],
+];
+
+/** `companyName`: a Super Admin's page inside a support session, which shows that one company and says so. */
 export function ProcessingPage({
   user,
   tenantId,
+  companyName,
 }: {
   user: User;
   tenantId?: string;
+  companyName?: string;
 }) {
   const { data, error, loading, refresh } = useResource(
     async () => ({
@@ -49,13 +57,37 @@ export function ProcessingPage({
   const [date, setDate] = useState("");
   const [selectedJob, setSelectedJob] = useState<string | null>(null);
   const [jobDetail, setJobDetail] = useState<Awaited<ReturnType<typeof getProcessingJob>> | null>(null);
-  const [workers, setWorkers] = useState<Awaited<ReturnType<typeof getProcessingWorkers>>>([]);
+  const [jobError, setJobError] = useState("");
+  /** Null until "Worker status" is asked for. */
+  const [workers, setWorkers] = useState<Awaited<ReturnType<typeof getProcessingWorkers>> | null>(null);
+  const [workersError, setWorkersError] = useState("");
+  const asked = useRef("");
   async function inspectJob(id: string) {
+    asked.current = id;
     setSelectedJob(id);
-    setJobDetail(await getProcessingJob(id));
+    setJobDetail(null);
+    setJobError("");
+    try {
+      const detail = await getProcessingJob(id);
+      if (asked.current === id) setJobDetail(detail);
+    } catch (failure) {
+      if (asked.current === id) setJobError(failure instanceof Error ? failure.message : "The job could not be loaded.");
+    }
+  }
+  function closeJob() {
+    asked.current = "";
+    setSelectedJob(null);
+    setJobDetail(null);
+    setJobError("");
   }
   async function refreshWorkers() {
-    setWorkers(await getProcessingWorkers());
+    setWorkersError("");
+    try {
+      setWorkers(await getProcessingWorkers());
+    } catch (failure) {
+      setWorkers(null); // an older answer would read as the state now
+      setWorkersError(failure instanceof Error ? failure.message : "The worker status could not be loaded.");
+    }
   }
   if (loading) return <LoadingState />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
@@ -63,35 +95,19 @@ export function ProcessingPage({
     (j) =>
       (!tenant || j.tenantId === tenant) &&
       (!status || j.status === status) &&
-      (!date || j.startedAt.startsWith(date)),
+      (!date || formatDate(j.createdAt) === formatDate(date)),
   );
   return (
     <>
       <PageHeader
-        eyebrow="PLATFORM MONITORING"
+        eyebrow={companyName ? "COMPANY MONITORING" : "PLATFORM MONITORING"}
         title="AI processing"
-        description="Monitor job health and processing metadata across the platform."
+        description={companyName ? `${companyName}: job health and processing metadata.` : "Monitor job health and processing metadata across the platform."}
         actions={<><button type="button" className="btn small" onClick={refreshWorkers}><RefreshCw size={15} /> Worker status</button><Badge>MONITORING ONLY</Badge></>}
       />
-      <div className="service-status">
-        <span>
-          <ScanLine size={18} />
-          <strong>AI service</strong>
-          <Badge>SIMULATED</Badge>
-        </span>
-        <span>
-          <Activity size={18} />
-          <strong>Queue status</strong>
-          <Badge>HEALTHY</Badge>
-        </span>
-      </div>
       <div className="stats-grid">
-        {["QUEUED", "PROCESSING", "COMPLETED", "FAILED"].map((s) => (
-          <StatCard
-            key={s}
-            label={s.charAt(0) + s.slice(1).toLowerCase()}
-            value={jobs.filter((j) => j.status === s).length}
-          />
+        {JOB_COUNTS.map(([label, statuses]) => (
+          <StatCard key={label} label={label} value={jobs.filter((j) => statuses.includes(j.status)).length} />
         ))}
       </div>
       <Panel title="Processing jobs">
@@ -127,7 +143,7 @@ export function ProcessingPage({
           rows={jobs}
           rowKey={(j) => j.id}
           columns={[
-            { label: "Job ID", render: (j) => <strong>{j.id}</strong> },
+            { label: "Job ID", render: (j) => <strong title={j.id}>{j.id.slice(0, 8)}</strong> },
             {
               label: "Tenant",
               render: (j) =>
@@ -138,33 +154,43 @@ export function ProcessingPage({
               render: (j) => data.docs.find((d) => d.id === j.documentId)?.name,
             },
             { label: "Status", render: (j) => <Badge>{j.status}</Badge> },
-            {
-              label: "Time",
-              render: (j) => (j.status === "FAILED" ? "—" : `${j.seconds} sec`),
-            },
-            { label: "Started", render: (j) => formatDate(j.startedAt) },
+            { label: "Added", render: (j) => formatDate(j.createdAt) },
             { label: "Completed", render: (j) => formatDate(j.completedAt) },
             { label: "Details", render: (j) => <button type="button" className="btn small" onClick={() => inspectJob(j.id)}><Eye size={14} /> View</button> },
           ]}
         />
       </Panel>
-      {workers.length > 0 && <Panel title="Background workers"><DataTable rows={workers} rowKey={(worker) => worker.name} columns={[{ label: "Worker", render: (worker) => worker.name }, { label: "Queue", render: (worker) => worker.queue }, { label: "Status", render: (worker) => <Badge>{worker.status}</Badge> }, { label: "Redis", render: (worker) => worker.redis }]} /></Panel>}
-      {selectedJob && jobDetail && <Panel title={`Job ${selectedJob}`}><div className="detail-grid"><span>Status<strong>{jobDetail.status}</strong></span><span>Attempts<strong>{jobDetail.attempts} / {jobDetail.maxAttempts}</strong></span><span>Last error<strong>{jobDetail.lastError || "None"}</strong></span><span>Created<strong>{formatDate(jobDetail.createdAt)}</strong></span></div><button type="button" className="btn" onClick={() => { setSelectedJob(null); setJobDetail(null); }}>Close</button></Panel>}
+      {workersError && <Panel title="Background workers"><div className="panel-body"><ErrorState message={workersError} retry={refreshWorkers} /></div></Panel>}
+      {workers && <Panel title="Background workers"><DataTable emptyMessage="No worker answered." rows={workers} rowKey={(worker) => worker.name} columns={[{ label: "Worker", render: (worker) => worker.name }, { label: "Queue", render: (worker) => worker.queue }, { label: "Status", render: (worker) => <Badge>{worker.status}</Badge> }, { label: "Redis", render: (worker) => worker.redis }]} /></Panel>}
+      {selectedJob && (jobError || jobDetail) && (
+        <Panel title={`Job ${selectedJob}`}>
+          <div className="panel-body flex flex-col items-start gap-4">
+            {jobError && <ErrorState message={jobError} retry={() => inspectJob(selectedJob)} />}
+            {jobDetail && (
+              <dl className="grid w-full grid-cols-2 gap-4 sm:grid-cols-4">
+                <div><dt>Status</dt><dd><strong>{jobDetail.status}</strong></dd></div>
+                <div><dt>Attempts</dt><dd><strong>{jobDetail.attempts} / {jobDetail.maxAttempts}</strong></dd></div>
+                <div><dt>Last error</dt><dd><strong>{jobDetail.lastError || "None"}</strong></dd></div>
+                <div><dt>Created</dt><dd><strong>{formatDate(jobDetail.createdAt)}</strong></dd></div>
+              </dl>
+            )}
+            <button type="button" className="btn" onClick={closeJob}>Close</button>
+          </div>
+        </Panel>
+      )}
     </>
   );
 }
-export function PerformancePage({ user }: { user: User }) {
+export function PerformancePage({ user, companyName }: { user: User; companyName?: string }) {
   const { data, error, loading, refresh } = useResource(
     async () => ({
       metrics: await getPerformanceMetrics(user),
-      tenants: await getTenants(user),
       docs: await getDocuments(user),
     }),
     user.id,
   );
   if (loading) return <LoadingState />;
   if (error || !data) return <ErrorState message={error} retry={refresh} />;
-  const company = user.role !== "SUPER_ADMIN";
   const standardised = data.docs.filter((d) => ["COMPLETED", "VALIDATED", "STANDARDISED"].includes(d.status)).length;
   const exceptions = data.docs.filter((d) => d.status === "EXCEPTION").length;
   const inReview = data.docs.filter((d) => d.status === "IN_REVIEW").length;
@@ -175,12 +201,13 @@ export function PerformancePage({ user }: { user: User }) {
       <div className="workspace-dashboard-header dashboard-reference-header">
         <MalaysiaDayNight />
         <div>
-          <span className="workspace-dashboard-kicker">{company ? "COMPANY PERFORMANCE" : "PLATFORM PERFORMANCE"}</span>
-          <h1>{company ? "How the company is doing" : "Platform performance"}</h1>
+          <span className="workspace-dashboard-kicker">COMPANY PERFORMANCE</span>
+          <h1>{companyName ? `How ${companyName} is doing` : "How the company is doing"}</h1>
         </div>
         <div className="workspace-dashboard-actions">
           <button className="btn primary" onClick={() => downloadCsv("performance-report.csv", [
             ["Metric", "Value"],
+            ...(companyName ? [["Company", companyName]] : []),
             ["Documents", String(data.docs.length)],
             ["Standardised", String(standardised)],
             ["In review", String(inReview)],
@@ -235,9 +262,11 @@ export function PerformancePage({ user }: { user: User }) {
 export function AuditPage({
   user,
   tenantId,
+  companyName,
 }: {
   user: User;
   tenantId?: string;
+  companyName?: string;
 }) {
   const { data, error, loading, refresh } = useResource(
     () => getAuditLogs(user),
@@ -253,7 +282,7 @@ export function AuditPage({
       <PageHeader
         eyebrow="GOVERNANCE"
         title="Audit logs"
-        description="Trace decisions, corrections, and administrative changes."
+        description={companyName ? `${companyName}: decisions, corrections and administrative changes.` : "Trace decisions, corrections, and administrative changes."}
       />
       <Panel>
         <div className="filter-bar">
@@ -330,14 +359,7 @@ export function AuditPage({
         />
       </Panel>
       {user.role !== "ACCOUNTANT" && (
-        <Panel>
-          <div className="section-heading">
-            <div>
-              <span className="eyebrow">AI GOVERNANCE</span>
-              <h2>AI call audit</h2>
-            </div>
-            <p>Metadata only: prompts, OCR text, and model payloads are never shown.</p>
-          </div>
+        <Panel title="AI call audit" subtitle="Metadata only: prompts, OCR text, and model payloads are never shown.">
           {aiAudit.loading ? <LoadingState /> : aiAudit.error ? <ErrorState message={aiAudit.error} retry={aiAudit.refresh} /> : (
             <DataTable
               pageSizes={LIST_PAGE_SIZES}

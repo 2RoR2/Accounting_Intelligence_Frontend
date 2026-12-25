@@ -211,37 +211,46 @@ for (const width of [761, 900, 1024, 1200]) {
   });
 }
 
-// The backend answers 403 to a Super Admin's audit request outside a support session. The shell loads the audit log
-// with the notifications and the pending approvals, so that one refusal must not take the others with it.
-async function openAsSuperAdmin(page: Page, auditStatus: number) {
-  const problems: string[] = [];
+// The audit log is one company's, so the Super Admin's bell never asks for it. It counts what was sent to them, and says so
+// when that could not be loaded: an empty bell must not pass for "nothing happened".
+async function openAsSuperAdmin(page: Page, notifications?: { status: number; json: unknown }) {
+  const problems: string[] = [], asked: string[] = [];
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.replace(/\/$/, "");
+    asked.push(path);
     if (path === "/api/auth/me") return route.fulfill({ json: USERS.SUPER_ADMIN });
-    if (path === "/api/audit") return route.fulfill({ status: auditStatus, json: { detail: "Refused." } });
+    if (path === "/api/notifications" && notifications) return route.fulfill(notifications);
     const reply = answer({ method: request.method(), path, query: url.searchParams, body: null, role: "SUPER_ADMIN" });
     return route.fulfill({ json: reply ?? (request.method() === "GET" ? [] : {}) });
   });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/admin/dashboard");
   await page.waitForLoadState("networkidle");
-  return problems;
+  await page.getByRole("button", { name: "Open notifications" }).click();
+  return { problems, asked, bell: page.getByRole("dialog", { name: "Notifications" }) };
 }
 
-test("a Super Admin whose audit log is refused keeps the notifications and the pending approvals", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  const problems = await openAsSuperAdmin(page, 403);
-  await expect(page.locator(".notification-badge")).toBeVisible();
+test("a Super Admin's bell counts their unread notifications and never asks for the audit log", async ({ page }) => {
+  const sent = [{ id: "n1", title: "SAMPLE unread", read: false }, { id: "n2", title: "SAMPLE read", read: true }]
+    .map((item) => ({ ...item, type: "SAMPLE", message: "SAMPLE message", resource: null, createdAt: "2026-12-15T00:55:00+00:00" }));
+  const { problems, asked, bell } = await openAsSuperAdmin(page, { status: 200, json: sent });
+  await expect(bell.locator(".notification-item")).toHaveCount(2);
+  await expect(page.locator(".notification-badge")).toHaveText("1");
   await expect(page.locator(".sidebar a", { hasText: "Pending Approvals" }).locator(".nav-count")).toHaveText(/^[1-9]/);
+  expect(asked).not.toContain("/api/audit");
   expect(problems).toEqual([]);
 });
 
-// Only that refusal is let through: any other failure still fails the shell's load, as before.
-test("an audit log that fails for another reason is not passed off as empty", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await openAsSuperAdmin(page, 500);
-  await expect(page.locator(".topbar")).toBeVisible();
-  await expect(page.locator(".notification-badge")).toHaveCount(0);
-});
+for (const [name, reply, words] of [
+  ["none were sent", { status: 200, json: [] }, "You have no notifications."],
+  ["they could not be loaded", { status: 500, json: { detail: "Synthetic failure." } }, "Your notifications could not be loaded."],
+] as const) {
+  test(`a Super Admin's bell says it when ${name}`, async ({ page }) => {
+    const { bell } = await openAsSuperAdmin(page, reply);
+    await expect(bell).toContainText(words);
+    await expect(page.locator(".notification-badge")).toHaveCount(0);
+  });
+}

@@ -4,26 +4,17 @@
  *
  * Run with: npm run test:screens (real-backend.config.ts has the set-up).
  */
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { WORKSPACE_PAGES } from "../../src/lib/constants/routes";
 import { needsRealBackend, signedIn, state, type Person } from "./real-backend";
 
 needsRealBackend();
 
-/**
- * What the backend refuses a Super Admin outside a support session, page by page (docs/specs/FIXES-18F2.md). The list is
- * exact, so it fails both when a page breaks and when one is repaired: take a repaired page off it.
- */
-const REFUSED: Record<string, string[]> = {
-  dashboard: ["/api/documents", "/api/exceptions", "/api/processing/metrics", "/api/processing/trends", "/api/users"],
-  tenants: ["/api/users"],
-  users: ["/api/users"],
-  processing: ["/api/processing/jobs"],
-  performance: ["/api/processing/metrics"],
-  audit: ["/api/ai-audit", "/api/audit"],
-  records: ["/api/documents"], // meant: the page explains it and offers a support session
-};
-const BELL = "403 /api/audit"; // asked by the notification bell on every Super Admin page
+/** Super Admin pages that show one company's data: they ask for nothing until a support session names the company. */
+const COMPANY_PAGES = ["processing", "performance", "audit", "records"];
+const NEEDED = "Support session needed";
+/** Company work on the Users page. The backend has none for a Super Admin. */
+const PANELS = ["Saved filters", "Document tags", "Workload assignments"];
 
 const AREAS: [Person, string][] = [["admin", "company"], ["accountant", "workspace"], ["platform", "admin"]];
 for (const [person, area] of AREAS) {
@@ -34,10 +25,9 @@ for (const [person, area] of AREAS) {
       await page.goto(`/${area}/${name}`);
       await expect(page.locator("main")).toBeVisible();
       await page.waitForLoadState("networkidle");
-      const known = person === "platform" ? REFUSED[name] ?? [] : [];
-      if (!known.length) await expect(page.locator("main").getByRole("heading").first()).toBeVisible();
-      const found = new Set(refused.filter((call) => !(person === "platform" && call === BELL && !known.includes("/api/audit"))));
-      expect.soft([...found].sort(), `what the backend refused on /${area}/${name}`).toEqual(known.map((path) => `403 ${path}`).sort());
+      await expect(page.locator("main").getByRole("heading").first()).toBeVisible();
+      if (person === "platform") await expect(page.getByRole("heading", { name: NEEDED })).toHaveCount(COMPANY_PAGES.includes(name) ? 1 : 0);
+      expect.soft(refused, `what the backend refused on /${area}/${name}`).toEqual([]);
       await page.setViewportSize({ width: 375, height: 812 });
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `/${area}/${name} scrolls sideways at 375 pixels`).toBeLessThanOrEqual(0);
       await page.setViewportSize({ width: 1440, height: 1000 });
@@ -49,6 +39,171 @@ for (const [person, area] of AREAS) {
 test("the landing page opens for a visitor", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "A general look across the workspace." })).toBeVisible();
+});
+
+/** The company's name as the platform lists it. */
+const companyName = (page: Page, id: string) => page.evaluate(async (wanted) =>
+  ((await (await fetch("/api/tenants")).json()) as { id: string; name: string }[]).find((company) => company.id === wanted)!.name, id);
+
+/** What a page read of a company, by the path it asked: which session it named, and whose rows came back. */
+type Read = { path: string; session?: string; companies: string[] };
+async function openSession(page: Page, company: string) {
+  const dialog = page.getByRole("dialog", { name: "Open a support session" });
+  await dialog.getByLabel("Company").selectOption({ label: company });
+  await dialog.getByLabel("Reason").fill("SAMPLE: a supplier total looks wrong");
+  await dialog.getByRole("button", { name: "Open session" }).click();
+  await expect(page.getByRole("region", { name: "Support session" })).toContainText(company);
+}
+
+test("inside a support session Processing, Performance and Audit show that company only, and nothing after it", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { page, problems, refused } = await signedIn(browser, "platform");
+  const reads: Read[] = [], sessions: string[] = [];
+  page.on("response", async (response) => {
+    const { pathname: path } = new URL(response.url());
+    if (path === "/api/support-sessions" && response.ok()) sessions.push(((await response.json()) as { id: string }).id);
+    if (!/^\/api\/(audit|ai-audit|documents|processing\/(jobs|metrics|trends))$/.test(path)) return;
+    const read: Read = { path, session: response.request().headers()["x-support-session"], companies: [] };
+    reads.push(read);
+    const body: unknown = await response.json().catch(() => null); // a page left before its answer came
+    if (Array.isArray(body)) read.companies = [...new Set(body.flatMap((row: { tenantId?: string }) => row.tenantId ?? []))];
+  });
+  const main = page.locator("main");
+  const menu = (name: string) => page.locator(`.sidebar a[href="/admin/${name}"]`).click();
+  // The page's own clock, so that a session's fifteen minutes can pass at once.
+  await page.clock.install();
+  await page.goto("/admin/processing");
+  await expect(page.getByRole("heading", { name: NEEDED })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Open a support session" })).toContainText("This screen shows one company's data, so it needs a support session.");
+  expect(reads, "nothing is asked for before a session is open").toEqual([]);
+
+  const first = await companyName(page, state().tenantId);
+  await openSession(page, first);
+  await expect(main).toContainText(`${first}: job health and processing metadata.`);
+  await expect(main).not.toContainText("undefined");
+  await expect(main.locator(".stat-card", { hasText: "Completed" })).toContainText("1"); // the emailed bill was read
+  await expect(main).not.toContainText(/simulated|queue status/i); // nothing checks either
+  const view = main.getByRole("button", { name: "View" }), id = main.locator("td strong[title]");
+  const jobId = (await id.getAttribute("title"))!;
+  await expect(id).toHaveText(jobId.slice(0, 8));
+  const region = main.getByRole("region").filter({ has: page.getByRole("button", { name: "View" }) });
+  expect(await region.evaluate((box) => box.scrollWidth - box.clientWidth), "every column fits at 1440 pixels").toBeLessThanOrEqual(0);
+  // An answer that fails is said, not passed over; "Try again" asks once more.
+  const fails = (path: string) => page.route(path, (route) => route.fulfill({ status: 503, json: { detail: "SAMPLE: not available now." } }));
+  const says = (title: string | RegExp) => main.locator(".panel", { has: page.getByRole("heading", { name: title }) });
+  await fails("**/api/processing/jobs/*");
+  await view.click();
+  await expect(says(`Job ${jobId}`).getByRole("alert")).toBeVisible();
+  await fails("**/api/processing/workers");
+  await main.getByRole("button", { name: "Worker status" }).click();
+  await expect(says("Background workers").getByRole("alert")).toBeVisible();
+  await page.unrouteAll();
+  refused.length = 0;
+  await view.click();
+  await expect(says(`Job ${jobId}`)).toContainText("Attempts");
+  await main.getByRole("button", { name: "Worker status" }).click();
+  await expect(says("Background workers").getByRole("table")).toBeVisible();
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await menu("performance");
+  await expect(page.getByRole("heading", { name: `How ${first} is doing` })).toBeVisible();
+  await menu("audit");
+  await expect(main).toContainText(`${first}: decisions, corrections`);
+  await expect(main).toContainText("PRIVILEGED FINANCIAL READ"); // this visit is in the company's own log
+  await page.waitForLoadState("networkidle");
+  expect(new Set(reads.map((read) => read.path)).size, "every kind of company data was read").toBe(6);
+  expect(reads.filter((read) => read.session !== sessions[0]), "each read names the open session").toEqual([]);
+  expect([...new Set(reads.flatMap((read) => read.companies))]).toEqual([state().tenantId]);
+
+  await page.getByRole("button", { name: "End session" }).click();
+  await expect(page.getByRole("heading", { name: NEEDED })).toBeVisible();
+  await expect(main).not.toContainText("PRIVILEGED FINANCIAL READ");
+  await expect(main).not.toContainText(first);
+
+  const before = reads.length, other = "SAMPLE Other Company";
+  await page.getByRole("button", { name: "Open support session" }).click();
+  await openSession(page, other);
+  await expect(main).toContainText(`${other}: decisions, corrections`);
+  await expect(main).toContainText("PRIVILEGED FINANCIAL READ");
+  await page.waitForLoadState("networkidle");
+  expect(reads.slice(before).filter((read) => read.session !== sessions[1])).toEqual([]);
+  expect(reads.slice(before).flatMap((read) => read.companies)).not.toContain(state().tenantId);
+  await expect(main).not.toContainText(first);
+
+  const asked = reads.length;
+  await page.clock.fastForward("15:01");
+  await expect(page.getByRole("heading", { name: NEEDED })).toBeVisible();
+  await expect(main).not.toContainText("PRIVILEGED FINANCIAL READ");
+  await expect(page.getByRole("dialog", { name: "Open a support session" })).toContainText("Your support session ended.");
+  expect(reads.length, "nothing is asked for once the session is over").toBe(asked);
+  expect(refused).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test("a Super Admin's bell and Dashboard say nothing of what they did not read", async ({ browser }) => {
+  const { page, refused } = await signedIn(browser, "platform");
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  await page.goto("/admin/dashboard");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Open notifications" }).click();
+  const bell = page.getByRole("dialog", { name: "Notifications" });
+  await expect(bell).toBeVisible();
+  await expect(bell).not.toContainText(/no new|nothing new/i);
+  await expect(page.locator("main")).not.toContainText(/could not be loaded|Not available|Documents processed/);
+  expect(asked.filter((path) => /^\/api\/(audit|ai-audit|documents|exceptions|processing\/.*)$/.test(path))).toEqual([]);
+  expect(refused).toEqual([]);
+});
+
+test("Users: the list only outside a support session, the dates inside one, and no panel that has no data", async ({ browser }) => {
+  const { page, problems, refused } = await signedIn(browser, "platform");
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
+  const main = page.locator("main");
+  const dates = ["Invited by", "Invitation date", "Last login"];
+  const headers = async (shown: boolean) => {
+    await expect(main.getByRole("columnheader", { name: "Company email" })).toBeVisible();
+    for (const name of dates) await expect(main.getByRole("columnheader", { name })).toHaveCount(shown ? 1 : 0);
+    await expect(main.getByText("Invitation and sign-in dates are shown")).toHaveCount(shown ? 0 : 1);
+    for (const name of PANELS) await expect(main.getByText(name, { exact: true })).toHaveCount(0);
+  };
+
+  await page.goto("/admin/users");
+  await headers(false);
+  await expect(main).toContainText("on a company’s page, inside a support session.");
+  // An account with no company, the Super Admin's own.
+  await main.getByPlaceholder("Search name or company email…").fill("SAMPLE Platform Admin");
+  const own = main.getByRole("row", { name: /SAMPLE Platform Admin/ });
+  await expect(own).toContainText("SUPER ADMIN");
+  await expect(own).toContainText("ACTIVE");
+  await expect(own).not.toContainText(/—|Never|undefined|null/);
+  await own.getByRole("button", { name: "View" }).click();
+  const view = page.getByRole("dialog", { name: "SAMPLE Platform Admin" });
+  await expect(view).toContainText("Company email");
+  await expect(view).not.toContainText("Invited");
+  await view.getByRole("button", { name: "Close dialog" }).click();
+
+  await page.goto(`/admin/tenants/${state().tenantId}`);
+  await page.getByRole("button", { name: "Users", exact: true }).click();
+  await headers(false);
+  await page.getByRole("button", { name: "Open support session" }).click();
+  const dialog = page.getByRole("dialog", { name: "Open a support session" });
+  await dialog.getByLabel("Reason").fill("SAMPLE: an invitation did not arrive");
+  await dialog.getByRole("button", { name: "Open session" }).click();
+  await headers(true);
+  await page.getByRole("button", { name: "End session", exact: true }).click();
+  await headers(false);
+  expect(asked.filter((path) => /workload|tags|filters/.test(path))).toEqual([]);
+  expect(refused).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test("a company admin's Users page keeps every column and panel", async ({ browser }) => {
+  const { page, refused } = await signedIn(browser, "admin");
+  await page.goto("/company/users");
+  for (const name of ["Invited by", "Invitation date", "Last login"]) await expect(page.getByRole("columnheader", { name })).toBeVisible();
+  for (const name of PANELS) await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByText("Invitation and sign-in dates are shown")).toHaveCount(0);
+  expect(refused).toEqual([]);
 });
 
 test("a Super Admin reads one record inside a support session", async ({ browser }) => {
