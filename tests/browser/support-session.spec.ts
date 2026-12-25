@@ -161,10 +161,12 @@ test("company page: refused without a session, the dialog opens; with one the re
   await page.locator("#workspace-navigation").getByRole("link", { name: "Dashboard" }).first().click();
   await expect(page).toHaveURL(/\/admin\/dashboard$/);
   await expect(banner(page).getByRole("link", { name: "Open company" })).toBeVisible();
-  await expect.poll(() => backend.state.seen.slice(before).some((s) => s.path === "/api/documents")).toBe(true);
+  await expect.poll(() => backend.state.seen.slice(before).some((s) => s.path === "/api/users")).toBe(true);
+  await expect(page.getByRole("heading", { name: "Tenants" })).toBeVisible();
+  expect(protectedSeen(backend.state.seen.slice(before)), "the dashboard asks for no company's documents").toEqual([]);
   expect(backend.state.seen.slice(before).filter((s) => s.header !== null)).toEqual([]);
   await shot(page, testInfo, "5-banner-elsewhere.png");
-  await expect(dialog(page)).toHaveCount(0); // the dashboard's own refusals do not open the dialog
+  await expect(dialog(page)).toHaveCount(0); // the dashboard is refused nothing
   await banner(page).getByRole("link", { name: "Open company" }).click();
   await page.getByRole("button", { name: "Records", exact: true }).click();
   await expect(page.getByRole("cell", { name: RECORD_ID })).toBeVisible();
