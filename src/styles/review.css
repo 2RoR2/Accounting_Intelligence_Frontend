@@ -230,11 +230,14 @@
 /* SEC-06: the held bank account, the numbers on file and the calls made. */
 .payee-hold { display: grid; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-warn-bg); color: var(--color-ink); font-size: var(--text-sm); }
 .payee-hold.is-clear { background: var(--color-success-bg); }
+/* FIXES-18E: plain information, so no warning colour. */
+.payee-hold.is-note { border: 1px solid var(--color-line); background: var(--color-surface-inset); overflow-wrap: anywhere; }
 p.payee-hold { display: block; }
 .payee-hold :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
 .app-shell .payee-hold :is(h2, h3) { color: var(--color-ink); font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
-.payee-hold h2 { display: flex; align-items: center; gap: 8px; }
-.payee-hold h2 svg { flex: none; color: var(--color-warn); }
+.payee-hold h2, .payee-hold.is-note h3 { display: flex; align-items: center; gap: 8px; }
+.payee-hold :is(h2, h3) svg { flex: none; color: var(--color-warn); }
+.payee-hold.is-note :is(h2, h3) svg { color: var(--color-info); }
 .payee-hold.is-clear h2 svg { color: var(--color-success); }
 .payee-hold :is(ul, dl) { display: grid; gap: 6px; list-style: none; }
 .payee-hold dl > div { display: flex; flex-wrap: wrap; gap: 2px 12px; }

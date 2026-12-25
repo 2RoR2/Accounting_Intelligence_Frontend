@@ -13,7 +13,9 @@ export type Call = { method: string; path: string; query: URLSearchParams; body:
 type Pack = { id: string; version: number; bankAccountRef: string; reviewed: boolean; createdAt: string; agent: boolean; books: number };
 type Step = { key: string; title: string; due: string; blocking: boolean; owner: "accountant" | "local_admin" | "agent"; person?: boolean;
   fix?: { label: string; path: string }; pass: boolean; ok: string; bad?: string; count?: number; evidence?: Array<{ label: string; value: string; href: string }>;
-  revision: number; done?: { kind: "agent" | "person"; name: string; at: string; packs: string[] }; reopened: number; reason?: string; needsPerson?: boolean };
+  revision: number; done?: { kind: "agent" | "person"; name: string; at: string; packs: string[] }; reopened: number; reason?: string; needsPerson?: boolean;
+  /** Why signing needs a note (backend services/close/board.py, note_reason). */
+  noteReason?: string };
 
 export const LONG_ACCOUNT = "Bank Contoh Business Current Account – Kuching Main Branch 0000-1234-5678";
 export const ACCOUNTS = [
@@ -102,6 +104,7 @@ export class Backend {
         doneBy: item.done ? { kind: item.done.kind, role: item.done.kind === "agent" ? "agent" : "accountant", name: item.done.name, agentKey: item.done.kind === "agent" ? "close" : null } : null,
         doneAt: item.done?.at ?? null, doneOn: item.done?.at.slice(0, 10) ?? null, revision: item.revision, reopenedCount: item.reopened, reopenReason: item.reason ?? null,
         changedSinceLastRun: null, personOnly: Boolean(item.person || item.needsPerson), canSign: signer && status === "ready", canReopen: signer && status === "done",
+        noteRequired: Boolean(item.noteReason), noteReason: item.noteReason ?? null,
       };
     }).sort((a, b) => Number(b.exception) - Number(a.exception) || a.position - b.position);
     const needed = all.filter((item) => item.blocking), ready = needed.every((item) => item.status === "done");
@@ -163,6 +166,7 @@ export class Backend {
       if (change[2] === "sign") {
         if (status === "done") return refusal(409, "CLOSE_STEP_ALREADY_DONE", "This step is already done.");
         if (status !== "ready") return refusal(409, "CLOSE_STEP_NOT_READY", "Finish the other steps before the final review.");
+        if (item.noteReason && !String(body?.note ?? "").trim()) return refusal(409, "CLOSE_NOTE_REQUIRED", `${item.noteReason} Write a note that says why you sign this step.`);
         item.done = { kind: "person", name: (USERS[this.role] as { name: string }).name, at: `${this.today}T01:30:00+00:00`, packs: item.key === "reconciliation_done" ? this.proof().map((pack) => pack.id) : [] };
       } else {
         if (!String(body?.reason ?? "").trim()) return refusal(422, "CLOSE_REASON_REQUIRED", "Enter a reason for reopening this step.");

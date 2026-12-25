@@ -28,6 +28,8 @@ export interface BoardStep {
   doneAt: string | null; doneOn: string | null;
   revision: number; reopenedCount: number; reopenReason: string | null; personOnly: boolean;
   canSign: boolean; canReopen: boolean;
+  /** FIXES-18F1: signing needs a note, and why in the server's own words. */
+  noteRequired: boolean; noteReason: string | null;
 }
 export interface BoardSource { key: string; title: string; step: string; read: boolean; count: number }
 export interface BoardState {
@@ -70,6 +72,7 @@ function step(raw: unknown): BoardStep {
     doneAt: optional(item.doneAt), doneOn: optional(item.doneOn), revision: num(item.revision), reopenedCount: num(item.reopenedCount),
     reopenReason: optional(item.reopenReason), personOnly: item.personOnly === true,
     canSign: item.canSign === true, canReopen: item.canReopen === true,
+    noteRequired: item.noteRequired === true, noteReason: optional(item.noteReason),
   };
 }
 

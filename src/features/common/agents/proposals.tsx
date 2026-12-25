@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Check, Sparkles, X } from "lucide-react";
 import type { Document, User } from "@/types";
 import { placeText, readFields, SourceLink } from "@/components/common/documents/source-link";
 import { DataTable, EmptyState, ErrorState, Field, LoadingState, Modal, Money, Panel, type Column } from "@/components/common/ui";
+import { ProposalPayeeNote } from "@/features/common/documents/review/payee-hold";
 import { useResource } from "@/features/common/hooks/use-resource";
 import { useReviewTimer } from "@/features/common/reports/use-review-timer";
 import { AGENT_ACTIONS_LIMIT, getAgentAction, getAgentActions, type AgentAction, type AgentActionDetail } from "@/lib/api/agents.service";
@@ -237,6 +238,7 @@ function Decision({ user, action, evidence, retry, onAction, onDecided, onChange
       <p className="agents-by"><Sparkles size={14} aria-hidden="true" className="text-ai" /> {proposerName(action.proposedBy)} proposed this on {formatDate(action.createdAt)}</p>
       <p className="agents-ask">{action.description}</p>
       {facts.length > 0 && <dl className="agents-pairs">{facts.map(([name, value]) => <div className="agents-pair" key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
+      {documentId && <ProposalPayeeNote documentId={documentId} revision={evidence.doc?.contentRevision} />}
       {proposalNote(action) && <p>Reason given when it was flagged: {proposalNote(action)}</p>}
       {journal && <JournalTable title={clean ? "Journal to post" : "Journal"} date={journal.date} lines={journal.lines} />}
       {evidence.journal && <JournalTable title="Posted journal to reverse" date={evidence.journal.date} lines={postedLines(evidence.journal)} />}

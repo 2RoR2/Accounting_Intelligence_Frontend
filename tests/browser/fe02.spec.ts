@@ -67,6 +67,26 @@ test.describe("behaviour", () => {
     expect(server.runs).toBe(1);
   });
 
+  test("an account that was not compared is said beside the decision, in the server's words, and does not hold it", async ({ page }) => {
+    await wide(page);
+    const notice = { title: "Bank account not compared", text: "No bank account was read on this bill, so it could not be compared with this supplier's earlier bills. Look for it on the page <b>before</b> you approve." };
+    let status = 503;
+    await open(page, "LOCAL_ADMIN", `agents?tab=approve&proposal=${APPROVE.first}`, { override: (_, path) => path.startsWith("/api/agents/payee/documents/")
+      ? { status, json: status === 200 ? { documentId: "d", contentRevision: 1, accountCheck: "not_known", checked: false, held: false, notice } : { detail: "Not now." } } : undefined });
+    const post = page.getByRole("button", { name: "Approve and post" }), missing = page.locator("p.payee-hold");
+    await expect(missing).toContainText("The bank account check could not be loaded.", { timeout: 60_000 });
+    await expect(post, "a line that cannot be loaded stops nothing").toBeEnabled();
+    status = 200;
+    await missing.getByRole("button", { name: "Try again" }).click();
+    const line = page.getByRole("region", { name: notice.title });
+    await expect(line.getByText(notice.text, { exact: true })).toBeVisible();
+    await expect(line.locator("b")).toHaveCount(0);
+    await expect(missing).toHaveCount(0);
+    for (const part of [line, post]) await expect(part).toBeInViewport();
+    await post.click();
+    await expect(agents(page).getByRole("status").filter({ hasText: "Approved and posted." })).toBeVisible();
+  });
+
   test("a rejection needs a reason and says the bill stays in review", async ({ page }) => {
     await wide(page);
     const server = await open(page, "LOCAL_ADMIN", `agents?tab=approve&proposal=${APPROVE.second}`);

@@ -21,8 +21,10 @@ export interface CallBack {
 export interface PayeeCheck {
   documentId: string;
   contentRevision: number;
-  /** False when the account could not be compared: the bill is held and no call can be recorded. */
+  /** False when nothing was compared. `held` says on its own whether the bill waits. */
   checked: boolean;
+  /** FIXES-18E: a plain line about the account, in the server's own words. It asks for nothing and stops nothing. */
+  notice: { title: string; text: string } | null;
   accountChanged: boolean;
   accountLast4: string | null;
   holdEnabled: boolean;
@@ -46,7 +48,9 @@ const payeePath = (documentId: string) => `/api/agents/payee/documents/${encodeU
 export function normalisePayeeCheck(value: unknown): PayeeCheck | null {
   const check = value as PayeeCheck | null;
   if (!check || typeof check !== "object" || typeof check.documentId !== "string") return null;
-  return { ...check, numbers: Array.isArray(check.numbers) ? check.numbers : [], callBacks: Array.isArray(check.callBacks) ? check.callBacks : [] };
+  const { title, text } = (check.notice ?? {}) as { title?: unknown; text?: unknown };
+  const notice = typeof title === "string" && typeof text === "string" && title.trim() && text.trim() ? { title, text } : null;
+  return { ...check, notice, numbers: Array.isArray(check.numbers) ? check.numbers : [], callBacks: Array.isArray(check.callBacks) ? check.callBacks : [] };
 }
 export const getPayeeCheck = async (documentId: string) => normalisePayeeCheck(await get<unknown>(payeePath(documentId)));
 /** One call, one record. Never retried: records cannot be changed or removed. */

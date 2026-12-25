@@ -246,3 +246,27 @@ test("another company's accountant cannot find or open the document", async ({ b
   await expect(page.locator("main")).toContainText(/not found/i);
   expect(refused).toContain(`404 /api/documents/${state().documentId}`);
 });
+
+test("a bill whose bank account has nothing to be compared with says so, in the server's words", async ({ browser }) => {
+  const { page, problems, refused } = await signedIn(browser, "accountant");
+  const line = page.getByRole("region", { name: "Bank account not compared" });
+  await page.goto(`/workspace/documents/${state().documentId}`);
+  const supplier = page.getByLabel("Supplier", { exact: true });
+  const before = await supplier.inputValue();
+  await page.waitForLoadState("networkidle");
+  await expect(line, "this supplier's account is on record").toHaveCount(0);
+  const rename = async (name: string) => {
+    await supplier.fill(name);
+    const saved = page.waitForResponse((answer) => answer.request().method() === "PATCH" && answer.url().includes("/extraction/"));
+    await page.getByRole("button", { name: "Save Supplier", exact: true }).click();
+    expect((await saved).status()).toBe(200);
+  };
+  await rename("SAMPLE New Supplier Sdn Bhd");
+  await expect(line).toBeVisible();
+  const said = await page.evaluate(async (id) => ((await (await fetch(`/api/agents/payee/documents/${id}`)).json()) as { notice: { text: string } }).notice.text, state().documentId);
+  await expect(line.getByText(said, { exact: true })).toBeVisible();
+  await rename(before);
+  await expect(line).toHaveCount(0);
+  // The set-up leaves the AI features off, and they refuse their own calls; the line does not need them.
+  expect([refused.filter((call) => call.includes("/payee/")), problems]).toEqual([[], []]);
+});
