@@ -27,12 +27,15 @@ nothing is blocked. The server's own title and text are shown, as plain text.
 - **On a proposal, a check that cannot be loaded says so and offers "Try again".** The buttons stay usable: the server still
   refuses a held bill. A 403 or 404 shows nothing, as on the review page.
 - The line also shows to an accountant who may read a proposal but not decide it.
+- **A name printed on the bill can stand in the text** (backend pull request 197). It wraps inside the box, also a name without
+  spaces.
 
 ## How it was checked
 
 - `tests/payee-hold.test.ts`: the words are kept as sent, not compared is not held, an unusable notice is no notice.
 - `fe02-payee.spec.ts`, faked backend: the server's words, words the page has never seen, a tag shown as text, no button in the
-  line, and approval sent without a reason. Also axe and page width, in both themes at 1440 and 375.
+  line, and approval sent without a reason. A printed name, one with a tag in it and one of 120 letters without a space, at 375.
+  Also axe and page width, in both themes at 1440 and 375.
 - `fe02.spec.ts`, faked backend: the line beside the decision, a failed load with "Try again", and the approval going through.
 - `layout.spec.ts`, real backend (`npm run test:screens`): the walk's bill shows no line. Its supplier is changed to one with no
   history and the line appears with the server's text. Changed back, it goes.
