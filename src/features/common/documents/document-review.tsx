@@ -1,7 +1,7 @@
 "use client";
 import { formatDateTime, formatNumber, readable } from "@/lib/format";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { AlertTriangle, CheckCircle2, CircleDashed, CircleX, FileCheck2, Pencil, RefreshCw, Sparkles } from "lucide-react";
 import type { CurrencyReview, EvidenceStatus, ExtractedField, SourceEvidence, User } from "@/types";
 import { MissingLineForm } from "./missing-line-form";
@@ -196,12 +196,14 @@ function SuggestedFixes({ documentId, fieldForCheck, disabled, onApply }: {
   );
 }
 
-function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDirtyChange, currencyReview, signal, inputRef, onInputKey, onPendingChange, savedDraft, locked, appliedSuggestion, onSuggestionFilled, headingAction, belowInput, userId, format, currency, onViewSource }: {
+function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDirtyChange, currencyReview, signal, inputRef, onInputKey, onPendingChange, savedDraft, locked, appliedSuggestion, onSuggestionFilled, headingAction, belowInput, userId, format, currency, onViewSource, quietFocus }: {
   /** The reader, so their own corrections say "Changed by you". */
   userId?: string;
   /** How the value reads while it is not being edited. */
   format?: "money" | "date";
   currency?: string;
+  /** True while the page itself puts the focus here on opening: nothing is selected then. */
+  quietFocus?: RefObject<boolean>;
   /** On a phone the original is in a dialog: View source opens it. */
   onViewSource?: () => void;
   field: ExtractedField; fieldKey?: string; onSave: (value: string) => Promise<void>; onFocus?: () => void; readonly: boolean; selected?: boolean;
@@ -277,6 +279,14 @@ function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDir
   // Money and dates read as on the rest of the app until the input is focused or edited; the stored text is what is
   // edited, compared and sent.
   const [focused, setFocused] = useState(false);
+  // Reached by the keyboard, the whole text is selected, so typing replaces it. Selected again after the shown text gave
+  // way to the stored one, which drops a selection. A click keeps the cursor where it was made, and coming back to the
+  // window is not a new visit: what was being typed stays as it was.
+  const input = useRef<HTMLInputElement | null>(null);
+  const clicked = useRef(false);
+  const away = useRef(false);
+  const [visits, setVisits] = useState(0);
+  useLayoutEffect(() => { if (visits) input.current?.select(); }, [visits]);
   const shown = focused || dirty || !format ? value
     : format === "date" ? (/^\d{4}-\d{2}-\d{2}$/.test(value) ? formatDate(value) : value)
     : /^-?\d+(\.\d{1,2})?$/.test(value) ? formatMoney(value, currency ? { currency } : {}) : value;
@@ -297,10 +307,12 @@ function FormField({ field, fieldKey, onSave, onFocus, readonly, selected, onDir
     </div>
     <div className={`shoebox-field-state${field.correctedBy ? " is-changed" : signal ? ` review-signal is-${signal}` : ""}`}>
       {StateIcon && <StateIcon size={14} aria-hidden="true" />}{stateText}</div>
-    <input id={inputId} ref={inputRef} className={format === "money" ? "is-money" : undefined} list={fieldKey === "currency" ? `${inputId}-currency-options` : undefined} aria-label={field.label} value={shown} disabled={readonly || saving || locked}
+    <input id={inputId} ref={element => { input.current = element; inputRef?.(element); }} className={format === "money" ? "is-money" : undefined} list={fieldKey === "currency" ? `${inputId}-currency-options` : undefined} aria-label={field.label} value={shown} disabled={readonly || saving || locked}
       aria-describedby={suggestion && onInputKey ? `${inputId}-enter` : undefined}
       onKeyDown={onInputKey ? event => onInputKey(event, { value, dirty, suggestion, save }) : undefined}
-      onFocus={() => { setFocused(true); onFocus?.(); }} onBlur={() => setFocused(false)}
+      onMouseDown={() => { clicked.current = true; }}
+      onFocus={() => { if (!clicked.current && !away.current && !quietFocus?.current) setVisits(count => count + 1); away.current = false; setFocused(true); onFocus?.(); }}
+      onBlur={event => { clicked.current = false; away.current = document.activeElement === event.currentTarget; if (!away.current) setFocused(false); }}
       onChange={e => { setValue(e.target.value); setDirty(true); setConflict(false); setError(""); }} />
     {suggestion && onInputKey && <small className="review-enter-hint" id={`${inputId}-enter`}>Press Enter to use {suggestion}</small>}
     {belowInput}
@@ -583,6 +595,7 @@ function DocumentReviewPage({
       selected={!selectedLine && highlightedField === key}
       onDirtyChange={markDirty}
       signal={signalOf.get(key)}
+      quietFocus={quietFocus}
       savedDraft={savedDrafts.get(key)}
       appliedSuggestion={appliedSuggestion?.field === key ? appliedSuggestion.value : undefined}
       onSuggestionFilled={clearAppliedSuggestion}
