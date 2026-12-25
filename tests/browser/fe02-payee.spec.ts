@@ -73,6 +73,8 @@ async function open(page: Page, role: Role, id: string, change: (server: PayeeSe
 }
 /** One of the server's own texts (backend services/insights/fraud.py, account_notice). A bill has this or a hold. */
 const NOTICE = { title: "Bank account not compared", text: "This bill asks for payment to an account ending 4417. No bank account is on record from this supplier's approved bills, so there is nothing to compare it with. Check it before you approve." };
+/** The server's text can hold a name printed on the bill (account_notice, an account in another name). */
+const inName = (name: string) => ({ ...NOTICE, text: `This bill asks for payment to an account ending 1196 in the name "${name}", which does not match this supplier's name. No bank account is on record from this supplier's approved bills, so there is nothing to compare it with. Check it before you approve.` });
 const noted = (server: PayeeServer) => { server.checked = false; server.calls = []; server.notice = NOTICE; };
 const panel = (page: Page) => page.getByRole("region", { name: "Bank account check" });
 const form = (page: Page) => page.getByRole("dialog", { name: "Record a call to the supplier" });
@@ -177,6 +179,20 @@ test.describe("behaviour", () => {
     await expect(page.getByRole("dialog", { name: "Approve despite warnings?" })).toHaveCount(0);
   });
 
+  test("a printed name in the line is plain text and wraps on a phone, even without spaces", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const server = await open(page, "ACCOUNTANT", OPEN_BILL, noted);
+    for (const name of ["Someone Else", "<img src=x onerror=alert(1)>", "SAMPLE".repeat(20)]) {
+      server.notice = inName(name);
+      await page.reload();
+      const line = page.getByRole("region", { name: NOTICE.title });
+      await expect(line.getByText(server.notice.text, { exact: true })).toBeVisible({ timeout: 60_000 });
+      await expect(line.locator("img")).toHaveCount(0);
+      expect(await line.evaluate((box) => [box, ...box.querySelectorAll("*")].every((part) => part.scrollWidth <= part.clientWidth + 1 || part.closest("svg"))), name).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), name).toBeLessThanOrEqual(0);
+    }
+  });
+
   test("the approval of a held bill is still the server's to refuse", async ({ page }) => {
     const server = await open(page, "LOCAL_ADMIN", SUBMITTED);
     await expect(panel(page)).toBeVisible({ timeout: 60_000 });
@@ -209,6 +225,7 @@ const SHOTS: Array<{ name: string; change?: (server: PayeeServer) => void; dialo
   { name: "held-bill-confirmed", change: (server) => { server.calls = [{ ...EARLIER, id: "c2", result: "confirmed", answeredBy: "Synthetic Clerk", calledAt: "2026-12-15T01:05:00Z" }, EARLIER]; } },
   { name: "held-bill-call", dialog: true },
   { name: "not-compared", change: noted },
+  { name: "not-compared-other-name", change: (server) => { noted(server); server.notice = inName("Someone Else"); } },
 ];
 
 test.describe("axe and width", () => {

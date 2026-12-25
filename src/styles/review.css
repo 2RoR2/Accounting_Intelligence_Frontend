@@ -231,7 +231,7 @@
 .payee-hold { display: grid; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-warn-bg); color: var(--color-ink); font-size: var(--text-sm); }
 .payee-hold.is-clear { background: var(--color-success-bg); }
 /* FIXES-18E: plain information, so no warning colour. */
-.payee-hold.is-note { border: 1px solid var(--color-line); background: var(--color-surface-inset); }
+.payee-hold.is-note { border: 1px solid var(--color-line); background: var(--color-surface-inset); overflow-wrap: anywhere; }
 p.payee-hold { display: block; }
 .payee-hold :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
 .app-shell .payee-hold :is(h2, h3) { color: var(--color-ink); font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
