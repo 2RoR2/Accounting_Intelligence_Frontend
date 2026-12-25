@@ -17,6 +17,7 @@ import {
   closeSupportDialog,
   endSupportSession,
   getSupportState,
+  isSupportSessionPage,
   requestSupportSession,
   setSupportScreen,
   startSupportSession,
@@ -40,7 +41,8 @@ export function timeLeft(ms: number) {
 
 /**
  * Wraps every Super Admin route: tells the client which company's screen is on view, shows the banner while a
- * session is open and the dialog when one is asked for. Record pages are company screens as a whole.
+ * session is open and the dialog when one is asked for. Records, Processing, Performance and Audit are company screens
+ * as a whole.
  */
 export function SupportSessionLayer({ user, path, children }: { user: User; path: string[]; children: ReactNode }) {
   const state = useSupportState();
@@ -50,11 +52,10 @@ export function SupportSessionLayer({ user, path, children }: { user: User; path
     setSupportScreen(screen);
   }, [screen]);
   useLayoutEffect(() => () => setSupportScreen(null), []);
-  const recordPage = path[1] === "records";
   return (
     <>
       {state.session && <SupportSessionBanner user={user} session={state.session} onCompanyScreen={screen === state.session.tenantId} />}
-      {recordPage ? <SupportSessionScreen tenantId={screen}>{children}</SupportSessionScreen> : children}
+      {isSupportSessionPage(path) ? <SupportSessionScreen tenantId={screen}>{children}</SupportSessionScreen> : children}
       {state.dialog && <SupportSessionDialog key={`${state.dialog.tenantId}:${state.dialog.cause}`} user={user} request={state.dialog} />}
     </>
   );
@@ -62,7 +63,8 @@ export function SupportSessionLayer({ user, path, children }: { user: User; path
 
 /**
  * A company screen. Its content loads again whenever a session starts or ends. When the backend refuses it for
- * want of a session, it shows why and a way to open one, instead of the error box, and asks for the dialog.
+ * want of a session, it shows why and a way to open one, instead of the error box, and asks for the dialog. With no
+ * company in the address (`tenantId` null) only a session says which one to read, so nothing is requested without it.
  */
 export function SupportSessionScreen({ tenantId, children }: { tenantId: string | null; children: ReactNode }) {
   const state = useSupportState();
@@ -70,19 +72,23 @@ export function SupportSessionScreen({ tenantId, children }: { tenantId: string 
   const sessionKey = session?.id ?? "none";
   // Refusals counted before this content (re)loaded belong to another screen.
   const [baseline, setBaseline] = useState(state.refusals);
+  const [asked, setAsked] = useState(baseline);
   const [seenKey, setSeenKey] = useState(sessionKey);
   if (seenKey !== sessionKey) {
     setSeenKey(sessionKey);
     setBaseline(state.refusals);
+    setAsked(state.refusals);
   }
-  const refused = !session && state.refusals > baseline;
-  const [asked, setAsked] = useState(baseline);
-  const autoOpen = refused && asked < state.refusals && state.lastEnded?.reason !== "user" && !state.dialog;
+  const unnamed = !session && !tenantId;
+  const refused = unnamed || (!session && state.refusals > baseline);
+  // The dialog opens by itself once for each refusal, and once for a page that needs a session before it can ask.
+  const due = state.refusals + (unnamed ? 1 : 0);
+  const autoOpen = refused && asked < due && state.lastEnded?.reason !== "user" && !state.dialog;
   useEffect(() => {
     if (!autoOpen) return;
-    setAsked(getSupportState().refusals);
+    setAsked(due);
     requestSupportSession(tenantId, supportDialogCause(getSupportState().lastEnded));
-  }, [autoOpen, tenantId]);
+  }, [autoOpen, due, tenantId]);
   if (refused) {
     const other = state.session && tenantId && state.session.tenantId !== tenantId ? state.session : null;
     const ended = state.lastEnded && (!tenantId || state.lastEnded.tenantId === tenantId) ? state.lastEnded.reason : null;
@@ -96,7 +102,9 @@ export function SupportSessionScreen({ tenantId, children }: { tenantId: string 
                 ? "Your support session ended. Open a new one to keep reading this company's records."
                 : ended === "user"
                   ? "You ended the support session. Open a new one to read this company's records again."
-                  : "This screen shows the company's financial records. A Super Admin reads them only inside a support session."}
+                  : !tenantId
+                    ? "This screen shows one company's data. A Super Admin reads it only inside a support session."
+                    : "This screen shows the company's financial records. A Super Admin reads them only inside a support session."}
           </p>
           <p>A session is read-only and lasts 15 or 30 minutes. The reason and every page you open are written to the company&apos;s audit log.</p>
           <button type="button" className="btn primary" onClick={() => requestSupportSession(tenantId, "manual")}>
@@ -167,7 +175,10 @@ export function SupportSessionDialog({ user, request }: { user: User; request: S
       setBusy(false);
     }
   }
-  const cause = CAUSE_TEXT[request.cause];
+  // With no company in its address the page speaks of "one company's data", and so does this.
+  const cause = request.cause === "refused" && !request.tenantId
+    ? "This screen shows one company's data, so it needs a support session."
+    : CAUSE_TEXT[request.cause];
   return (
     <Modal title="Open a support session" onClose={close} closeDisabled={busy}>
       {companies.loading ? <LoadingState variant="form" /> : companies.error ? (

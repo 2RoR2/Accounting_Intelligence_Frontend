@@ -48,8 +48,6 @@ import { ruleSentence } from "@/lib/glossary";
 import { GlobalSearch } from "./global-search";
 import type { User } from "@/types";
 import { logout } from "@/lib/api/auth.service";
-import { ApiError } from "@/lib/api/client";
-import { getAuditLogs } from "@/lib/api/audit.service";
 import { getExceptions } from "@/lib/api/document.service";
 import { getTenants, getCompanyRequests } from "@/lib/api/tenant.service";
 import { useResource } from "@/features/common/hooks/use-resource";
@@ -311,19 +309,13 @@ export function AppShell({
     async () => {
       const isAccountant = user.role === "ACCOUNTANT";
       const canSeeExceptions = isAccountant || user.role === "LOCAL_ADMIN";
-      const [audit, exceptions, notifications] = await Promise.all([
-        // A Super Admin is refused (403) outside a support session. Only that is read as "no entries", so the refusal
-        // does not take the notifications and the pending count with it; every other failure still fails the load.
-        getAuditLogs(user).catch((error) => {
-          if (user.role === "SUPER_ADMIN" && error instanceof ApiError && error.status === 403) return [];
-          throw error;
-        }),
+      const [exceptions, notifications] = await Promise.all([
         canSeeExceptions ? getExceptions(user) : Promise.resolve([]),
-        getNotifications().catch(() => []),
+        // Null: they could not be loaded, which the Super Admin's bell says instead of "none".
+        getNotifications().catch(() => null),
       ]);
       return {
         tenants: user.role === "SUPER_ADMIN" ? await getTenants(user) : [],
-        audit,
         exceptions,
         notifications,
         pending:
@@ -411,31 +403,22 @@ export function AppShell({
   );
   type Alert = { id: string; title: string; detail: string; href: string; time: string; notificationId?: string; read?: boolean };
   const apiNotifications = data.data?.notifications ?? [];
-  const workflowAlerts: Alert[] = [...apiNotifications.map((n) => ({ id: n.id, notificationId: n.id, read: n.read, title: n.title, detail: n.message, href: n.resource ? `/${prefix}/${n.resource}` : notificationHref, time: n.createdAt })), ...openExceptions.map((e) => ({
+  const alerts: Alert[] = [...apiNotifications.map((n) => ({ id: n.id, notificationId: n.id, read: n.read, title: n.title, detail: n.message, href: n.resource ? `/${prefix}/${n.resource}` : notificationHref, time: n.createdAt })), ...openExceptions.map((e) => ({
         id: e.id,
         title: isAdmin ? (e.severity || "Exception") : "Needs fixing",
         detail: isAdmin ? (e.message || e.type || "Needs review") : ruleSentence(e.type),
         href: `/${prefix}/exceptions`,
         time: e.createdAt,
       }))].filter((item, index, items) => items.findIndex((candidate) => candidate.id === item.id) === index).slice(0, 6)
-  const alerts: Alert[] = (isAccountant || isCompanyAdmin || apiNotifications.length > 0)
-    ? workflowAlerts
-    : (data.data?.audit.slice(0, 4) ?? []).map((entry) => ({
-        id: entry.id,
-        title: entry.action.replaceAll("_", " "),
-        detail: `${entry.user} · ${entry.resource}`,
-        href: notificationHref,
-        time: entry.timestamp,
-      }));
   const unreadNotifications = apiNotifications.filter((notification) => !notification.read).length;
-  const alertCount = isAccountant || isCompanyAdmin
-    ? unreadNotifications + openExceptions.length
-    : alerts.length;
+  const alertCount = unreadNotifications + openExceptions.length; // a Super Admin's bell has no exceptions
   // What the bell's number is made of, shown in the panel and read by screen readers.
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const alertBreakdown = isAccountant || isCompanyAdmin
     ? `${plural(unreadNotifications, "unread notification")} · ${plural(openExceptions.length, "open exception")}`
     : undefined;
+  // A Super Admin's bell holds only what was sent to them. It never says "nothing new" about companies it did not read.
+  const adminEmpty = data.data?.notifications ? "You have no notifications." : data.loading ? "Loading…" : "Your notifications could not be loaded.";
 
   return (
     <div
@@ -686,14 +669,14 @@ export function AppShell({
               <div
                 className="notification-panel"
                 role="dialog"
-                aria-label={isAccountant ? "Exceptions" : "Latest activity"}
+                aria-label={isAdmin ? "Notifications" : isAccountant ? "Exceptions" : "Latest activity"}
               >
                 <div className="notification-heading">
                   <div>
-                    <strong>{isAccountant ? "Needs attention" : "Latest activity"}</strong>
+                    <strong>{isAdmin ? "Notifications" : isAccountant ? "Needs attention" : "Latest activity"}</strong>
                     {/* The bell's number, split so it matches what it counts (the list shows the newest few). */}
                     <span>
-                      {alertBreakdown ?? "Newest workspace updates"}
+                      {alertBreakdown ?? "Sent to you. A company's activity is in its audit log."}
                     </span>
                   </div>
                 </div>
@@ -725,7 +708,7 @@ export function AppShell({
                     ))
                   ) : (
                     <p className="notification-empty">
-                      {isAccountant ? "No open exceptions." : "No new activity."}
+                      {isAdmin ? adminEmpty : isAccountant ? "No open exceptions." : "No new activity."}
                     </p>
                   )}
                 </div>
@@ -734,7 +717,7 @@ export function AppShell({
                   href={notificationHref}
                   onClick={() => setNotifications(false)}
                 >
-                  {isAccountant ? "View exceptions" : "View all activity"}{" "}
+                  {isAdmin ? "Open audit logs" : isAccountant ? "View exceptions" : "View all activity"}{" "}
                   <ArrowUpRight size={14} />
                 </Link>
               </div>

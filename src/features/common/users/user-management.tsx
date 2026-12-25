@@ -150,6 +150,8 @@ export function UserManagement({
     ["ACTIVE", "INVITED"].includes(u.status),
   ).length;
   const full = !!tenant && used >= tenant.accountLimit;
+  // Outside a support session a Super Admin's answer has no invitation or sign-in fields: they are not known, not empty.
+  const dated = data.users.every((u) => u.invitedAt !== undefined);
   // Super Admin adds Company Admins or Accountants from a company's Users tab.
   const canAdd = admin && !!tenantId && !!tenant;
   async function run(op: () => Promise<unknown>, message: string) {
@@ -277,6 +279,11 @@ export function UserManagement({
             options={["ACTIVE", "INVITED", "DISABLED", "INVITATION_EXPIRED"]}
           />
         </div>
+        {!dated && (
+          <p className="today-filter-note">
+            Invitation and sign-in dates are shown {tenantId ? "inside a support session." : "on a company’s page, inside a support session."}
+          </p>
+        )}
         <DataTable
           rows={data.users.filter(
             (u) =>
@@ -314,15 +321,11 @@ export function UserManagement({
               ),
             },
             { label: "Status", render: (u) => <Badge>{u.status}</Badge> },
-            {
-              label: "Invited by",
-              render: (u) => inviterName(u.invitedBy, data.users),
-            },
-            {
-              label: "Invitation date",
-              render: (u) => formatDate(u.invitedAt),
-            },
-            { label: "Last login", render: (u) => formatDate(u.lastLogin) },
+            ...(dated ? [
+              { label: "Invited by", render: (u: User) => inviterName(u.invitedBy, data.users) },
+              { label: "Invitation date", render: (u: User) => formatDate(u.invitedAt) },
+              { label: "Last login", render: (u: User) => formatDate(u.lastLogin) },
+            ] : []),
             {
               label: "Actions",
               render: (u) => (
@@ -404,7 +407,8 @@ export function UserManagement({
           ]}
         />
       </Panel>
-      <WorkflowControls user={user} />
+      {/* Tags, filters and workload belong to a company: the backend has none for a Super Admin. */}
+      {!admin && <WorkflowControls user={user} />}
       {modal && (
         <Modal
           title={
@@ -563,14 +567,18 @@ export function UserManagement({
               <span>Status</span>
               <Badge>{view.status}</Badge>
             </div>
-            <div>
-              <span>Invited by</span>
-              <strong>{inviterName(view.invitedBy, data.users)}</strong>
-            </div>
-            <div>
-              <span>Invited</span>
-              <strong>{formatDate(view.invitedAt)}</strong>
-            </div>
+            {dated && (
+              <>
+                <div>
+                  <span>Invited by</span>
+                  <strong>{inviterName(view.invitedBy, data.users)}</strong>
+                </div>
+                <div>
+                  <span>Invited</span>
+                  <strong>{formatDate(view.invitedAt)}</strong>
+                </div>
+              </>
+            )}
             {view.status === "INVITED" && (
               <p className="muted">
                 Waiting for them to open the emailed activation link. Use Resend to issue a new link; the old one

@@ -173,17 +173,20 @@ export async function endSupportSession(user: User, reason: SupportEndReason = "
   }
 }
 
+const SESSION_PAGES = ["records", "processing", "performance", "reports", "audit"];
+/** A page that shows one company's data as a whole, so it is read only inside a support session. */
+export const isSupportSessionPage = (path: readonly string[]) => path[0] === "admin" && SESSION_PAGES.includes(path[1] ?? "");
+
 /**
  * The company a Super Admin route shows, or null for a platform screen. `path` is the route as the Application
  * gets it: `["admin", "tenants", id]` is a company page, `["admin", "records", id]` a company's records, and
- * `["admin", "records"]` the records of the session's company.
+ * a page of SESSION_PAGES with no company in its address shows the session's company.
  */
 export function supportScreenTenant(path: readonly string[], sessionTenantId: string | null): string | null {
   const [area, page, id] = path;
   if (area !== "admin") return null;
   if ((page === "tenants" || page === "records") && id) return id;
-  if (page === "records") return sessionTenantId;
-  return null;
+  return isSupportSessionPage(path) ? sessionTenantId : null;
 }
 
 /** Why a company screen needs a session now, for the dialog's first line. */

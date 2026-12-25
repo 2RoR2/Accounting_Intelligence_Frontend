@@ -318,10 +318,6 @@
   "super-companies light": {
     "animationsRunning": 0,
     "axe": {
-      "color-contrast": {
-        "impact": "serious",
-        "nodes": 2
-      },
       "label-content-name-mismatch": {
         "impact": "serious",
         "nodes": 5
@@ -340,10 +336,6 @@
   "super-dashboard light": {
     "animationsRunning": 0,
     "axe": {
-      "color-contrast": {
-        "impact": "serious",
-        "nodes": 2
-      },
       "label-content-name-mismatch": {
         "impact": "serious",
         "nodes": 5

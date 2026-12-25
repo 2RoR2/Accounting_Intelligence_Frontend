@@ -13,6 +13,7 @@
     "test:browser": "playwright test",
     "test:baseline": "playwright test -c tests/browser/ui-baseline.config.ts",
     "test:chain": "playwright test -c tests/browser/chain-walk.config.ts",
+    "test:screens": "playwright test -c tests/browser/real-backend.config.ts",
     "test:speed": "playwright test -c tests/browser/speed.config.ts",
     "metrics": "node scripts/ui-metrics.mjs",
     "audit:check": "node scripts/check-audit.mjs",
